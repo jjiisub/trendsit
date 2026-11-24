@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>관련성 라벨</title>
+<style>
+:root {
+  --bg: #f4f4f2; --card: #ffffff; --ink: #1c1c1b; --sub: #66655f; --line: #dcdbd6; --soft: #ecebe7;
+  --accent: #2b5a8a; --accent-ink: #ffffff; --accent-soft: #e3ebf4; --warn: #8a5a12; --warn-soft: #f6eedd;
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615; --card: #1f1f1e; --ink: #ecebe6; --sub: #a3a29b; --line: #3a3a37; --soft: #2a2a28;
+    --accent: #7fb0e0; --accent-ink: #10202f; --accent-soft: #23303d; --warn: #e5b664; --warn-soft: #34291a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 110px; scroll-padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px;
+  line-height: 1.5; word-break: keep-all; overflow-wrap: break-word;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: var(--accent); }
+.wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+
+/* 머리 */
+header {
+  position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+}
+.hrow { display: flex; align-items: center; gap: 8px; min-height: 48px; min-width: 0; }
+.prog { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat { color: var(--sub); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pending { font-size: 13px; color: var(--warn); background: var(--warn-soft); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.hbtns { margin-left: auto; display: flex; gap: 4px; }
+.hbtn {
+  border: 1px solid var(--line); background: var(--card); border-radius: 8px; min-height: 36px;
+  padding: 0 10px; font-size: 15px; white-space: nowrap;
+}
+.hrow2 { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
+.bar { flex: 1; height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); width: 0; }
+.only { font-size: 14px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.only[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.notice { font-size: 14px; color: var(--warn); background: var(--warn-soft); padding: 8px 10px; border-radius: 8px; margin: 0 0 8px; }
+.notice a { color: inherit; }
+
+/* 글 */
+main.wrap { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+.item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 12px; }
+.meta { font-size: 14px; color: var(--sub); display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.meta b { color: var(--ink); font-weight: 600; }
+.title { font-size: 20px; line-height: 1.45; font-weight: 700; margin: 8px 0 12px; }
+.title a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.kind { font-size: 13px; color: var(--sub); margin-bottom: 4px; }
+.body { font-size: 17px; line-height: 1.75; margin: 0; }
+.url { font-size: 13px; color: var(--sub); margin-top: 12px; overflow-wrap: anywhere; word-break: break-all; }
+.saved { margin-top: 12px; font-size: 14px; padding: 8px 10px; border-radius: 8px; background: var(--soft); }
+.saved.wait { background: var(--warn-soft); color: var(--warn); }
+
+/* 판정 폼 */
+.panel { margin-top: 12px; }
+.ptitle { font-size: 15px; font-weight: 700; margin: 16px 0 8px; }
+.ptitle small { font-weight: 400; color: var(--sub); }
+.opts { display: grid; gap: 6px; }
+.opt {
+  display: grid; grid-template-columns: 1.4em 1fr; gap: 0 8px; align-items: baseline; text-align: left; width: 100%;
+  border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; min-height: 48px;
+}
+.opt .mk { font-size: 13px; color: var(--sub); text-align: center; font-variant-numeric: tabular-nums; }
+.opt .id { font-weight: 700; white-space: nowrap; }
+.opt .df { display: block; font-size: 14px; color: var(--sub); line-height: 1.5; margin-top: 2px; }
+.opt .full { display: block; font-size: 13px; color: var(--ink); line-height: 1.5; margin-top: 4px; }
+.opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.opt[aria-pressed="true"] .mk { color: var(--accent); font-weight: 700; }
+.prime { font-size: 12px; background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 0 5px; margin-left: 6px; font-weight: 600; }
+.why { width: 100%; font-size: 17px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); min-height: 48px; }
+.why:focus, .opt:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tog { border: 1px solid var(--line); background: var(--card); border-radius: 999px; min-height: 40px; padding: 0 14px; font-size: 15px; white-space: nowrap; }
+.tog[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.err { color: var(--warn); font-size: 14px; margin-top: 8px; min-height: 1em; }
+.save {
+  width: 100%; min-height: 52px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--accent);
+  color: var(--accent-ink); font-size: 17px; font-weight: 700; white-space: nowrap;
+}
+.del { margin-top: 8px; background: none; border: 0; color: var(--sub); font-size: 14px; text-decoration: underline; min-height: 40px; }
+
+/* 아래 막대 */
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--bg); border-top: 1px solid var(--line);
+  padding: 8px 0 calc(6px + env(safe-area-inset-bottom));
+}
+.dock.hide { display: none; }
+.decide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dbtn {
+  min-height: 52px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-size: 18px; font-weight: 700; white-space: nowrap;
+}
+.dbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.nav { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px; }
+.nbtn { min-height: 40px; background: none; border: 0; color: var(--sub); font-size: 15px; white-space: nowrap; }
+.nbtn:disabled { opacity: .35; }
+
+/* 겹 화면 */
+.sheet { position: fixed; inset: 0; z-index: 10; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; display: none; }
+.sheet.open { display: block; }
+.shead {
+  position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); z-index: 1;
+  padding-top: env(safe-area-inset-top);
+}
+.shead .hrow h2 { font-size: 17px; margin: 0; }
+.sbody { padding-top: 12px; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+.filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+.filters button { flex: none; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li button {
+  width: 100%; display: grid; grid-template-columns: 2.6em 3.6em 1fr; gap: 8px; align-items: center; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; min-height: 48px;
+}
+.rows li.cur button { border-color: var(--accent); }
+.rows .n { color: var(--sub); font-size: 14px; font-variant-numeric: tabular-nums; }
+.rows .t { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font-size: 13px; text-align: center; border-radius: 6px; padding: 2px 0; white-space: nowrap; }
+.b-none { color: var(--sub); border: 1px dashed var(--line); }
+.b-k { background: var(--accent); color: var(--accent-ink); }
+.b-d { background: var(--soft); color: var(--ink); }
+.b-q { background: var(--warn-soft); color: var(--warn); }
+.b-wait { outline: 2px solid var(--warn); outline-offset: -2px; }
+.summary { background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; }
+.summary h3 { font-size: 15px; margin: 12px 0 4px; }
+.summary h3:first-child { margin-top: 0; }
+.summary p, .summary li { font-size: 16px; line-height: 1.65; }
+.summary ol, .summary ul, .doc ol, .doc ul { padding-left: 1.3em; margin: 4px 0; }
+.doc { font-size: 16px; line-height: 1.7; }
+.doc h1 { font-size: 20px; line-height: 1.4; margin: 24px 0 8px; }
+.doc h2 { font-size: 18px; margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.doc h3 { font-size: 16px; margin: 20px 0 6px; }
+.doc blockquote { margin: 8px 0; padding: 4px 12px; border-left: 3px solid var(--line); color: var(--sub); font-size: 15px; }
+.doc code, .summary code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: var(--soft); padding: 1px 4px; border-radius: 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.doc pre { overflow-x: auto; background: var(--soft); padding: 10px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.doc pre code { background: none; padding: 0; word-break: normal; }
+.tw { overflow-x: auto; margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; -webkit-overflow-scrolling: touch; }
+.tw table { border-collapse: collapse; font-size: 14px; line-height: 1.55; width: max-content; }
+.tw th, .tw td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; min-width: 5em; max-width: 17em; }
+.tw th { background: var(--soft); white-space: nowrap; }
+.tw td:first-child { white-space: nowrap; }
+.steps li { margin-bottom: 8px; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(140px + env(safe-area-inset-bottom)); z-index: 20;
+  background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 15px; max-width: 90vw; display: none;
+}
+.toast.show { display: block; }
+.loading { padding: 40px 0; color: var(--sub); text-align: center; }
+@media (min-width: 700px) { .item { padding: 24px; } .title { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="hrow">
+      <span class="prog" id="prog">-/-</span>
+      <span class="stat" id="unsure"></span>
+      <div class="hbtns">
+        <button class="hbtn" data-open="list">목록</button>
+        <button class="hbtn" data-open="criteria">기준</button>
+        <button class="hbtn" data-open="help">사용법</button>
+      </div>
+    </div>
+    <div class="hrow2">
+      <div class="bar"><i id="barfill"></i></div>
+      <span class="pending" id="pending" hidden></span>
+      <button class="only" id="only" aria-pressed="true">안 한 것만</button>
+    </div>
+    <p class="notice" id="notice" hidden></p>
+  </div>
+</header>
+
+<main class="wrap" id="main"><div class="loading">불러오는 중</div></main>
+
+<div class="dock" id="dock">
+  <div class="wrap">
+    <div class="decide">
+      <button class="dbtn" id="btn-k" aria-pressed="false">포함</button>
+      <button class="dbtn" id="btn-d" aria-pressed="false">제외</button>
+    </div>
+    <div class="nav">
+      <button class="nbtn" id="prev">‹ 이전</button>
+      <button class="nbtn" id="skip">건너뛰기</button>
+      <button class="nbtn" id="next">다음 ›</button>
+    </div>
+  </div>
+</div>
+
+<section class="sheet" id="sheet-list" aria-label="목록">
+  <div class="shead"><div class="wrap hrow"><h2>전체 목록</h2><div class="hbtns"><button class="hbtn" data-close>닫기</button></div></div></div>
+  <div class="wrap sbody">
+    <div class="filters" id="filters"></div>
+    <ul class="rows" id="rows"></ul>
+  </div>
+</section>
+
+<section class="sheet" id="sheet-criteria" aria-label="기준">
+  <div class="shead"><div class="wrap hrow"><h2 id="crit-title">기준</h2><div class="hbtns"><button class="hbtn" data-close>닫기</button></div></div></div>
+  <div class="wrap sbody">
+    <div class="summary" id="crit-summary"></div>
+    <div class="doc" id="crit-doc"></div>
+  </div>
+</section>
+
+<section class="sheet" id="sheet-help" aria-label="사용법">
+  <div class="shead"><div class="wrap hrow"><h2>사용법</h2><div class="hbtns"><button class="hbtn" data-close>닫기</button></div></div></div>
+  <div class="wrap sbody doc">
+    <ol class="steps">
+      <li>제목·본문을 읽는다. 제목을 누르면 원문이 새 탭에서 열린다.</li>
+      <li>아래 <b>포함</b> 또는 <b>제외</b>를 누른다.</li>
+      <li>포함이면 해당 키워드를 누른다. 여러 개면 주된 것부터(처음 고른 것이 <b>주</b>).</li>
+      <li>제외면 제외 유형을 하나 고른다. 앞 300자가 다른 페이지면 <b>본문 이상</b>도 켠다.</li>
+      <li>이유를 한 줄 쓴다. 망설였으면 <b>애매함 ?</b>을 켠다.</li>
+      <li><b>저장하고 다음</b>. 나중에 볼 글은 <b>건너뛰기</b>.</li>
+      <li>고칠 때는 <b>목록</b>이나 <b>이전</b>으로 가서 다시 고르고 저장한다. 바로 저장되지 않은 건은 위에 "저장 안 된 n건"으로 남고 자동으로 다시 보낸다.</li>
+    </ol>
+    <p>기준은 위의 <b>기준</b> 버튼. 맨 위 요약만 보고 판정하고, 막히면 아래 원문을 본다.</p>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+// ---------- 공통 ----------
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("lw." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("lw." + k, JSON.stringify(v)); } catch {} },
+};
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function inline(s) {
+  return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+}
+function cells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
+function renderMd(md) {
+  const L = md.split("\n"), out = []; let i = 0, para = [];
+  const flush = () => { if (para.length) { out.push("<p>" + inline(para.join(" ")) + "</p>"); para = []; } };
+  while (i < L.length) {
+    const ln = L[i];
+    if (/^```/.test(ln)) {
+      flush(); const buf = []; i++;
+      while (i < L.length && !/^```/.test(L[i])) buf.push(L[i++]);
+      i++; out.push("<pre><code>" + esc(buf.join("\n")) + "</code></pre>"); continue;
+    }
+    let m;
+    if ((m = ln.match(/^(#{1,3}) (.*)$/))) { flush(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); i++; continue; }
+    if (/^\|/.test(ln)) {
+      flush(); const rows = [];
+      while (i < L.length && /^\|/.test(L[i])) { if (!/^\|[\s\-:|]+\|\s*$/.test(L[i])) rows.push(cells(L[i])); i++; }
+      const [h, ...b] = rows;
+      out.push('<div class="tw"><table><thead><tr>' + h.map((c) => "<th>" + inline(c) + "</th>").join("") +
+        "</tr></thead><tbody>" + b.map((r) => "<tr>" + r.map((c) => "<td>" + inline(c) + "</td>").join("") + "</tr>").join("") +
+        "</tbody></table></div>");
+      continue;
+    }
+    if (/^\s*[-*] /.test(ln) || /^\s*\d+\. /.test(ln)) {
+      flush(); const ordered = /^\s*\d+\. /.test(ln), items = [];
+      while (i < L.length && (ordered ? /^\s*\d+\. /.test(L[i]) : /^\s*[-*] /.test(L[i]))) {
+        items.push(L[i].replace(/^\s*(?:[-*]|\d+\.) /, "")); i++;
+        while (i < L.length && /^\s{2,}\S/.test(L[i]) && !/^\s*(?:[-*]|\d+\.) /.test(L[i])) items[items.length - 1] += " " + L[i++].trim();
+      }
+      const tag = ordered ? "ol" : "ul";
+      out.push(`<${tag}>` + items.map((x) => "<li>" + inline(x) + "</li>").join("") + `</${tag}>`); continue;
+    }
+    if (/^> ?/.test(ln)) {
+      flush(); const buf = [];
+      while (i < L.length && /^> ?/.test(L[i])) buf.push(L[i++].replace(/^> ?/, ""));
+      out.push("<blockquote>" + buf.filter(Boolean).map((x) => "<p>" + inline(x) + "</p>").join("") + "</blockquote>"); continue;
+    }
+    if (!ln.trim()) { flush(); i++; continue; }
+    para.push(ln.trim()); i++;
+  }
+  flush(); return out.join("\n");
+}
+
+// ---------- 관련성 모드(폼·검증·요청 본문). 글 쌍 모드는 같은 모양의 객체를 MODES에 더한다 ----------
+const Relevance = {
+  emptyDraft: () => ({label: "", kws: [], tag: "", why: "", unsure: false, bad: false}),
+  fromLabel(l, badTag) {
+    const why = l.why || "", unsure = /\?\s*$/.test(why);
+    return {label: l.label, kws: [...l.keyword_ids], tag: l.tag.find((t) => t !== badTag) || "",
+      why: why.replace(/[\s?]+$/, ""), unsure, bad: l.tag.includes(badTag)};
+  },
+  validate(d) {
+    if (!d.label) return "포함 또는 제외를 먼저";
+    if (d.label === "k" && !d.kws.length) return "키워드를 1개 이상";
+    if (d.label === "d" && !d.tag) return "제외 유형을 하나";
+    if (!d.why.replace(/[\s?]+$/, "").trim()) return "이유 한 줄 필수";
+    return "";
+  },
+  payload(id, d, S) {
+    const tag = d.label === "d" ? [d.tag] : [];
+    return {item_id: String(id), label: d.label, keyword_ids: d.label === "k" ? d.kws : [], tag,
+      why: d.why, unsure: d.unsure, bad_body: d.bad};
+  },
+  // 서버 응답이 오기 전 화면에 보일 라벨(저장 대기)
+  optimistic(p, S) {
+    const tag = (p.bad_body ? [S.bad_body_tag] : []).concat(p.tag);
+    const why = p.why.replace(/[\s?]+$/, "").trim() + (p.unsure ? " ?" : "");
+    return {label: p.label, keyword_ids: p.keyword_ids, tag, why, labeled_at: ""};
+  },
+  form(item, d, S) {
+    if (!d.label) return "";
+    let h = '<div class="panel">';
+    if (d.label === "k") {
+      h += '<div class="ptitle">키워드 <small>여러 개 가능 · 처음 고른 것이 주</small></div><div class="opts">';
+      for (const k of S.keywords) {
+        const n = d.kws.indexOf(k.id), on = n >= 0;
+        h += `<button class="opt" data-kw="${esc(k.id)}" aria-pressed="${on}"><span class="mk">${on ? n + 1 : "○"}</span>` +
+          `<span><span class="id">${esc(k.id)}${n === 0 ? '<span class="prime">주</span>' : ""}</span>` +
+          `<span class="df">${esc(k.help)}</span>${on && k.def ? `<span class="full">정의: ${esc(k.def)}</span>` : ""}</span></button>`;
+      }
+      h += "</div>";
+    } else {
+      h += '<div class="ptitle">제외 유형 <small>하나</small></div><div class="opts">';
+      for (const t of S.tags) {
+        if (t.tag === S.bad_body_tag) continue;
+        const on = d.tag === t.tag;
+        h += `<button class="opt" data-tag="${esc(t.tag)}" aria-pressed="${on}"><span class="mk">${on ? "●" : "○"}</span>` +
+          `<span><span class="id">${esc(t.tag)}</span><span class="df">${inline(t.def)}</span></span></button>`;
+      }
+      h += "</div>";
+    }
+    h += '<div class="ptitle">이유 한 줄</div>' +
+      `<input class="why" id="why" type="text" enterkeyhint="done" autocomplete="off" placeholder="글의 중심 주제와 판정 근거" value="${esc(d.why)}">` +
+      '<div class="toggles">' +
+      `<button class="tog" id="tog-q" aria-pressed="${d.unsure}">애매함 ?</button>` +
+      `<button class="tog" id="tog-bad" aria-pressed="${d.bad}">본문 이상(앞 300자가 다른 글)</button></div>` +
+      '<div class="err" id="err"></div>' +
+      '<button class="save" id="save">저장하고 다음</button>';
+    return h + "</div>";
+  },
+  summary(l, S) {
+    if (l.label === "k") return "포함 · " + l.keyword_ids.join(", ") + (l.tag.length ? " · " + l.tag.join(", ") : "");
+    return "제외 · " + l.tag.join(", ");
+  },
+};
+const MODES = {relevance: Relevance};
+
+// ---------- 상태 ----------
+let S = null, M = null;                    // 서버 상태, 모드 객체
+let pos = LS.get("pos", null);             // 지금 보는 글 id
+let drafts = LS.get("drafts", {});         // 글 id → 입력 중인 내용
+let queue = LS.get("queue", []);           // 저장 못 한 요청 [{op, item_id, body}]
+let onlyTodo = LS.get("onlyTodo", true);
+let listFilter = "all";
+
+const labelOf = (id) => {
+  const q = [...queue].reverse().find((x) => x.item_id === String(id));
+  if (q) return q.op === "delete" ? null : {...M.optimistic(q.body, S), wait: true};
+  return S.labels[String(id)] || null;
+};
+const isUnsure = (l) => !!l && /\?\s*$/.test(l.why);
+const idx = () => Math.max(0, S.items.findIndex((x) => x.id === pos));
+const draftOf = (id) => {
+  if (drafts[id]) return drafts[id];
+  const l = labelOf(id);
+  return l ? M.fromLabel(l, S.bad_body_tag) : M.emptyDraft();
+};
+function setDraft(id, d) { drafts[id] = d; LS.set("drafts", drafts); }
+function persist() { LS.set("pos", pos); LS.set("queue", queue); LS.set("drafts", drafts); }
+
+function step(dir, todoOnly) {
+  const n = S.items.length, i = idx();
+  for (let k = 1; k <= n; k++) {
+    const j = i + dir * k;
+    if (j < 0 || j >= n) return null;
+    if (!todoOnly || !labelOf(S.items[j].id)) return S.items[j].id;
+  }
+  return null;
+}
+function nextTodo() {  // 지금 뒤로 안 한 것, 없으면 앞에서부터
+  const n = S.items.length, i = idx();
+  for (let k = 1; k < n; k++) { const it = S.items[(i + k) % n]; if (!labelOf(it.id)) return it.id; }
+  return null;
+}
+function go(id) { if (id == null) return; pos = id; persist(); render(); window.scrollTo(0, 0); }
+
+// ---------- 그리기 ----------
+function renderHead() {
+  const n = S.items.length, labs = S.items.map((x) => labelOf(x.id)).filter(Boolean);
+  const q = labs.filter(isUnsure).length;
+  $("#prog").textContent = `${labs.length}/${n}`;
+  $("#barfill").style.width = (100 * labs.length / n) + "%";
+  $("#unsure").textContent = labs.length ? `? ${q}건 ${Math.round(100 * q / labs.length)}%` : "";
+  const pend = $("#pending");
+  pend.hidden = !queue.length; pend.textContent = `저장 안 된 ${queue.length}건`;
+  const over = labs.length >= 20 && q / labs.length > S.unsure_limit;
+  const nt = $("#notice");
+  nt.hidden = !over;
+  if (over) nt.innerHTML = `? 비율 ${Math.round(100 * q / labs.length)}%: 20%를 넘음. 멈추고 ? 글을 모아 <a href="#criteria">기준</a>을 고칠 때`;
+  $("#only").setAttribute("aria-pressed", String(onlyTodo));
+}
+function render() {
+  renderHead();
+  const it = S.items[idx()]; pos = it.id;
+  const d = draftOf(it.id), l = labelOf(it.id);
+  let h = '<article class="item">' +
+    `<div class="meta"><b>#${it.order}</b><span>${esc(it.source)}</span><span>${esc(it.date)}</span><span>${esc(it.lang)}</span></div>` +
+    `<h1 class="title"><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a></h1>` +
+    `<div class="kind">${esc(it.body_kind)} 앞 300자</div><p class="body">${esc(it.body) || "(없음)"}</p>` +
+    `<div class="url">${esc(it.url)}</div>`;
+  if (l) h += `<div class="saved${l.wait ? " wait" : ""}">${l.wait ? "저장 대기" : "저장됨"} · ${esc(M.summary(l, S))}<br>이유: ${esc(l.why)}</div>`;
+  h += "</article>" + M.form(it, d, S);
+  if (l && !l.wait) h += '<button class="del" id="del">이 글 라벨 지우기</button>';
+  $("#main").innerHTML = h;
+  $("#btn-k").setAttribute("aria-pressed", String(d.label === "k"));
+  $("#btn-d").setAttribute("aria-pressed", String(d.label === "d"));
+  $("#prev").disabled = step(-1, onlyTodo) == null;
+  $("#next").disabled = step(1, onlyTodo) == null;
+  $("#skip").disabled = nextTodo() == null;
+  bindForm(it);
+  if (location.hash === "#list") renderList();
+}
+function bindForm(it) {
+  const id = it.id;
+  document.querySelectorAll("[data-kw]").forEach((b) => b.onclick = () => {
+    const d = draftOf(id), k = b.dataset.kw, n = d.kws.indexOf(k);
+    if (n >= 0) d.kws.splice(n, 1); else d.kws.push(k);
+    setDraft(id, d); keepScroll(render);
+  });
+  document.querySelectorAll("[data-tag]").forEach((b) => b.onclick = () => {
+    const d = draftOf(id); d.tag = d.tag === b.dataset.tag ? "" : b.dataset.tag; setDraft(id, d); keepScroll(render);
+  });
+  const why = $("#why");
+  if (why) {
+    why.oninput = () => { const d = draftOf(id); d.why = why.value; setDraft(id, d); };
+    why.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
+    why.onfocus = () => $("#dock").classList.add("hide");
+    why.onblur = () => $("#dock").classList.remove("hide");
+  }
+  const tq = $("#tog-q"); if (tq) tq.onclick = () => { const d = draftOf(id); d.unsure = !d.unsure; setDraft(id, d); keepScroll(render); };
+  const tb = $("#tog-bad"); if (tb) tb.onclick = () => { const d = draftOf(id); d.bad = !d.bad; setDraft(id, d); keepScroll(render); };
+  const sv = $("#save"); if (sv) sv.onclick = save;
+  const del = $("#del"); if (del) del.onclick = () => {
+    if (!confirm("이 글의 라벨을 지운다")) return;
+    delete drafts[id]; enqueue({op: "delete", item_id: String(id)});
+  };
+}
+function keepScroll(fn) { const y = window.scrollY; fn(); window.scrollTo(0, y); }
+function choose(lab) {
+  const id = pos, d = draftOf(id);
+  d.label = d.label === lab ? "" : lab; setDraft(id, d); render();
+  const p = document.querySelector(".panel");
+  if (p) p.scrollIntoView({behavior: "smooth", block: "start"});
+}
+function save() {
+  const id = pos, d = draftOf(id), e = M.validate(d);
+  if (e) { const el = $("#err"); if (el) el.textContent = e; return; }
+  enqueue({op: "save", item_id: String(id), body: M.payload(id, d, S)});
+  delete drafts[id]; persist();
+  go(onlyTodo ? (nextTodo() ?? step(1, false) ?? id) : (step(1, false) ?? id));
+}
+
+// ---------- 저장 대기열(끊겨도 남고 다시 보낸다) ----------
+let flushing = false;
+function enqueue(x) {
+  queue = queue.filter((q) => q.item_id !== x.item_id).concat(x);  // 같은 글은 마지막 요청만
+  persist(); render(); flush();
+}
+async function flush() {
+  if (flushing || !queue.length) return;
+  flushing = true;
+  try {
+    while (queue.length) {
+      const x = queue[0];
+      const r = x.op === "delete"
+        ? await fetch("/api/label/delete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({item_id: x.item_id})})
+        : await fetch("/api/label", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(x.body)});
+      if (r.status >= 500 || r.status === 0 || r.redirected) throw new Error("server " + r.status);
+      const j = await r.json().catch(() => null);
+      if (!j) throw new Error("응답이 JSON이 아님");  // 로그인 페이지 등
+      if (j.ok) {
+        if (x.op === "delete") delete S.labels[x.item_id]; else S.labels[x.item_id] = j.label;
+      } else {
+        toast(`저장 안 됨(#${S.items.find((i) => String(i.id) === x.item_id)?.order}): ${j.error}`);
+        if (x.op === "save" && !drafts[x.item_id]) drafts[x.item_id] = M.fromLabel(M.optimistic(x.body, S), S.bad_body_tag);
+      }
+      queue = queue.filter((q) => q !== x); persist();
+    }
+  } catch (e) {
+    // 네트워크 끊김: 대기열에 두고 다음 재시도
+  } finally {
+    flushing = false;
+    if (S) { keepScroll(() => { renderHead(); if (!document.activeElement || document.activeElement.id !== "why") render(); }); }
+  }
+}
+setInterval(flush, 5000);
+window.addEventListener("online", flush);
+
+// ---------- 겹 화면 ----------
+function renderList() {
+  const groups = [["all", "전체"], ["none", "안 함"], ["k", "포함"], ["d", "제외"], ["q", "애매"]];
+  const st = (it) => { const l = labelOf(it.id); return !l ? "none" : l.label; };
+  const count = (g) => S.items.filter((it) => g === "all" || (g === "q" ? isUnsure(labelOf(it.id)) : st(it) === g)).length;
+  $("#filters").innerHTML = groups.map(([g, n]) =>
+    `<button class="only" data-f="${g}" aria-pressed="${listFilter === g}">${n} ${count(g)}</button>`).join("");
+  document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { listFilter = b.dataset.f; renderList(); });
+  const rows = S.items.filter((it) => listFilter === "all" || (listFilter === "q" ? isUnsure(labelOf(it.id)) : st(it) === listFilter));
+  $("#rows").innerHTML = rows.map((it) => {
+    const l = labelOf(it.id);
+    const [cls, txt] = !l ? ["b-none", "안 함"] : isUnsure(l) ? ["b-q", (l.label === "k" ? "포함" : "제외") + " ?"] : l.label === "k" ? ["b-k", "포함"] : ["b-d", "제외"];
+    return `<li class="${it.id === pos ? "cur" : ""}"><button data-go="${it.id}"><span class="n">#${it.order}</span>` +
+      `<span class="badge ${cls}${l && l.wait ? " b-wait" : ""}">${txt}</span><span class="t">${esc(it.title)}</span></button></li>`;
+  }).join("") || '<li class="loading">없음</li>';
+  document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { closeSheet(); go(Number(b.dataset.go)); });
+}
+function renderCriteria() {
+  const c = S.criteria, s = c.summary;
+  $("#crit-title").textContent = `기준 ${c.version}`;
+  $("#crit-summary").innerHTML =
+    "<h3>한 줄 정의</h3><p>" + inline(s.definition) + "</p>" +
+    '<h3>판정 순서</h3><ol class="steps">' + s.steps.map((x) => "<li>" + inline(x) + "</li>").join("") + "</ol>" +
+    "<h3>확정 해석(2.1)</h3><ul>" + s.interpretations.map((x) => "<li>" + inline(x) + "</li>").join("") + "</ul>";
+  $("#crit-doc").innerHTML = renderMd(c.text);
+}
+let critDone = false;
+function showSheet() {
+  const h = location.hash.slice(1);
+  document.querySelectorAll(".sheet").forEach((s) => s.classList.toggle("open", s.id === "sheet-" + h));
+  document.body.style.overflow = ["list", "criteria", "help"].includes(h) ? "hidden" : "";
+  if (!S) return;
+  if (h === "list") renderList();
+  if (h === "criteria" && !critDone) { renderCriteria(); critDone = true; }
+}
+function closeSheet() {
+  if (history.state && history.state.sheet) history.back();
+  else { history.replaceState(null, "", location.pathname); showSheet(); }
+}
+document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
+  history.pushState({sheet: true}, "", "#" + b.dataset.open); showSheet();
+});
+document.querySelectorAll("[data-close]").forEach((b) => b.onclick = closeSheet);
+window.addEventListener("popstate", showSheet);
+window.addEventListener("hashchange", showSheet);
+
+$("#btn-k").onclick = () => choose("k");
+$("#btn-d").onclick = () => choose("d");
+$("#prev").onclick = () => go(step(-1, onlyTodo));
+$("#next").onclick = () => go(step(1, onlyTodo));
+$("#skip").onclick = () => go(nextTodo());
+$("#only").onclick = () => { onlyTodo = !onlyTodo; LS.set("onlyTodo", onlyTodo); render(); };
+
+// ---------- 시작 ----------
+async function load() {
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    S = await r.json();
+  } catch (e) {
+    $("#main").innerHTML = '<div class="loading">서버에 연결 안 됨. 잠시 뒤 다시 시도</div>';
+    setTimeout(load, 4000); return;
+  }
+  M = MODES[S.mode];
+  if (!S.items.some((x) => x.id === pos)) { pos = S.items[0].id; const t = S.items.find((x) => !labelOf(x.id)); if (t) pos = t.id; }
+  render(); showSheet(); flush();
+}
+load();
+</script>
+</body>
+</html>
