@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from tests.conftest import brief_cfg_before_lane_c
 from trendsit.brief.aliases import AliasTable
 from trendsit.brief.cluster import Pair, agglomerate, assign_route, build_pairs, decide_input, run_decides
 from trendsit.brief.evidence import EvidenceItem, Member
 from trendsit.core import config
 from trendsit.core.artifacts_brief import DecideAnswer
 
-CFG = config.load("brief.yaml")
+CFG = config.load("brief.yaml")  # 저장소 설정(2026-11-30 레인 C 채택값)
+BEFORE = brief_cfg_before_lane_c(CFG)  # 레인 C 전 설정(자동 병합, 60 상한, decide만). 개별 옵션 테스트의 바탕
 
 
 def m(key: str, site: str = "aitimes", channel: str = "text", day: str = "2026-11-10") -> Member:
@@ -17,9 +19,10 @@ def m(key: str, site: str = "aitimes", channel: str = "text", day: str = "2026-1
 
 
 def cfg_with(**cluster):
+    """레인 C 전 설정(BEFORE)에 옵션 하나씩만 켠 사본: 옵션별 효과를 따로 본다."""
     dec = cluster.pop("decide", {})
-    c = CFG.cluster.model_copy(update={**cluster, "decide": CFG.cluster.decide.model_copy(update=dec)})
-    return CFG.model_copy(update={"cluster": c})
+    c = BEFORE.cluster.model_copy(update={**cluster, "decide": BEFORE.cluster.decide.model_copy(update=dec)})
+    return BEFORE.model_copy(update={"cluster": c})
 
 
 def pair(a: Member, b: Member, sim: float, cfg) -> Pair:
@@ -28,8 +31,8 @@ def pair(a: Member, b: Member, sim: float, cfg) -> Pair:
     return p
 
 
-def test_default_keeps_auto_merge():
-    p = pair(m("it:1"), m("it:2"), 0.85, CFG)
+def test_before_lane_c_keeps_auto_merge():
+    p = pair(m("it:1"), m("it:2"), 0.85, BEFORE)
     assert (p.route, p.via) == ("auto", "")
 
 
@@ -50,7 +53,7 @@ def test_auto_route_same_source_only_same_site():
 def test_build_pairs_uses_assign_route():
     ms = {k.key: k for k in (m("it:1"), m("it:2"))}
     vecs = {"it:1": [1.0, 0.0], "it:2": [1.0, 0.0]}
-    assert build_pairs(ms, vecs, AliasTable([]), CFG)[0][0].route == "auto"
+    assert build_pairs(ms, vecs, AliasTable([]), BEFORE)[0][0].route == "auto"
     p = build_pairs(ms, vecs, AliasTable([]), cfg_with(auto_route="all"))[0][0]
     assert (p.route, p.via) == ("decide", "auto")  # near_dup 기본 1.01: 유사도 1.0도 decide
 
@@ -95,7 +98,7 @@ def test_cannot_min_confidence():
         ps[2].decided, ps[2].same, ps[2].confidence = True, False, 0.65
         return ps
 
-    base, _ = agglomerate(ms, build(CFG), sims, CFG)  # 0.65 ≥ min_confidence 0.6 → cannot-link
+    base, _ = agglomerate(ms, build(BEFORE), sims, BEFORE)  # 0.65 ≥ min_confidence 0.6 → cannot-link
     assert max(len(x.members) for x in base) == 2
     loose = cfg_with(decide={"cannot_min_confidence": 0.7})
     merged, _ = agglomerate(ms, build(loose), sims, loose)  # 0.65 < 0.7 → cannot-link 아님
@@ -183,7 +186,13 @@ def test_decide_event_v2_role_loads_and_config_accepts_it():
     assert not lint_body("roles/decide_event_v2.md", role.body)
     c = cfg_with(decide={"auto_role": "decide_event_v2", "auto_role_border": "same_form", "auto_role_name": True})
     assert c.cluster.decide.auto_role == "decide_event_v2"
-    assert CFG.cluster.decide.auto_role_border == "none" and CFG.cluster.decide.auto_role_name is False
+    # 코드 기본값은 이전 동작(설정 파일에서 빼면 이전 동작)
+    from trendsit.core.config_brief import ClusterCfg, DecideCfg
+
+    assert (DecideCfg.model_fields["auto_role"].default, DecideCfg.model_fields["auto_role_border"].default,
+            DecideCfg.model_fields["auto_role_name"].default, DecideCfg.model_fields["role"].default) == (
+        None, "none", False, "decide")
+    assert ClusterCfg.model_fields["auto_route"].default == "auto"
 
 
 def test_pick_key_weighted_policy():
@@ -197,3 +206,68 @@ def test_pick_key_weighted_policy():
     assert pick_key({"main_usd": 5.0, "temp_usd": 0.5, "policy": pol}) == "temp"  # 주 키 상한
     assert pick_key({"main_usd": 5.0, "temp_usd": 8.0, "policy": pol}) is None
     assert pick_key({"main_usd": 1.0, "temp_usd": 0.0}) == "main"  # policy 없음: 주 키 먼저
+
+
+# ---------- 저장소 설정(2026-11-30 레인 C 채택: K7n·v2)에서의 동작 ----------
+def test_repo_config_has_lane_c_adopted_values():
+    c, d = CFG.cluster, CFG.cluster.decide
+    assert (c.auto_route, c.near_dup) == ("all", 1.01)
+    assert (d.max_calls_per_week, d.role, d.auto_role, d.auto_role_border, d.auto_role_name) == (
+        300, "decide", "decide_event_v2", "same_form", True)
+
+
+def test_repo_config_routes_pairs_to_roles():
+    """auto 구간·같은 형식 border·같은 형식 이름 공유 쌍 → decide_event_v2(날짜 입력), 교차 쌍 → decide. 묶음은 판정대로."""
+    ko1, ko2, ko3 = m("it:1"), m("it:2", "geeknews"), m("it:3")
+    en = m("it:4", "simonw")
+    vid = m("vd:A", "techbridge", "video")
+    ko1.title, ko2.title, ko3.title, en.title, vid.title = "가 공개", "가 출시", "나 공개", "Introducing A", "가 영상"
+    for x in (ko1, ko2, ko3, en, vid):
+        x.entities = ["Alpha 2"]  # 구체 이름 공유(이름 공유 경로용)
+    ms = {x.key: x for x in (ko1, ko2, ko3, en, vid)}
+    names = {"alpha2"}
+
+    def pr(a, b, sim):
+        p = Pair(a.key, b.key, sim, a.channel != b.channel, specific_names=sorted(names), shared_names=sorted(names))
+        assign_route(p, a, b, CFG)
+        return p
+
+    pairs = [pr(ko1, ko2, 0.85), pr(ko1, ko3, 0.70), pr(ko1, en, 0.70), pr(ko2, ko3, 0.60), pr(ko1, vid, 0.60)]
+    assert [(p.route, p.via) for p in pairs] == [("decide", "auto"), ("decide", "border"), ("decide", "border"),
+                                                  ("decide", "name"), ("decide", "name")]
+    seen: dict[str, list[tuple[str, str]]] = {"decide": [], "decide_event_v2": []}
+
+    def mk(name):
+        def f(inp):
+            seen[name].append((inp.a.id, inp.b.id))
+            assert inp.a.text.startswith("날짜") == (name == "decide_event_v2")
+            return DecideAnswer(reason="r", same=False, confidence=0.9, log="l"), None
+        return f
+
+    d = CFG.cluster.decide
+    calls, capped = run_decides(pairs, ms, mk("decide"), d.max_calls_per_week,
+                                with_date=d.role.startswith("decide_event"), auto_decider=mk("decide_event_v2"),
+                                auto_with_date=d.auto_role.startswith("decide_event"),
+                                border_scope=d.auto_role_border, with_name=d.auto_role_name)
+    assert (calls, capped) == (5, 0)
+    assert sorted(seen["decide_event_v2"]) == [("it:1", "it:2"), ("it:1", "it:3"), ("it:2", "it:3")]
+    assert sorted(seen["decide"]) == [("it:1", "it:4"), ("it:1", "vd:A")]  # 한영 교차, 글↔영상 교차
+    sims = {(p.a, p.b): p.sim for p in pairs}
+    sims |= {(b, a): s for (a, b), s in sims.items()}
+    sims |= {(a, b): 0.1 for a in ms for b in ms if a != b and (a, b) not in sims}
+    clusters, _ = agglomerate(ms, pairs, sims, CFG)  # 0.85 쌍도 판정이 다르다면 묶지 않는다(자동 병합 없음)
+    assert all(len(x.members) == 1 for x in clusters)
+
+
+def test_repo_config_cap_300():
+    ms = {f"it:{i}": m(f"it:{i}") for i in range(302)}
+    pairs = [Pair("it:0", f"it:{i}", 0.70, False, route="decide", via="border") for i in range(1, 302)]
+    n = []
+
+    def f(inp):
+        n.append(1)
+        return DecideAnswer(reason="r", same=False, confidence=0.9, log="l"), None
+
+    d = CFG.cluster.decide
+    calls, capped = run_decides(pairs, ms, f, d.max_calls_per_week, auto_decider=f, border_scope=d.auto_role_border)
+    assert (calls, capped, len(n)) == (300, 1, 300)

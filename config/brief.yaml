@@ -36,19 +36,18 @@ cluster:
   alias_decide_max: 10              # 주당 별칭 후보 decide 상한(묶기 decide 상한 안에서 먼저 씀)
   embed_text: body                  # 묶기용 임베딩: body(글은 관련성 필터 본문 임베딩) / card(모든 채널 제목 + 요약). W41 비교로 body(reports/S5_brief/embed_compare_2026-W41.md)
   max_cluster_size: 12
-  # 기말 레인 C(reports/eval/cluster_bench_2026-11-30.md 11장). 아래 기본값은 이전 동작 그대로. 최종 권고(K7n·v2)는
-  # auto_route: all + decide.max_calls_per_week: 300 + decide.auto_role: decide_event_v2
-  # + decide.auto_role_border: same_form + decide.auto_role_name: true
-  auto_route: auto                  # auto(0.80 이상 같은 채널 쌍 자동 병합) / same_source(같은 매체 쌍만 decide) / all(전부 decide)
+  # 기말 레인 C 채택(2026-11-30, reports/eval/cluster_bench_2026-11-30.md 11장, K7n·v2). 이전 값(괄호)으로 되돌리면 이전 동작:
+  # auto_route(auto), decide.max_calls_per_week(60), decide.auto_role(null), decide.auto_role_border(none), decide.auto_role_name(false)
+  auto_route: all                   # 2026-11-30 auto → all. auto(0.80 이상 같은 채널 쌍 자동 병합) / same_source(같은 매체 쌍만 decide) / all(전부 decide)
   near_dup: 1.01                    # auto_route가 바꿔도 이 유사도 이상은 자동 병합(1.01 = 없음)
   decide:
-    max_calls_per_week: 60
+    max_calls_per_week: 300         # 2026-11-30 60 → 300
     min_confidence: 0.6
     cannot_min_confidence: null     # 다르다(cannot-link) 확신 문턱. null = min_confidence
     role: decide                    # 쌍 판정 역할: decide / decide_event(_v2)(같은 사건 기준 + 날짜·매체 입력)
-    auto_role: null                 # auto 구간에서 넘어온 쌍의 역할. null = role
-    auto_role_border: none          # border 쌍 중 auto_role로 판정할 범위: none / same_source / same_form(채널·언어 같음) / all
-    auto_role_name: false           # 이름 공유 경로 쌍에도 auto_role_border 범위 규칙
+    auto_role: decide_event_v2      # 2026-11-30 null → decide_event_v2. auto 구간에서 넘어온 쌍의 역할. null = role
+    auto_role_border: same_form     # 2026-11-30 none → same_form. border 쌍 중 auto_role로 판정할 범위: none / same_source / same_form(채널·언어 같음) / all
+    auto_role_name: true            # 2026-11-30 false → true. 이름 공유 경로 쌍에도 auto_role_border 범위 규칙
   past:
     top_k: 3
     weeks_back: 4

@@ -253,7 +253,7 @@ K7n·v2 남은 오답
   - 메인이 이쪽을 원하면 test 한 번만 채점하고 정하면 된다: `--variants "K7all+decider_auto=qwen:decide_event_v2+event_name=1"`, 판정 캐시가 있어 0원
 - 시간·비용: K5와 같다. 호출 수는 같고 지시문만 나뉜다. W48 297회, 직렬 약 8~10분, 약 $0.12
 
-### 11.7 켜는 설정(실행 폴더 `config/brief.yaml`의 `cluster:` 아래)
+### 11.7 켜는 설정(저장소 `config/brief.yaml`의 `cluster:` 아래. 후속 3에서 final-cluster 브랜치에 켜 둠, 실행 폴더는 main을 따라감)
 ```yaml
 cluster:
   auto_route: all                   # auto → all

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.conftest import brief_cfg_before_lane_c
 from trendsit.brief.aliases import AliasTable
 from trendsit.brief.cluster import agglomerate, build_pairs, finalize, run_decides
 from trendsit.brief.evidence import EvidenceItem, Member
@@ -244,12 +245,14 @@ def test_build_pairs_real_routes_including_name_path():
         "it:3": m("it:3", entities=["OpenAI"]), "vd:A": m("vd:A", "video", entities=["Gemini 4 Argon"]),
         "it:4": m("it:4")}.items()}
     vecs = {"it:1": [1.0, 0.0], "it:2": vec(0.60), "it:3": vec(0.60), "vd:A": vec(0.58), "it:4": vec(0.85)}
-    pairs, _ = build_pairs(ms, vecs, AliasTable([]), CFG)
-    route = {(p.a, p.b): (p.route, p.via) for p in pairs}
-    assert route[("it:1", "it:2")] == ("decide", "name")  # 구체 이름 공유 + 0.55 이상
-    assert route[("it:1", "it:3")][0] == "none"  # 회사 이름(OpenAI)만 공유는 generic, 이름 공유 없음
-    assert route[("it:1", "vd:A")] == ("decide", "name")  # 채널 넘음도 이름 경로
-    assert route[("it:1", "it:4")][0] == "auto"
+    # 이전 동작(레인 C 전 설정)과 지금 저장소 설정 둘 다: 0.80 이상 같은 채널 쌍만 갈린다
+    for cfg, auto_route in ((brief_cfg_before_lane_c(CFG), ("auto", "")), (CFG, ("decide", "auto"))):
+        pairs, _ = build_pairs(ms, vecs, AliasTable([]), cfg)
+        route = {(p.a, p.b): (p.route, p.via) for p in pairs}
+        assert route[("it:1", "it:2")] == ("decide", "name")  # 구체 이름 공유 + 0.55 이상
+        assert route[("it:1", "it:3")][0] == "none"  # 회사 이름(OpenAI)만 공유는 generic, 이름 공유 없음
+        assert route[("it:1", "vd:A")] == ("decide", "name")  # 채널 넘음도 이름 경로
+        assert route[("it:1", "it:4")] == auto_route  # 이전: 자동 병합 / 지금(auto_route all): decide로
 
 
 def test_label_sheet_keeps_other_weeks_rows(tmp_path):
