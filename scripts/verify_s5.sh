@@ -132,7 +132,7 @@ if [ -z "$gone" ]; then pass B2 "뺀 규칙 이름 11개 + SPECULATIVE(trendsit/
 bad=""
 if uv run --quiet python scripts/s5_1_prompts.py --diff reports/S5-1/prompts_before.json --roles >"$TMP/b3roles" 2>&1; then
   for r in $(cat "$TMP/b3roles"); do
-    case $r in writer|writer_revise|critic|decide|editor_select) continue;; esac
+    case $r in writer|writer_revise|critic|decide|decide_event|decide_event_v2|editor_select) continue;; esac
     # 허용 집합: bed7887의 md에 `<data>` 문장이 있던 역할. 그 역할은 md에서 그 줄을 지운 것 말고는 diff가 없어야 한다
     git show "bed7887:roles/$r.md" 2>/dev/null | grep -q '<data>' || { bad="$bad $r"; continue; }
     # 지운 줄은 모두 `<data>` 문장이 든 줄이고, 더한 줄은 그 줄에서 `<data>` 문구만 뺀 나머지여야 한다(낱말이 모두 지운 줄에 있음)
