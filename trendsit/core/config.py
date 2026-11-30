@@ -243,6 +243,8 @@ class RelevanceV2(Strict):
     judge: bool = False
     gate_above: float = Field(default=0.40, ge=-1, le=1)  # 키워드 그물 밖이어도 임베딩이 이 이상이면 LLM에 보낸다
     judge_body_chars: int = Field(default=300, gt=0)  # LLM에 보이는 본문 앞부분(평가셋 라벨과 같은 300자)
+    # judge가 keep한 글은 묶음 점수·편집장 입력 순서의 관련성 등급을 high로(카드 relevance 대신). enabled·judge가 켜졌을 때만
+    rank_from_judge: bool = False
     interests: dict[str, CriteriaInterest] = {}  # keyword_id → 판정용 정의(기준 문서 2장·2.1절). 비우면 위 interests 문구
     # 아래는 재생 벤치 전용(운영 판정에 쓰지 않음): 리랭커 실험값, 캐스케이드 중간대(보정 확률 lo, hi) 후보
     rerank_model: str = "Qwen/Qwen3-Reranker-0.6B"

@@ -177,3 +177,34 @@ def test_bench_local_window():
 
     assert in_window(at(0, 0)) and in_window(at(1, 39)) and in_window(at(2, 50)) and in_window(at(6, 59))
     assert not in_window(at(1, 40)) and not in_window(at(2, 0)) and not in_window(at(7, 0)) and not in_window(at(16, 0))
+
+
+def test_rank_from_judge_sets_member_relevance(tmp_path, monkeypatch):
+    """후속 2(a): 판정 keep 글은 묶음 점수의 관련성 등급 high. 기본(꺼짐)은 카드 relevance 그대로."""
+    from trendsit.brief.evidence import text_members
+    from trendsit.core.db import DB
+
+    db = DB(tmp_path / "t.db")
+    db.conn.execute("INSERT INTO sources(id, channel, name) VALUES ('openai','text','OpenAI')")
+    card = json.dumps({"quotes": [{"n": 1, "text": "문장"}], "summary": "요약이다.", "relevance": "mid",
+                       "entities": [], "keywords": ["agent"]})
+    for i, reason in ((1, "judge_keep"), (2, "keyword_pass")):
+        db.conn.execute("INSERT INTO items(id, source_id, channel, external_id, title, url, day, week) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (i, "openai", "text", f"e{i}", f"t{i}", f"https://x/{i}",
+                                                      "2026-11-02", "2026-W45"))
+        db.conn.execute("INSERT INTO item_cards(item_id, version, card_json) VALUES (?, 1, ?)", (i, card))
+        db.conn.execute("INSERT INTO item_relevance(item_id, model, score, decision, reason) VALUES (?,?,?,?,?)",
+                        (i, "m", 0.5, "keep", reason))
+    db.conn.commit()
+    assert {m.key: m.relevance for m in text_members(db, "2026-W45")[0]} == {"it:1": "mid", "it:2": "mid"}
+    real = config.load
+
+    def load(name, *a, **k):
+        c = real(name, *a, **k)
+        if name == "filter.yaml":
+            v2 = c.relevance_v2.model_copy(update={"enabled": True, "judge": True, "rank_from_judge": True})
+            c = c.model_copy(update={"relevance_v2": v2})
+        return c
+
+    monkeypatch.setattr(config, "load", load)
+    assert {m.key: m.relevance for m in text_members(db, "2026-W45")[0]} == {"it:1": "high", "it:2": "mid"}
