@@ -294,8 +294,10 @@ def test_a9_slide_and_video_timeline(site_v2):
 
 def test_a9_check_marks_section_and_summary(site_v2):
     html = _topic_html(site_v2, "w41-claude-haiku-5-5")
-    assert html.count('class="chk"') == 2
-    assert '<a class="check" href="#chk-list">확인 필요 2곳</a>' in html and html.count('<a href="#chk-') == 2  # 모음 항목 2
+    assert html.count('class="chk"') == 2  # 요약 끝 + 절 0 첫 단락 끝(공개 위치 2)
+    summary = html.split('<p class="ts">')[1].split("</p>")[0]
+    assert summary.endswith('<a class="chk" href="#h-src">원문과 다를 수 있음</a>')  # 요약은 출처 목록으로
+    assert "chk-list" not in html and not re.search(r'<span class="nb">약 \d+분</span>', html)  # 모음·읽는 시간 없음
 
 
 def test_a9_single_section_topic_and_long_heading(site_v2):

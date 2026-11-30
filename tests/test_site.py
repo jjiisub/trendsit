@@ -149,23 +149,20 @@ class ChkWalk(HTMLParser):
 @pytest.mark.parametrize("tid,total", [("w41-long", 1), ("w41-one", 0), ("w41-mid", 0), ("w40-base", 0)])
 def test_a4_check_marks(site, tid, total):
     w = ChkWalk((site / "topic" / tid / "index.html").read_text(encoding="utf-8"))
-    assert w.chk == total  # C-9: 절 하나(sections[0])만 확인 필요. '빠진 시각 요소'는 표시 안 함
+    assert w.chk == total  # C-9: 공개 위치 하나(sections[0].paragraphs[0])만 표시
 
 
-def test_a4_check_mark_target_matches_meta_link(site):
+def test_a4_check_mark_is_at_flagged_paragraph_and_links_to_its_source(site):
+    """2026-11-30 (b): 지적된 단락 끝에 '원문과 다를 수 있음', 누르면 그 단락의 첫 출처로. 개수 배지·모음·'확인 필요' 낱말 없음."""
     html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
-    # 메타 배지(개수)는 모음(#chk-list)으로, 모음의 항목은 그 문장(#chk-1)으로(U1-F4, B3)
-    assert '<a class="check" href="#chk-list">확인 필요 1곳</a>' in html and 'id="chk-list"' in html
-    assert '<a href="#chk-1">' in html.split('id="chk-list"')[1].split("</section>")[0] and 'id="chk-1"' in html
+    first_para = html.split('<section class="dsec" id="sec-0">')[1].split("</p>")[0]
+    assert re.search(r'<a class="chk" href="#src-[\w-]+">원문과 다를 수 있음</a>', first_para)
+    assert "chk-list" not in html and "확인할 것" not in html and "확인 필요" not in html and "검수" not in html
 
 
-def test_a4_home_meta_has_check(site):
+def test_a4_home_has_no_check_badge(site):
     html = (site / "index.html").read_text(encoding="utf-8")
-    items = html.split('<li class="it">')[1:]
-    assert ["확인 필요" in re.search(r'<p class="tmeta.*?</p>', i).group(0) for i in items] == [True, False, False]
-    assert 'class="chk"' not in html  # 홈 메타의 표기는 .chk가 아니라 배지
-    assert 'href="#chk-' not in html  # 홈에서는 자기 쪽 앵커가 아니라 그 토픽 쪽의 모음으로 간다
-    assert '<a class="check" href="/topic/w41-long/#chk-list">확인 필요 1곳</a>' in html
+    assert "확인 필요" not in html and 'class="chk"' not in html and "#chk-" not in html and "읽기 약" not in html
 
 
 # ---------- A5~A7: 정적 검사가 실제로 잡아내는가 ----------

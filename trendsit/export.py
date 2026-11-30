@@ -18,7 +18,7 @@ from .core.db import DB, now_kst
 from .export_runs import build_runs
 
 APPROX_NOTE = "trending monthly approx"
-SIGNAL_LABELS = {"trending": "트렌딩", "rising": "급상승", "release": "릴리스", "needs_check": "확인 필요"}
+SIGNAL_LABELS = {"trending": "트렌딩", "rising": "급상승", "release": "릴리스", "needs_check": "과열 의심"}  # 별 급증·커밋 0 등(토픽의 '원문과 다를 수 있음'과 다른 뜻)
 CHANNELS = ("text", "video", "github")
 
 

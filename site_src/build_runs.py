@@ -26,6 +26,8 @@ SECONDS = ("evidence", "cluster", "select", "write_review", "total")  # 주간 �
 CELL = {"select": "선정", "drop": "제외", "thin": "근거 부족", "low_relevance": "관련성 낮음", "duplicate": "중복", "other": "기타",
         "checked": "확인 필요 표시", "passed": "통과", "failed": "실패", "stopped": "중단"}
 HEADS = {"a": "글 A", "b": "글 B"}
+ORIGIN = {"code": "코드 검사", "critic": "검수자", "critic_fail": "검수 실패", "visual_dropped": "지운 시각 요소", "limit": "상한으로 뺌",
+          "scrub": "근거 id 정리", "legacy": "사유 기록 없음(옛 형식)"}
 STATUS_EXTRA = {"published": "발행됨", "stale": "끝 기록 없음"}
 ALERT = ("partial", "failed", "stopped", "stale")
 WORDS = ((r"\d{4}-W\d{2} weekly 끝", "주간 브리핑 끝"), (r"\battention (\d+)", r"확인 필요 \1"), (r"exit≠0 (\d+)", r"실패 단계 \1"),
@@ -345,9 +347,20 @@ def topic_html(b, i, t):
     chain = ARR.join(f'<span class="nb{" hit" if n == "code" and x.startswith(("반려", "checked", "failed", "stopped")) else ""}">{b.esc(ROLE.get(n, n))}</span> {words(b, x)}'
                      for n, x in t["chain"])
     issues = fold(f'반려 지적 {len(t["issues"])}개', table_html(b, ["위치", "종류", "지적", "수정"], t["issues"])) if t["issues"] else ""
+    issues += check_reasons(b, t["topic_id"])
     return (f'<div class="tp"><div class="tp-s"><span class="tp-n">{t["rank"]}</span><span><span class="tp-h">{b.title_html(t["title"])}</span>'
             f'<br><span class="tp-m">{meta}</span></span></div>'
             f'<div class="tp-b"><p class="tp-chain">{chain}</p>{issues}</div></div>')
+
+
+def check_reasons(b, tid):
+    """배지 사유(관리 화면만, 2026-11-30 (b)): 이 run이 공개판일 때 위치마다 유래·종류·사유·최종판에 남았는지·공개 표시 여부."""
+    adm = (b.C.topics.get(tid) or {}).get("check_admin") or {}
+    recs = adm.get("records") or [] if adm.get("run_id") == getattr(b.C, "cur_run", None) else []
+    rows = [[r.get("sub_loc") or r["loc"], ORIGIN.get(r["origin"], r["origin"]), r.get("type") or "-", r.get("comment") or "-",
+             "남음" if r.get("still_present") else "해소", "공개 표시" if r.get("public") else "관리만"] for r in recs]
+    n_pub = sum(1 for r in recs if r.get("public"))
+    return fold(f"배지 사유 {len(rows)}개(공개 표시 {n_pub})", table_html(b, ["위치", "유래", "종류", "사유", "최종판", "공개"], rows)) if rows else ""
 
 
 def detail_html(b, name, blocks):
@@ -389,6 +402,7 @@ def run_title(b, r, rw):
 
 
 def render_run(b, r):
+    b.C.cur_run = r["id"]
     rw = b.C.rws[r["week"]]
     title = run_title(b, r, rw)
     crumb = b.SEP.join(['<a href="/runs/">실행 기록</a>', f'<a href="/runs/{r["week"]}/">{b.esc(rw["label"])}</a>', KIND.get(r["kind"], r["kind"])])

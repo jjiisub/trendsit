@@ -6,7 +6,7 @@
    "trending": "트렌딩",
    "rising": "급상승",
    "release": "릴리스",
-   "needs_check": "확인 필요"
+   "needs_check": "과열 의심"
   },
   "channel_labels": {
    "text": "글",
@@ -318,7 +318,12 @@
     "video"
    ],
    "has_check": false,
-   "checks": []
+   "checks": [],
+   "critic_failed": false,
+   "check_admin": {
+    "run_id": null,
+    "records": []
+   }
   },
   {
    "id": "w41-claude-haiku-5-5",
@@ -547,9 +552,33 @@
    ],
    "has_check": true,
    "checks": [
-    "sections[0]",
+    "sections[0].paragraphs[0]",
     "summary"
-   ]
+   ],
+   "critic_failed": false,
+   "check_admin": {
+    "run_id": null,
+    "records": [
+     {
+      "loc": "sections[0]",
+      "sub_loc": "sections[0].paragraphs[0]",
+      "origin": "critic",
+      "type": "number_mismatch",
+      "comment": "근거와 수치가 다름(픽스처)",
+      "still_present": true,
+      "public": true
+     },
+     {
+      "loc": "summary",
+      "sub_loc": "summary",
+      "origin": "critic",
+      "type": "overclaim",
+      "comment": "근거와 수치가 다름(픽스처)",
+      "still_present": true,
+      "public": true
+     }
+    ]
+   }
   },
   {
    "id": "w41-mistral-large-4",
@@ -728,7 +757,12 @@
     "text"
    ],
    "has_check": false,
-   "checks": []
+   "checks": [],
+   "critic_failed": false,
+   "check_admin": {
+    "run_id": null,
+    "records": []
+   }
   },
   {
    "id": "w41-embedding-gemma-2",
@@ -935,7 +969,12 @@
     "text"
    ],
    "has_check": false,
-   "checks": []
+   "checks": [],
+   "critic_failed": false,
+   "check_admin": {
+    "run_id": null,
+    "records": []
+   }
   },
   {
    "id": "w41-openrig-multi-agent",
@@ -1140,7 +1179,12 @@
     "text"
    ],
    "has_check": false,
-   "checks": []
+   "checks": [],
+   "critic_failed": false,
+   "check_admin": {
+    "run_id": null,
+    "records": []
+   }
   },
   {
    "id": "w41-agent-slop-state-machine",
@@ -1244,7 +1288,12 @@
     "video"
    ],
    "has_check": false,
-   "checks": []
+   "checks": [],
+   "critic_failed": false,
+   "check_admin": {
+    "run_id": null,
+    "records": []
+   }
   }
  ],
  "repos": [],

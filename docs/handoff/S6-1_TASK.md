@@ -242,7 +242,7 @@ TopicPage   {head_tiles: list[Tile] 0~4, sections: list[Section], summary: str, 
 
 | 칸 | 값 |
 |---|---|
-| topics[] | `id, week, rank, lead, title, summary, relation, head_tiles[{value,label,note,refs[출처 번호 id]}], sections[{heading, paragraphs[{text, refs}], visual{type: none|bars|table|tiles|events, …기존 bars 모양(items·unit·title·context·ref) / table{title,note,columns,rows,refs} / tiles[] / events(기존 모양)}, slide{sec, title, caption, image: "slides/<video_id>_<sec>.jpg"}|null, video_secs[{sec,label,slide}], check}], sources[], channels, has_check, checks[]`. **없는 칸**: overview, points, diagrams, concepts, contributions |
+| topics[] | `id, week, rank, lead, title, summary, relation, head_tiles[{value,label,note,refs[출처 번호 id]}], sections[{heading, paragraphs[{text, refs}], visual{type: none|bars|table|tiles|events, …기존 bars 모양(items·unit·title·context·ref) / table{title,note,columns,rows,refs} / tiles[] / events(기존 모양)}, slide{sec, title, caption, image: "slides/<video_id>_<sec>.jpg"}|null, video_secs[{sec,label,slide}], check}], sources[], channels, has_check, checks[], critic_failed, check_admin`. **없는 칸**: overview, points, diagrams, concepts, contributions. (2026-11-30 개정: `checks`는 공개 표시 위치, `check_admin`은 관리용 사유 기록. 형식과 공개 조건은 `CONTRACTS.md` 6장) |
 | sources[] (영상) | 기존 칸 + `video_id`, `timeline: [{sec, label, slide}]`(digest 그대로) |
 | runs[] | 기존 + `counts.written`(5.1-3), `steps[].fallback`, `fallback_select`(5.1-8) |
 
@@ -252,10 +252,9 @@ TopicPage   {head_tiles: list[Tile] 0~4, sections: list[Section], summary: str, 
 - C-2(모든 refs가 그 토픽 출처 안) 유지, 위반 시 ExportError·파일 미작성(기존)
 
 ### 5.8 build 화면(DESIGN.md 4.3 개정 + 새 조각)
-토픽 블록 순서: 머리(뒤로 링크, 제목 26/500, 요약 `.ts`, 메타 줄: 채널 구성 / 후속 / **확인 필요(링크 `#chk-1`)** / 읽는 시간, 지난 흐름) → `head_tiles`(`.tiles.n{개수}`) → 절들(`section.dsec`: `h2.dsec-t` = heading, 첫 단락 `p.dp` + 인용 번호 → 시각 요소 `figure.dg`(bars 기존 `.bars` / table `.cmpt` 가로 스크롤 wrap / tiles `.tiles` / events 기존 `.events`) → 나머지 단락 → 슬라이드 `figure.simg`(img 960×540 `loading="lazy"`, alt "슬라이드: 제목", figcaption "슬라이드 m:ss(시점 링크) / 제목 / 캡션") → `ol.vgo`(video_secs: m:ss 링크 `{url}&t={sec}s` + 라벨, 슬라이드 구간은 500 굵기)) → 출처(`ol.srcs` 하나, 영상 항목 아래 전체 타임라인 `ol.vtl` 각 행 시점 링크) → 이전·다음(기존) → 미니 바(기존).
+토픽 블록 순서: 머리(뒤로 링크, 제목 26/500, 요약 `.ts`, 메타 줄: 출처 한 줄(2026-11-30 개정: 확인 필요 링크·읽는 시간 없앰), 지난 흐름) → `head_tiles`(`.tiles.n{개수}`) → 절들(`section.dsec`: `h2.dsec-t` = heading, 첫 단락 `p.dp` + 인용 번호 → 시각 요소 `figure.dg`(bars 기존 `.bars` / table `.cmpt` 가로 스크롤 wrap / tiles `.tiles` / events 기존 `.events`) → 나머지 단락 → 슬라이드 `figure.simg`(img 960×540 `loading="lazy"`, alt "슬라이드: 제목", figcaption "슬라이드 m:ss(시점 링크) / 제목 / 캡션") → `ol.vgo`(video_secs: m:ss 링크 `{url}&t={sec}s` + 라벨, 슬라이드 구간은 500 굵기)) → 출처(`ol.srcs` 하나, 영상 항목 아래 전체 타임라인 `ol.vtl` 각 행 시점 링크) → 이전·다음(기존) → 미니 바(기존).
 - 수치 타일 배치(실측): 1개 가로형 한 줄, 2·4개 2열(640px 이상 4개는 4열), 3개 모바일 가로형 3줄·640px 이상 3열, 5개 이상 없음(코드 상한)
-- 인용 번호·툴팁·`.nb`·`.nb-end`·형광 규칙은 포인트 대신 **단락 끝**에 그대로(`with_end`·`cites` 재사용). ⚠ `.chk`는 그 단락(또는 요약) 끝에 `id="chk-k"`(k 1부터), 메타 "확인 필요"는 `<a href="#chk-1">`
-- 읽는 시간 = 제목 + 요약 + 단락 글자(공백 제외) ÷ 500, 올림, 최소 1분
+- 인용 번호·툴팁·`.nb`·`.nb-end`·형광 규칙은 포인트 대신 **단락 끝**에 그대로(`with_end`·`cites` 재사용). (2026-11-30 개정) `a.chk` "원문과 다를 수 있음"은 공개 표시 위치(`checks`)의 단락·절 제목·요약·제목 끝에만, 누르면 그 단락의 첫 출처(`#src-…`, 요약·제목은 `#h-src`). 메타의 확인 필요 개수·"확인할 것" 모음·읽는 시간은 없앰. `critic_failed`면 메타 아래 `p.unchk` 한 줄
 - CSS: `trendsit.css`에 조각 추가(`.tiles .tile .tile-v .tile-x .tile-l .tile-s`, `.dsec .dsec-t .dp`, `.cmpt-wrap .cmpt td.em`, `.vgo .vx`, `.simg`, `.tab-anchor`). 값은 토큰 변수만(새 토큰 금지). 시험 CSS(`proto/shell.html` 9~43행)가 출발점. 지우는 것: `.sec-ov .ov`, `.pts .pt .pt-x`, `.cc .cb`, `.src-g`(개요·포인트·개념·기여·채널 머리). `tokens.css` 불변
 - 홈·주차: 토픽 목록 모양 그대로(summary 2문장, D-20·D-21). 탭 앵커 5.1-1. 레포 메타 5.1-5
 - 관리 화면: 5.1-2·3·8
@@ -315,7 +314,7 @@ review: 그대로(max_rounds 3, same_issue_repeat_to_check 2, duplicate_point_si
 | C-6 | `page.check`·`section.check`는 코드만 바꾼다(작성자·수정 출력의 true는 false로) | enforce |
 | C-7 | site.json 토픽에 `overview`·`points`·`diagrams`·`concepts`·`contributions` 키 없음; `slide.image`가 가리키는 파일이 `data/slides/`에 존재 | export 테스트 실패 |
 | C-8 | 생성 HTML: 외부 요청 0(S6a C-4) + `img src`는 `/assets/slides/*.jpg`이고 파일 존재; 사이트 JS 0 | check 실패 |
-| C-9 | `.chk` 수 = 표시 대상 check 수(절 + summary), 메타 "확인 필요" 링크는 has_check일 때만, 대상 `#chk-1` 존재 | 테스트·check 실패 |
+| C-9 | (2026-11-30 개정) `.chk` 수 = 공개 표시 위치 수(`checks`), `.unchk` = critic_failed, has_check = 공개 조건(CONTRACTS 6장). 공개 쪽에 '확인 필요'·'확인할 것'·'검수'·읽는 시간·'마지막 갱신' 낱말 0 | 테스트·check 실패 |
 | C-10 | 홈에서 `#topics`·`#repos` 선택 시 scrollY 차 ≤ 1px, nav top ≥ 0 | gate.js 실패 |
 | C-11 | `trendsit backup`은 원본 DB를 바꾸지 않고(before/after 해시 동일) 사본은 `PRAGMA integrity_check` ok | 테스트 실패 |
 | C-12 | `run_ops.sh`는 동기화 실패에도 ops를 실행하고 종료 코드는 ops의 것; main 아니면 3(S6b B11 유지) | verify_s6b B11 |
@@ -348,7 +347,7 @@ review: 그대로(max_rounds 3, same_issue_repeat_to_check 2, duplicate_point_si
 | A6 | 라운드·수정·잘림 | 가짜 LLM: 위치 문법 v2 apply(지적 안 된 절 되돌림, sections[i] add/delete, rows[k]), 같은 이슈 2회 → section check, 잘림 → no_visuals 재호출(호출 수 ≤ 4, detail.no_visuals) → 그래도 실패면 failed·export 제외, 비용 합산, previous_topic v2, (v1.2) 하위 위치 오류 delete가 절을 지우지 않음, 시각 칸 비우면 visual none, 토픽 1개 failed인 run → weeks `done`·ops weekly publish 0·사이트에 그 토픽 없음 | 통과 | 스크립트 | 5.3·5.5, C-5·C-6 | S-2 |
 | A7 | 슬라이드 | 픽스처 digest(LlamaIndex 20장 사본): 후보 = 873·900초 2장(같은 제목 첫 장, 글머리표 슬라이드 제외), 작성자 선택 후보 밖 → null, 미배치 → 직전 구간 절, ffmpeg로 합성 영상(`lavfi testsrc` 10초, 테스트가 만듦) 프레임 960×540 생성·재실행 시 재생성 안 함, 영상 없음 → null + attention | 통과(ffmpeg 없으면 FAIL) | 스크립트 | 5.6, C-4 | S-2 |
 | A8 | export v2 | 임시 DB v2 페이지 → site.json: 토픽 칸 목록 일치, 옛 키 0(C-7), refs → 출처 id, 영상 sources.timeline·video_id, video_secs 라벨, slide 파일 있을 때만, C-2 위반 시 파일 유지, runs.counts.written·fallback | 통과 | 스크립트 | 5.7, C-7 | S-3 |
-| A9 | build 토픽 | v2 픽스처(타일 0·1·2·3·4, 표, 막대 2개, events, 슬라이드, 영상 타임라인, ⚠ 절·요약, 절 1개 토픽, 긴 heading) → HTML 파싱 | 블록 순서 5.8, 시각 요소가 첫 단락 뒤, `.tiles.n{k}`, 슬라이드 figure·캡션 링크 `&t=`, `.vgo`·`.vtl` 링크 수 = secs 수, `.chk` id 순번·메타 링크(C-9), 읽는 시간 식, 옛 섹션 제목 0 | 스크립트 | 5.8, C-9 | S-3 |
+| A9 | build 토픽 | v2 픽스처(타일 0·1·2·3·4, 표, 막대 2개, events, 슬라이드, 영상 타임라인, ⚠ 절·요약, 절 1개 토픽, 긴 heading) → HTML 파싱 | 블록 순서 5.8, 시각 요소가 첫 단락 뒤, `.tiles.n{k}`, 슬라이드 figure·캡션 링크 `&t=`, `.vgo`·`.vtl` 링크 수 = secs 수, `.chk`는 공개 표시 위치에만(C-9, 2026-11-30 개정: id 순번·메타 링크·읽는 시간 식 검사 대신 지적 단락 끝·출처 링크 확인), 옛 섹션 제목 0 | 스크립트 | 5.8, C-9 | S-3 |
 | A10 | 관문 9 + 동작 | `check.py --fixture`(정적 + gate.js Chromium·WebKit 375/768/1280, 대상 페이지 5.9) | 9항목 전부 + 새 측정(탭 높이, 표 스크롤·넘침 0, 이미지 로드, 타일 잘림 0) 통과, 외부 요청 0(C-8) | 스크립트 | 5.9, C-8·C-10 | S-3 |
 | A11 | 회귀 | `verify_s6a.sh`, `verify_s6b.sh`, `verify_s5.sh --fast`(개정 항목 포함) | 셋 다 종료 코드 0(v1.2 예외: verify_s5 B5·A23 "순 감소 아님"은 S5-1 전용 불변식으로 기준 커밋에서 이미 FAIL → 이 두 줄만 FAIL 허용, 다른 항목 FAIL은 불합격), pytest 전체 건너뜀 0, `reports/S6-1/golden.json`(6토픽)과 B1 일치 | 스크립트 | 5.11 | S-3 |
 | A12 | 실측 QA(0원) | qa-verifier: `site.sample/`(5.9 명령, 시험 6토픽)을 WebKit 375×812·Chromium 1280으로 열어 캡처를 `reports/S6-1/shots/`에(홈 탭 2개, 타일 3개 토픽, 표 토픽, 슬라이드·타임라인 토픽, ⚠ 토픽, 키워드, 실행 1건). 적대적: 절 1개 토픽, 타일 1개·3개 모바일 배치, 표 4열 모바일 가로 스크롤, 슬라이드 파일 없는 토픽(null → figure 없음), 영상 없는 토픽에 `.vgo` 0, 확인 필요 0인 토픽에 메타 링크 없음 | 캡처가 5.8 배치 규칙과 일치, 가로 넘침 0, 깨진 레이아웃 0 | QA | 5.8 | S-3 |

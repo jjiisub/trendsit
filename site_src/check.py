@@ -124,9 +124,9 @@ def _check_markup_links(site, data, pages, files):
     # 빌드가 만든 깨짐만: 엔티티가 태그로 쪼개짐(&#<span ..>x27</span>;). 데이터 원문 글자(<span, &amp;)는 &lt;span, &amp;amp;로 나가므로 걸리지 않음
     broken += [f"{page_url(site, f)} 엔티티가 태그로 쪼개짐" for f in pages if re.search(r"&#?\w*<", f.read_text(encoding="utf-8"))]
     check("M-1 마크업 무결성: 태그 중첩 어긋남 0, 엔티티가 태그로 쪼개진 곳 0", not broken, "; ".join(broken[:3]))
-    leak = [page_url(site, f) for f in pages
-           if re.search(r"\[(?:it|og|vd|rp|sl):[\w./#@:-]+|#q\d+|#f\d+", f.read_text(encoding="utf-8"))]
-    check("M-2 내부 근거 id([it:8#q2]·sl:·vd:·rp:#f· 등) 노출 0", not leak, "; ".join(leak[:3]))
+    leak = [page_url(site, f) for f, p in pages.items() if re.search(r"\[(?:it|og|vd|rp|sl):[\w./#@:-]+|#q\d+|#f\d+", f.read_text(encoding="utf-8"))
+            or ("/runs/" not in page_url(site, f) and re.search(r"(?<![\w/])(?:it|og|vd|rp|sl):\d", "".join(p.plain)))]
+    check("M-2 내부 근거 id([it:8#q2]·sl:·vd:·rp:#f·, 공개 쪽은 괄호 없는 it:3167도) 노출 0", not leak, "; ".join(leak[:3]))
     eq = [page_url(site, f) for f, p in pages.items() if "==" in "".join(p.plain)]
     check("M-3 짝 없는 형광 표시(==) 노출 0(코드 안 제외, U2-02)", not eq, "; ".join(eq[:3]))
     # C-3 내부 링크의 대상 파일·앵커
@@ -212,9 +212,7 @@ def _check_s6_1_content(site, data, pages):
     for f, p in pages.items():  # 브리핑 쪽만(관리 화면은 데이터 줄 글의 낱말을 화면 이름으로 바꿔 내므로 데이터 본문 빼기가 맞지 않음, B1)
         if f.relative_to(site).parts[0] in ("runs", "sources", "keywords"):
             continue
-        text = "".join(p.text)
-        for s in all_data:
-            text = text.replace(s, "")
+        text = functools.reduce(lambda a, x: a.replace(x, ""), all_data, "".join(p.text))
         old_titles += [f"{page_url(site, f)} '{w}'" for w in ("개요", "핵심 포인트", "핵심 개념", "소스별로 더한 것") if w in text]
     src_g = [page_url(site, f) for f, p in pages.items() if any(c == "src-g" for _, cls in p.classes for c in cls)]
     check("A9 옛 섹션 제목(개요·핵심 포인트·핵심 개념·소스별로 더한 것) 0, h3.src-g 0", not old_titles and not src_g,
@@ -237,13 +235,20 @@ def _check_s6_1_content(site, data, pages):
         f = site / "topic" / tid / "index.html"
         if f not in pages:
             continue
-        want = sum(1 for s in t["sections"] if s.get("check")) + sum(1 for c in t.get("checks", []) if c in ("summary", "title"))
+        recs = (t.get("check_admin") or {}).get("records") or []
+        pub = any(r.get("origin") == "critic_fail" or (r.get("origin") == "critic" and r.get("still_present")
+                  and r.get("type") in ("number_mismatch", "unsupported", "overclaim")) for r in recs)
         got = sum(1 for _, cls in pages[f].classes if "chk" in cls)
-        if got != want:
-            bad_chk.append(f"{tid} got={got} want={want}")
+        unchk = sum(1 for _, cls in pages[f].classes if "unchk" in cls)
+        if got != len(t.get("checks") or []) or unchk != int(bool(t.get("critic_failed"))) or pub != bool(t.get("has_check")):
+            bad_chk.append(f"{tid} .chk={got}/{len(t.get('checks') or [])} 머리 줄={unchk} 공개 조건={pub} has_check={t.get('has_check')}")
         vids = [s["url"] for s in t["sources"] if s["channel"] == "video" and s.get("url")]
         bad_t += [f"{tid} {h}" for h in pages[f].timeline_links if "&t=" in h and not any(h.startswith(u) for u in vids)]
-    check("C-9 .chk 수 = site.json의 확인 필요 수", not bad_chk, "; ".join(bad_chk[:3]))
+    check("C-9 공개 표시(.chk) 수 = 공개 위치 수, 머리 줄 = critic_failed, has_check = 공개 조건(검수자 사실 지적이 최종판에 남음·검수 실패)",
+          not bad_chk, "; ".join(bad_chk[:3]))
+    words = [f"{page_url(site, f)} '{w}'" for f, p in pages.items() if f.relative_to(site).parts[0] not in ("runs", "sources", "keywords")
+             for w in ("확인 필요", "확인할 것", "검수", "읽기 약", "마지막 갱신", "로컬 AI") if w in functools.reduce(lambda a, x: a.replace(x, ""), all_data, "".join(p.text))]
+    check("C-9 공개 쪽에 '확인 필요'·'확인할 것'·'검수'·읽는 시간·'마지막 갱신'·'로컬 AI' 0(데이터 본문 제외, 2026-11-30 (b))", not words, "; ".join(words[:3]))
     check("A9 &t= 시점 링크(.vgo·.vtl·.simg 안)는 그 토픽 영상 출처 URL로 시작", not bad_t, "; ".join(bad_t[:3]))
 
 
