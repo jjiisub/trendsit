@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from . import overlay as _overlay
 from .config_brief import BriefConfig
 from .config_video import VideoConfig
 
@@ -131,6 +132,7 @@ class TextSource(Strict):
     backfill: Backfill = Backfill(method="rss_only")
     request_interval_s: float | None = Field(default=None, ge=1, le=60)  # 이 소스 도메인의 요청 간격(기본 1초)
     enabled: bool | None = None  # 없으면 기존 유형은 켜짐, 새 유형(NEW_FETCH)은 꺼짐
+    priority: Literal["high", "normal", "low"] = "normal"  # 관리 화면 우선순위(정렬 2단계 재료). 수집에는 영향 없음
     arxiv: ArxivOptions | None = None
     hackernews: HackerNewsOptions | None = None
     note: str | None = None
@@ -172,7 +174,13 @@ class VideoSource(Strict):
     channel_id: str = Field(pattern=r"^UC[\w-]{22}$")
     feed: str = Field(pattern=r"^https?://")
     backfill: VideoBackfill = VideoBackfill(method="rss_only")
+    enabled: bool = True  # 관리 화면에서 끌 수 있다(끄면 수집하지 않음)
+    priority: Literal["high", "normal", "low"] = "normal"
     note: str | None = None
+
+    @property
+    def is_enabled(self) -> bool:
+        return self.enabled
 
 
 class Trending(Strict):
@@ -224,7 +232,8 @@ class LinkKindsConfig(Strict):
 class Keyword(Strict):
     id: str = Field(pattern=r"^[a-z0-9-]+$")
     canonical: str = Field(min_length=1)
-    aliases: list[str] = Field(min_length=1)
+    # 0개 허용(11/30): 관리 화면에서 별칭을 모두 뺀 키워드는 키워드 매칭 없이 임베딩 판정만 받는다
+    aliases: list[str] = Field(default_factory=list, max_length=50)
     note: str | None = None
 
     @field_validator("aliases")
@@ -377,11 +386,16 @@ def _read_yaml(path: Path) -> Any:
         raise ConfigError(path.name, where, f"YAML 형식 오류: {getattr(e, 'problem', e)}") from e
 
 
-def load(name: str, config_dir: Path | None = None) -> Any:
-    """설정 파일 하나를 읽어 검증한 모델을 돌려준다. 틀리면 ConfigError(첫 오류)."""
+def load(name: str, config_dir: Path | None = None, overlay: bool = True) -> Any:
+    """설정 파일 하나를 읽어 검증한 모델을 돌려준다. 틀리면 ConfigError(첫 오류).
+
+    config_dir을 넘기지 않으면 관리 화면 덮어쓰기(core/overlay.py, data/admin/)를 얹는다. 덮어쓰기가 틀리면
+    그 파일만 기본값으로 돌아가고 경고한다(기본 파일이 틀린 것은 지금처럼 ConfigError)."""
     path = (config_dir or ROOT / "config") / name
     data = _read_yaml(path)
     try:
+        if overlay and config_dir is None and name in _overlay.OVERLAID and _overlay.enabled():
+            return _overlay.apply(name, data, path.parent, FILES[name].model_validate)
         return FILES[name].model_validate(data)
     except ValidationError as e:
         raise _errors(name, e)[0] from e
@@ -405,8 +419,8 @@ def check_all(config_dir: Path | None = None) -> list[ConfigError]:
 
 def _cross_check(config_dir: Path | None) -> list[ConfigError]:
     """파일 사이 참조: filter.yaml 관심사의 keyword_id는 keywords.yaml에 있어야 한다."""
-    kw = {k.id for k in load("keywords.yaml", config_dir).keywords}
-    flt = load("filter.yaml", config_dir)
+    kw = {k.id for k in load("keywords.yaml", config_dir, overlay=False).keywords}
+    flt = load("filter.yaml", config_dir, overlay=False)
     return [ConfigError("filter.yaml", f"interests[{i}].keyword_id", f"keywords.yaml에 없는 키워드 '{x.keyword_id}'")
             for i, x in enumerate(flt.interests) if x.keyword_id not in kw]
 

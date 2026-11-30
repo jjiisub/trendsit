@@ -29,10 +29,14 @@ class CollectResult:
 
 def sync_sources(db: DB, src: config.SourcesConfig) -> None:
     for t in src.text:
-        if not t.is_enabled:  # 꺼진 소스(새 유형의 기본)는 DB에도 올리지 않는다
+        if not t.is_enabled:  # 꺼진 소스(새 유형의 기본)는 DB에도 올리지 않는다. 이미 있던 소스면 enabled=0만(관리 화면에서 끈 것)
+            db.set_source_enabled(t.id, False)
             continue
         db.upsert_source(t.id, "text", t.kind, t.name, t.feed, t.model_dump())
     for v in src.video:
+        if not v.is_enabled:
+            db.set_source_enabled(v.id, False)
+            continue
         db.upsert_source(v.id, "video", "video", v.name, v.feed, v.model_dump())
     db.upsert_source("github_trending", "github", "trending", "GitHub Trending", src.github.trending.url,
                      src.github.trending.model_dump())
@@ -52,7 +56,7 @@ def collect(since: date, until: date, *, only: str | None = None, no_body: bool 
     ids = [s.id for s in sources.text] + [s.id for s in sources.video] + ["github_trending", "github_releases"]
     if only and only not in ids:  # 실행 기록을 만들기 전에 거른다
         raise config.ConfigError("sources.yaml", "", f"없는 소스 '{only}' (있는 소스: {', '.join(ids)})")
-    off = {s.id for s in sources.text if not s.is_enabled}
+    off = {s.id for s in [*sources.text, *sources.video] if not s.is_enabled}
     if only and only in off:
         raise config.ConfigError("sources.yaml", "", f"꺼진 소스 '{only}' (enabled: true여야 수집)")
     db = open_db(data_dir)
@@ -102,6 +106,8 @@ def collect(since: date, until: date, *, only: str | None = None, no_body: bool 
         run_one(s.id, lambda s=s: text_c.collect(s, since, until))
     yt = YoutubeCollector(db, fetcher, keywords, kinds, run_id=tracer.run_id, ytdlp=ytdlp, max_items=max_items)
     for v in sources.video:
+        if v.id in off:
+            continue
         run_one(v.id, lambda v=v: yt.collect(v, since, until))
     gh = GithubCollector(db, fetcher, sources.github, keywords, kinds, run_id=tracer.run_id)
 

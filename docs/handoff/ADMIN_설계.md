@@ -239,3 +239,15 @@ nightly가 시작할 때 쓴 덮어쓰기 파일들의 해시를 `runs.summary_j
 - 위치: `.screen-studio/`(brief.md, draw.json, data.js, drafts/A·B·C.html, compare.html, 시안비교.html, shots-webkit/) — 커밋하지 않은 작업 파일. 폰에서 볼 묶음은 저장소 밖 `~/Claude/projects/trendsit-wt/admin-시안/`
 - 데이터: 키워드 13개·소스 9곳은 설정·DB 실측, 소스 후보 10곳(arXiv·HN·뉴스레터 등)은 **미등록 예시로 표시**(수치 없음), 순위는 W48 후보 실측 + 3.2 제안식, 시험 수집은 11/30 실제 응답
 - 디자인: 저장소 토큰(`site_src/tokens.css`) 그대로, Pretendard 400·500, 무채색 + 형광 하나. 공개 디자인 문서 4.4는 관리 화면에 "조작 요소를 두지 않는다"고 했으므로, 버튼·입력·스위치·시험 수집 카드는 새 컴포넌트로 디자인 문서에 추가해야 한다(구현 1단계)
+
+## 12. 1단계 구현에서 바뀐 것 (11/30, 메인 결정 반영)
+
+| 설계 | 구현 | 이유 |
+|---|---|---|
+| 키워드 덮어쓰기 = 정본·별칭·정의 문장 통째 치환(2.2) | 사람 칸(`name`, `note`, `enabled`, `removed_aliases`, `regenerate_requested_at`)과 시스템 칸(`keywords_managed.yaml`: `for_name`, `definition`, `aliases`, `generated_at`)을 나눔. 출처는 `auto` > `default`(기본 키워드, 이름 그대로) > `pending`(별칭 = 이름 하나, 정의 = 이름으로 만든 임시 문장) | 사용자 결정: 사람은 이름만, 정의·별칭은 시스템 관리 |
+| 별칭 1개 이상 | 0개 허용(`Keyword.aliases`), 상한 50 | 관련성 실험이 별칭 단계를 없앨 수 있음. 다 빼면 키워드 매칭 없이 임베딩 판정만 |
+| `POST /admin/api/keywords/preview`(별칭·제외어 dry-run) | `GET /admin/api/keywords/{id}/preview?remove=` | 키워드 단위, 사람이 할 수 있는 조작(별칭 하나 빼기)에 맞춤 |
+| JWT 없거나 틀리면 403 | 없음 401, 틀림 403 | 메인 결정 |
+| 소스 덮어쓰기 `added: [...]` | `added_text`, `added_video`, `options`(유형별 설정), `tracked: {add, remove}` | 프로브 제안이 글·영상·추적 레포 세 모양 |
+| `sync_sources`가 꺼진 소스에 `enabled=0` | 그대로(이미 DB에 있는 행만, 다시 켜면 1). 영상 소스에도 `enabled`·`priority` 칸 추가 | 레인 S가 꺼진 새 유형은 DB에 올리지 않기로 한 것 유지 |
+| 적용 대기 = 마지막 nightly 해시 | 범위가 있는(days가 빈 것이 아닌) 마지막 nightly의 `config_overlay.hash`와 비교. 덮어쓰기가 없으면 기록하지 않음 | 주간 실행 앞의 범위 없는 nightly는 아무것도 적용하지 않음 |

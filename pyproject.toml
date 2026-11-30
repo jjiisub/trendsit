@@ -18,9 +18,10 @@ dependencies = [
 [project.optional-dependencies]
 embed = ["sentence-transformers>=3.0", "transformers>=4.51", "torch>=2.4"]  # S2~S3 임베딩 필터(Qwen3-Embedding)
 video = ["yt-dlp>=2026.8.19", "mlx-whisper>=0.4.3; sys_platform == 'darwin'"]  # S4 영상 분석가(받기, 로컬 전사). ffmpeg와 JS 런타임은 시스템 의존성
+admin = ["pyjwt[crypto]>=2.8"]  # 관리 서버(/admin/) Cloudflare Access JWT 검증
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = ["pytest>=8", "ruff>=0.8", "pyjwt[crypto]>=2.8"]  # pyjwt: 관리 서버 JWT 테스트
 
 [build-system]
 requires = ["hatchling"]

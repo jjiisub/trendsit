@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="admin-token" content="{{TOKEN}}">
+<title>TrendsIT 관리</title>
+<link rel="stylesheet" href="/admin/static/site.css">
+</head>
+<body>
+<!-- 1단계 골격: API를 손으로 확인하는 최소 화면. 디자인은 고른 시안으로 교체한다 -->
+<main>
+<h1>TrendsIT 관리</h1>
+<p>인증: {{AUTH}}</p>
+
+<section>
+<h2>상태</h2>
+<pre id="state">불러오는 중</pre>
+</section>
+
+<section>
+<h2>키워드</h2>
+<form id="kw-add">
+<label>이름 <input name="name" required maxlength="60"></label>
+<label>한 줄 설명 <input name="note" maxlength="200"></label>
+<button>추가</button>
+</form>
+<table>
+<thead><tr><th>이름</th><th>켜짐</th><th>출처</th><th>별칭</th><th>지난 7일</th><th></th></tr></thead>
+<tbody id="kw-rows"></tbody>
+</table>
+<pre id="kw-preview"></pre>
+<form id="exclude">
+<label>제외어 추가(쉼표) <input name="add"></label>
+<label>기본 제외어 빼기(쉼표) <input name="remove"></label>
+<button>저장</button>
+</form>
+</section>
+
+<section>
+<h2>소스</h2>
+<table>
+<thead><tr><th>이름</th><th>유형</th><th>켜짐</th><th>우선순위</th><th>지난 7일</th><th>마지막 수집</th><th></th></tr></thead>
+<tbody id="src-rows"></tbody>
+</table>
+<h3>소스 추가</h3>
+<form id="probe">
+<label>주소 <input name="url" type="url" required maxlength="2000"></label>
+<button>시험 수집</button>
+</form>
+<pre id="probe-result"></pre>
+<form id="src-add" hidden>
+<label>id <input name="id"></label>
+<label>이름 <input name="name"></label>
+<label>종류 <select name="kind"><option value="">(제안 그대로)</option><option>primary</option><option>curation</option><option>news</option></select></label>
+<button>저장</button>
+</form>
+</section>
+
+<section>
+<h2>바꾼 이력</h2>
+<ul id="history"></ul>
+</section>
+<p id="msg" role="status"></p>
+</main>
+<script nonce="{{NONCE}}">
+const TOKEN = document.querySelector('meta[name="admin-token"]').content;
+const $ = (s) => document.querySelector(s);
+const msg = (t) => { $('#msg').textContent = t; };
+async function api(method, path, body) {
+  const opt = {method, headers: {'X-Admin-Token': TOKEN}, credentials: 'same-origin'};
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch('/admin/api/' + path, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { msg(`${r.status} ${data.error || ''} ${data.field || ''}`); throw new Error(data.error); }
+  return data;
+}
+function el(tag, text, attrs = {}) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  for (const [k, v] of Object.entries(attrs)) e[k] = v;
+  return e;
+}
+function btn(text, fn) { const b = el('button', text, {type: 'button'}); b.addEventListener('click', fn); return b; }
+let probeId = null;
+
+async function load() {
+  const [st, kw, src, hist] = await Promise.all([api('GET', 'state'), api('GET', 'keywords'), api('GET', 'sources'), api('GET', 'history')]);
+  $('#state').textContent = JSON.stringify({적용대기: st.pending_apply, 덮어쓰기: st.overlay, 마지막nightly: st.last_nightly, 수: st.counts}, null, 1);
+  const kb = $('#kw-rows'); kb.replaceChildren();
+  for (const k of kw.keywords) {
+    const tr = el('tr');
+    tr.append(el('td', k.name + (k.note ? ` (${k.note})` : '')), el('td', k.enabled ? '켜짐' : '꺼짐'),
+      el('td', k.managed.source + (k.managed.regenerate_pending ? ' · 다시 만들기 대기' : '')));
+    const al = el('td');
+    for (const a of k.managed.aliases) al.append(btn(a + ' ×', async () => {
+      const p = await api('GET', `keywords/${k.id}/preview?remove=${encodeURIComponent(a)}`);
+      $('#kw-preview').textContent = JSON.stringify(p.remove, null, 1);
+      if (confirm(`'${a}' 빼기: 지난 7일 ${p.remove.lost}건이 이 키워드에서 빠짐(통과→걸러짐 ${p.remove.pass_to_filtered}건). 뺄까?`)) {
+        await api('POST', `keywords/${k.id}/remove-alias`, {alias: a}); load();
+      }
+    }));
+    for (const a of k.managed.removed_aliases) al.append(btn('되살리기 ' + a, async () => { await api('POST', `keywords/${k.id}/restore-alias`, {alias: a}); load(); }));
+    tr.append(al, el('td', `${k.last7.matched} / 통과 ${k.last7.passed}`));
+    const act = el('td');
+    act.append(btn(k.enabled ? '끄기' : '켜기', async () => { await api('PATCH', `keywords/${k.id}`, {enabled: !k.enabled}); load(); }),
+      btn('이름 바꾸기', async () => { const n = prompt('새 이름', k.name); if (n) { await api('PUT', `keywords/${k.id}`, {name: n}); load(); } }),
+      btn('미리보기', async () => { $('#kw-preview').textContent = JSON.stringify(await api('GET', `keywords/${k.id}/preview`), null, 1); }),
+      btn('다시 만들기 요청', async () => { await api('POST', `keywords/${k.id}/regenerate`, {}); load(); }));
+    if (k.changed) act.append(btn(k.origin === 'default' ? '기본값으로' : '삭제', async () => { await api('DELETE', `keywords/${k.id}`); load(); }));
+    tr.append(act); kb.append(tr);
+  }
+  $('#exclude').add.value = kw.exclude.add.join(', ');
+  $('#exclude').remove.value = kw.exclude.remove.join(', ');
+  const sb = $('#src-rows'); sb.replaceChildren();
+  for (const s of src.sources) {
+    const tr = el('tr');
+    const lf = s.last_fetch ? `${s.last_fetch.day} ${s.last_fetch.status}` : '-';
+    tr.append(el('td', s.name + (s.origin === 'added' ? ' (추가)' : '')), el('td', s.type), el('td', s.enabled ? '켜짐' : '꺼짐'),
+      el('td', s.priority || '-'), el('td', s.last7 ?? '-'), el('td', lf));
+    const act = el('td');
+    if (!s.fixed) {
+      act.append(btn(s.enabled ? '끄기' : '켜기', async () => { await api('PATCH', `sources/${s.id}`, {enabled: !s.enabled}); load(); }));
+      const sel = el('select');
+      for (const p of ['high', 'normal', 'low']) sel.append(el('option', p, {value: p, selected: p === s.priority}));
+      sel.addEventListener('change', async () => { await api('PATCH', `sources/${s.id}`, {priority: sel.value}); load(); });
+      act.append(sel);
+      if (s.origin === 'added') act.append(btn('삭제', async () => { await api('DELETE', `sources/${s.id}`); load(); }));
+    }
+    tr.append(act); sb.append(tr);
+  }
+  const hl = $('#history'); hl.replaceChildren();
+  for (const h of hist.history) {
+    const li = el('li', `${h.at} ${h.action} `);
+    li.append(btn('이 변경 전으로', async () => { await api('POST', 'revert', {id: h.id}); load(); }));
+    hl.append(li);
+  }
+}
+
+$('#kw-add').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const f = ev.target;
+  const body = {name: f.name.value}; if (f.note.value) body.note = f.note.value;
+  await api('POST', 'keywords', body); f.reset(); load();
+});
+$('#exclude').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const f = ev.target; const split = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
+  await api('PUT', 'exclude', {add: split(f.add.value), remove: split(f.remove.value)}); load();
+});
+$('#probe').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); $('#probe-result').textContent = '시험 수집 중'; $('#src-add').hidden = true;
+  const p = await api('POST', 'sources/probe', {url: ev.target.url.value});
+  const r = p.result; probeId = p.probe_id;
+  $('#probe-result').textContent = JSON.stringify({유형: r.type, 근거: r.rule, 등록가능: r.registrable, 이유: r.reasons, 경고: r.warnings,
+    하루예상: r.est_per_day_capped, 키워드통과율: r.keyword_pass_rate, 제안: r.suggested,
+    최근글: r.items.map((i) => `${i.published || '?'} ${i.title} 본문:${i.has_body ? '있음' : '없음'} 키워드:${i.keyword_pass ? '통과' : '-'}`)}, null, 1);
+  if (r.registrable) { const f = $('#src-add'); f.hidden = false; const s = r.suggested.video || r.suggested; f.id.value = s.id || ''; f.name.value = s.name || ''; }
+});
+$('#src-add').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const f = ev.target; const body = {probe_id: probeId};
+  if (f.id.value) body.id = f.id.value; if (f.name.value) body.name = f.name.value; if (f.kind.value) body.kind = f.kind.value;
+  await api('POST', 'sources', body); f.hidden = true; msg('저장. 다음 nightly부터 수집'); load();
+});
+load().catch(() => {});
+</script>
+</body>
+</html>

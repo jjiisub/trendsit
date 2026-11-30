@@ -343,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     _register(sub, "cli_video")  # S4
     _register(sub, "cli_brief")  # S5
     _register(sub, "cli_ops")  # S6b
+    _register(sub, "cli_admin")  # 기말 관리 서버
 
     args = p.parse_args(argv)
     try:
