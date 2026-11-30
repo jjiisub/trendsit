@@ -119,3 +119,83 @@ order,item_id,source,lang,title,url,stratum
 118,3062,aitimes,ko,"보스턴 다이내믹스, 바퀴 달린 '아틀라스' 공개…360도 회전 점프까지",https://www.aitimes.com/news/articleView.html?idxno=217222,random
 119,2593,geeknews,ko,HackerBooks - HackerNews에서 언급된 책만 모은 HackerTube의 책 버전,https://news.hada.io/topic?id=36511,random
 120,2888,geeknews,ko,"Gemini Omni 1.2 Flash - 최대 15초 영상 생성과 대화형 편집, API 요금 30% 인하",https://news.hada.io/topic?id=36712,border
+121,2755,simonw,en,datasette-llm 0.1a10,https://simonwillison.net/2026/Nov/4/datasette-llm/,minority
+122,2788,aitimes,ko,"오픈AI, '이미지스 2.6' 공개…챗GPT서 움직이는 GIF 생성 지원",https://www.aitimes.com/news/articleView.html?idxno=217038,random
+123,3118,openai,en,Gilbert + Tobin rethinks the business of law with AI,https://openai.com/index/gilbert-tobin-sam-nickless,border
+124,2668,geeknews,ko,에이전트가 일을 할 때의 비판적 사고,https://news.hada.io/topic?id=36547,random
+125,2965,techbridge,ko,"사람이 못 찾은 버그, AI가 24시간 만에 | 세일즈포스는 엔지니어 1만 5천 명에게 Claude Code를 어떻게 풀었나",https://www.youtube.com/watch?v=iTIDadQ6Ues,random
+126,3016,aitimes,ko,"구글, 사업 차질 빚은 크루소 AI 데이터센터 인수…170억달러 투자",https://www.aitimes.com/news/articleView.html?idxno=217148,border
+127,3029,openai,en,Closing the AI guidance gap in education,https://openai.com/index/closing-ai-guidance-gap-education,dropped
+128,3198,openai,en,JioStar’s chief architect on AI discovery at 500M-user scale,https://openai.com/index/jiostar-vijay-seshadri,minority
+129,2556,aitimes,ko,"애플 CEO ""AI를 위한 AI는 출시 안 해""…제품 중심 전략 고수",https://www.aitimes.com/news/articleView.html?idxno=216900,random
+130,2836,aitimes,ko,"앤트로픽, 클로드에 개인 금융 기능 추가…계좌 연결해 지출 분석",https://www.aitimes.com/news/articleView.html?idxno=217084,border
+131,2703,aitimes,ko,유럽 슈퍼마켓 냉장고 동시 해킹…미군 기지도 유사 공격 조사,https://www.aitimes.com/news/articleView.html?idxno=216999,dropped
+132,3070,aitimes,ko,"[게시판] AWS, 의료 격차 해소에 5년간 1억달러 기술 지원 등 단신",https://www.aitimes.com/news/articleView.html?idxno=217227,random
+133,2891,geeknews,ko,"GitLab, Git 호환성을 유지한 에이전트용 소스 관리 시스템 개발",https://news.hada.io/topic?id=36758,border
+134,2533,simonw,en,"If in doubt, delete the uv.lock file",https://simonwillison.net/2026/Nov/1/delete-uv-lock-first/,dropped
+135,3162,aitimes,ko,"구글, AI 검색에 광고 수익성 악화…기업 인수까지 검토",https://www.aitimes.com/news/articleView.html?idxno=217264,random
+136,2692,aitimes,ko,"""오픈AI, 수년간 내부 보안 취약점 경고 무시""...개발 속도 우선에 기밀 유출 위험",https://www.aitimes.com/news/articleView.html?idxno=217011,random
+137,3146,simonw,en,llm-gemini 0.36,https://simonwillison.net/2026/Nov/10/llm-gemini/,minority
+138,2667,geeknews,ko,NIKKE PC 런처 침해 사고,https://news.hada.io/topic?id=36571,border
+139,3295,aitimes,ko,"AMD, 양자컴퓨터 오류 수정에 GPU·SW 투입…엔비디아와 경쟁",https://www.aitimes.com/news/articleView.html?idxno=217381,border
+140,2672,geeknews,ko,"Revolut, 개발자 2,000명에 자체 호스팅 GLM 제공…AI 비용을 기존의 10분의 1로 절감",https://news.hada.io/topic?id=36534,random
+141,2757,simonw,en,datasette-agent 0.5a0,https://simonwillison.net/2026/Nov/3/datasette-agent/,minority
+142,3014,aitimes,ko,"안랩, 하반기 두자릿수 모집 공채 실시...자회사 안랩클라우드메이트도 함께",https://www.aitimes.com/news/articleView.html?idxno=217163,excluded
+143,2525,geeknews,ko,"Lenovo의 ‘암호화’ 지문 인식 USB, 실제로는 케이스에 담긴 암호화되지 않은 SD 카드",https://news.hada.io/topic?id=36401,random
+144,2901,aitimes,ko,"오픈AI, '클로드 코드' 성공 주역 캣 우 영입…핵심 제품 총괄 맡아",https://www.aitimes.com/news/articleView.html?idxno=217134,random
+145,3264,openai,en,Introducing ChatGPT Wallet,https://openai.com/index/introducing-chatgpt-wallet,minority
+146,3358,geeknews,ko,"Claude Fable 5.2로 에이전트 1,000개 팀 안전하게 돌리기 - 페르마의 마지막 정리 형식화 실험",https://news.hada.io/topic?id=37159,random
+147,2702,aitimes,ko,"엔비디아, 기업 데이터 이해하는 '오토 온톨로지' 공개…AI 정확도 높인다",https://www.aitimes.com/news/articleView.html?idxno=217004,random
+148,3417,aitimes,ko,"구글, 제미나이에 '월렛' 연결…개인 소비 분석부터 저축 계획까지",https://www.aitimes.com/news/articleView.html?idxno=217415,border
+149,2614,aitimes,ko,"엔비디아, 클라우드 고객에 중국 기업 서비스 비중 49% 이하 요구",https://www.aitimes.com/news/articleView.html?idxno=216969,random
+150,3081,aitimes,ko,"오픈메이드컨설팅, AI 기반 SQL 자동 튜닝 솔루션 '쿼리메딕 2.0' 출시",https://www.aitimes.com/news/articleView.html?idxno=217212,random
+151,2973,geeknews,ko,나는 AI로 인한 두뇌 과부하에 이렇게 대처한다,https://news.hada.io/topic?id=36842,border
+152,3250,aitimes,ko,"미 공화당, 젠슨 황 의회 소환장 발부 추진…사임 요구까지 등장",https://www.aitimes.com/news/articleView.html?idxno=217301,excluded
+153,2809,openai,en,Flipsnack grows product signups with conversion optimization,https://openai.com/ads/customers/flipsnack,dropped
+154,2897,geeknews,ko,Git 다음에는 무엇이 올까,https://news.hada.io/topic?id=36752,border
+155,2976,geeknews,ko,"골드만 삭스, 은행원과 트레이더의 Claude Code 사용 제한",https://news.hada.io/topic?id=36827,border
+156,3398,geeknews,ko,"Brave Search API, x402로 API 키 없이 검색 건별 결제 지원",https://news.hada.io/topic?id=37116,random
+157,2941,geeknews,ko,"Ozempic 계열 약물, 심부전과 중독 넘어 노화까지 임상시험 중",https://news.hada.io/topic?id=36814,dropped
+158,3166,aitimes,ko,"오픈AI, 챗GPT에 기업 프로필·AI 에이전트 도입…고객 접점 확대",https://www.aitimes.com/news/articleView.html?idxno=217253,random
+159,2893,geeknews,ko,Unleash - 재배포 없이 새 기능을 켜고 끄는 오픈소스 기능 플래그 서버,https://news.hada.io/topic?id=36756,dropped
+160,3223,aitimes,ko,"배추값 42% 폭락…전남광주, 과잉 물량 3만톤 격리에 58억 투입",https://www.aitimes.com/news/articleView.html?idxno=217342,border
+161,3308,aitimes,ko,"LGU+, 카테나-X 통한 국내 제조기업 글로벌 공급망 진입 지원",https://www.aitimes.com/news/articleView.html?idxno=217363,dropped
+162,3059,simonw,en,Locating the source of a mysterious beep with Claude,https://simonwillison.net/2026/Nov/9/mysterious-beeps/,random
+163,3388,techbridge,ko,프롬프트 200단어로 6주를 일한 AI | OpenAI가 공개한 멈추지 않는 Codex 에이전트 8분 정리,https://www.youtube.com/watch?v=AYCGbCxXHMU,minority
+164,2526,geeknews,ko,"PHP2Shell의 원리를 파헤친 뒤, 그 원리로 PHP를 안 쓰는 내 서버를 점검해 봤다",https://news.hada.io/topic?id=36397,border
+165,3344,geeknews,ko,"비개발자가 AI에게 일을 맡기며 여기서 물어본 세 가지, 받은 답을 정리했습니다",https://news.hada.io/topic?id=37105,random
+166,2605,simonw,en,October sponsors-only newsletter,https://simonwillison.net/2026/Nov/3/october-newsletter/,border
+167,2963,aitimes,ko,"FT ""미 당국, 젠슨 황 CEO와 중국 스파이 의심 인물 연인 관계로 판단""",https://www.aitimes.com/news/articleView.html?idxno=217135,border
+168,2552,aitimes,ko,"팔레트AI, 한국어 맥락 이해 앞세운 'K-AI' 선언…대국민 캠페인 시작",https://www.aitimes.com/news/articleView.html?idxno=216920,border
+169,2713,aitimes,ko,정부 주도 ‘휴머노이드 데이터 팩토리’ 개소…로봇 12대 가동,https://www.aitimes.com/news/articleView.html?idxno=216973,random
+170,2608,aitimes,ko,뤼튼·스캐터랩 양분한 AI 캐릭터챗 시장에 게임사 가세…경쟁 본격화,https://www.aitimes.com/news/articleView.html?idxno=216970,random
+171,3032,openai,en,Control Room: A central system to track and stop model workloads across our research infrastructure,https://openai.com/index/control-room,minority
+172,2933,geeknews,ko,"모든 Windows 11 앱은 Electron을 버려야 한다, Discord가 그 이유를 보여줬다",https://news.hada.io/topic?id=36778,dropped
+173,2616,aitimes,ko,"광주 은둔형 외톨이, 77%가 19~29세에 시작…'직업 어려움 때문' 가장 많아",https://www.aitimes.com/news/articleView.html?idxno=216935,random
+174,2924,techbridge,ko,바이브코딩을 멈추세요: AI 에이전트와 TDD로 코딩하는 EXACT,https://www.youtube.com/watch?v=hRhjL6BsxTU,minority
+175,3064,aitimes,ko,"스페이스X, 텍사스에 32조 AI 데이터센터·가스발전소 건설 추진",https://www.aitimes.com/news/articleView.html?idxno=217214,border
+176,2923,techbridge,ko,AI끼리 밤새 50번 싸웠다 | Anthropic은 AI가 쓴 코드를 어떻게 리뷰할까,https://www.youtube.com/watch?v=Fxy8Jr77nKc,random
+177,2625,aitimes,ko,"스페이스X, 부스트모바일 인수 추진…미 통신 3사 거절에 우회로 모색",https://www.aitimes.com/news/articleView.html?idxno=216959,excluded
+178,2854,aitimes,ko,"식약처, 식품안전 정보 포털에 AI 기반 민원검색 서비스 도입",https://www.aitimes.com/news/articleView.html?idxno=217085,random
+179,3280,geeknews,ko,"C++ 표준안, 사상 처음으로 국가 표준화 기구 승인 투표 통과 실패",https://news.hada.io/topic?id=37092,dropped
+180,3073,aitimes,ko,"LGU+, 국내 통신사 최초 ‘자동차 사이버보안’ 국제표준 레벨3 인증",https://www.aitimes.com/news/articleView.html?idxno=217219,dropped
+181,2934,geeknews,ko,"에이전트 메모리 설계 - 무엇을 기억하고, 잘못된 기억은 어떻게 고칠까",https://news.hada.io/topic?id=36775,random
+182,2648,aitimes,ko,"119만 유튜버 긱블, 캐릭터 로봇 시장 출사표…“월 매출 10억 목표”",https://www.aitimes.com/news/articleView.html?idxno=216922,border
+183,3053,geeknews,ko,끔찍한 공개키 꼼수,https://news.hada.io/topic?id=36938,dropped
+184,2568,techbridge,ko,"[한글자막] Claude Code, 완료했다고 끝이 아니다 | 검증과 리뷰 루프 만들기",https://www.youtube.com/watch?v=IGTdL4IPLq8,minority
+185,2539,aitimes,ko,"MS, AI 코딩 비용 최대 31% 줄이는 도구 공개…작업 성공률은 유지",https://www.aitimes.com/news/articleView.html?idxno=216915,random
+186,2694,aitimes,ko,전남 국립의대 36년 만에 순천대로 확정…정원 60명 배정,https://www.aitimes.com/news/articleView.html?idxno=217010,dropped
+187,2623,aitimes,ko,[AI 모델 신작] 사람처럼 대화하는 '프리즘'부터 로봇 제어 AI까지 6종,https://www.aitimes.com/news/articleView.html?idxno=216963,random
+188,3348,geeknews,ko,클라우드 없이 쓰려고 코웨이 공기청정기를 역공학한 이야기,https://news.hada.io/topic?id=37119,dropped
+189,2884,geeknews,ko,"GitHub의 새 Git 스토리지 아키텍처 - 저장소 하나에서 초당 7,200회 푸시를 처리",https://news.hada.io/topic?id=36751,random
+190,3432,techbridge,ko,"Fable 5.2 vs Opus 5.5, 언제 뭘 써야 하나 | 테오의 40분을 공식 가이드와 맞춰 본 8분 정리",https://www.youtube.com/watch?v=LUKuCe3rcis,minority
+191,3141,geeknews,ko,2026년 화석연료 CO2 배출량 감소 전망,https://news.hada.io/topic?id=36993,excluded
+192,2523,geeknews,ko,"보이저 1호, 11월 18일 인공물 최초로 지구에서 ""1광일"" 거리 도달 예정",https://news.hada.io/topic?id=36431,dropped
+193,2592,geeknews,ko,"Ubuntu, 대체 뭐 하는 거야?",https://news.hada.io/topic?id=36468,random
+194,2511,openai,en,Introducing the Grid Protectors Program,https://openai.com/index/grid-protectors-program,minority
+195,3200,geeknews,ko,Gleam을 써보자,https://news.hada.io/topic?id=36975,dropped
+196,3047,geeknews,ko,"유료 SDK 없이, 공개 데이터와 MapLibre로 아파트 3D 지도를 만든 11일",https://news.hada.io/topic?id=36933,border
+197,3301,aitimes,ko,"소프트뱅크·엔비디아, 연 1만대 생산능력 갖춘 독일 휴머노이드 기업에 6600억 투자",https://www.aitimes.com/news/articleView.html?idxno=217370,border
+198,2806,openai,en,Cult.fit builds operational muscle with Codex,https://openai.com/index/cultfit-builds-with-codex,border
+199,3202,geeknews,ko,옛날 게임 프로그래밍의 기막힌 최적화 묘수 (2013),https://news.hada.io/topic?id=36989,dropped
+200,2758,simonw,en,llm 0.37.1,https://simonwillison.net/2026/Nov/3/llm/,minority

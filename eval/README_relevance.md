@@ -15,3 +15,18 @@ uv run python -m eval.score_relevance       # 필터·글 카드 채점 → repo
   · 화면: 포함/제외 → 키워드(처음 고른 것이 주)·제외 유형 → 이유 한 줄(+ 애매함 `?`·본문 이상) → 저장하고 다음. 목록·기준·사용법 버튼
   · 저장 실패는 브라우저에 쌓아 두고 자동 재시도("저장 안 된 n건"). 시험할 때는 `--labels /tmp/x.csv`로 실제 라벨 파일을 건드리지 않는다
 - 채점은 층화 표본이라 전체 수치와 랜덤 층만 수치를 따로 낸다. 판정 없음(unscored)·카드 없음은 drop으로 센다
+
+## 표본 늘리기·test·묶기 쌍 (기획 120 3.1, B)
+```
+uv run python -m eval.relevance_sample -n 200 --extend     # dev 120 → 200. 기존 줄은 바이트 그대로, 추가분은 200건 기준 층 비율로 뒤에
+uv run python -m eval.relevance_sample --from 2026-11-16 --to 2026-11-29 --name relevance_v1_test --seed 47 \
+    --exclude-todo eval/labels/relevance_v1_dev.todo.csv    # test 120 + 스냅숏 relevance_v1_test
+uv run python -m eval.pair_sample                          # 묶기 dev: W45~W46 150쌍, seed 45 → same_event_v1_dev
+uv run python -m eval.pair_sample --weeks 2026-W47,2026-W48 -n 80 --name same_event_v1_test --seed 47
+```
+- 쌍 층(114 4.2를 %로): judge 0.65~0.80 30 · auto 0.80 이상 20 · below 0.50~0.65 20 · name(구체 이름 공유, 안 묶임) 15 ·
+  cross(한↔영 또는 글↔영상·레포, 유사도 0.50 이상이거나 이름 공유) 10 · random 5. 문턱은 `config/brief.yaml` cluster.thresholds
+- 유사도는 운영 묶기와 같은 벡터·계산(현재판 run의 구성원, 저장된 임베딩, `build_pairs`). run이 기록한 쌍은 그 sim.
+  run 뒤 덮어쓴 레포·영상 벡터로만 계산되는 쌍은 뺀다. 임베딩을 새로 계산하지 않는다
+- 제외: 레포끼리 쌍, `item_same_as`, 기준 문서 경계 사례 쌍. 한 구성원은 최대 `--cap 4`쌍. 층이 모자라면 멈춘다(`--spill`이면 인접 층으로)
+- 스냅숏 `pairs.jsonl`에만 `sim`·`cluster_same_v0`·`decide_v0`(판정 안 한 쌍은 null)·`route_v0`. todo에는 없다

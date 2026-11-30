@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import sqlite3
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -337,3 +338,54 @@ def test_score_main_writes_report(tmp_path):
     assert score_relevance.main(["--labels", str(lab), "--snapshot", str(snap), "--out", str(rep)], out=out) == 0
     assert "사람 라벨 4건" in out.getvalue() and rep.exists()
     assert "TP 2 FP 0 FN 2" in out.getvalue()  # 모델 라벨 줄은 세지 않음
+
+
+# ---------- ①-2 표본 늘리기(dev 120 → 200), dev·test 겹침 없음 ----------
+def test_draw_prior_extends_to_total_quotas():
+    pop = population()
+    base, _ = relevance_sample.draw(pop, 80, seed=1, exclude={3})
+    again, _ = relevance_sample.draw(pop, 80, seed=1, exclude={3}, prior=[])
+    assert [(r["id"], s) for r, s in base] == [(r["id"], s) for r, s in again]  # prior 없으면 예전과 같음
+    more, _ = relevance_sample.draw(pop, 120, seed=9, exclude={3}, prior=base)
+    assert len(more) == 40 and not {r["id"] for r, _ in more} & {r["id"] for r, _ in base}
+    total = base + more
+    assert Counter(s for _, s in total) == Counter(relevance_sample.quotas(120))
+    minority = relevance_sample.auto_minority([r for r in pop if r["id"] != 3], 0.10)
+    for r, st in more:
+        assert relevance_sample.eligible(r, st, (0.30, 0.45), minority) and r["id"] != 3
+    assert sum(r["lang"] == "en" for r, _ in total) >= 30
+
+
+def test_sample_main_extend_keeps_bytes_and_test_split_disjoint(tmp_path):
+    db = tmp_path / "t.db"
+    make_db(db)
+    crit = tmp_path / "relevance_v1.md"
+    crit.write_text(CRITERIA_MD, encoding="utf-8")
+    common = ["--db", str(db), "--criteria", str(crit), "--seed-labels", str(tmp_path / "none.csv"),
+              "--snapshots", str(tmp_path / "snap"), "--labels-dir", str(tmp_path / "lab")]
+    dev = common + ["--from", "2026-11-01", "--to", "2026-11-30", "--name", "dev"]
+    assert relevance_sample.main(dev + ["-n", "80"], out=io.StringIO()) == 0
+    todo = tmp_path / "lab" / "dev.todo.csv"
+    before = todo.read_bytes()
+    snap_before = (tmp_path / "snap" / "dev" / "items.jsonl").read_bytes()
+    out = io.StringIO()
+    assert relevance_sample.main(dev + ["-n", "120", "--extend"], out=out) == 0, out.getvalue()
+    after = todo.read_bytes()
+    assert after.startswith(before)  # 기존 줄은 바이트 그대로
+    assert (tmp_path / "snap" / "dev" / "items.jsonl").read_bytes() == snap_before  # 스냅숏 다시 안 만듦
+    rows = list(csv.DictReader(io.StringIO(after.decode())))
+    assert [int(r["order"]) for r in rows] == list(range(1, 121))
+    assert len({r["item_id"] for r in rows}) == 120
+    assert Counter(r["stratum"] for r in rows) == Counter(relevance_sample.quotas(120))
+    assert "기존 80건 유지, 40건 추가" in out.getvalue()
+    assert relevance_sample.main(dev + ["-n", "120", "--extend"], out=io.StringIO()) == 1  # 이미 다 참
+    assert relevance_sample.main(dev + ["-n", "200", "--extend", "--force"], out=io.StringIO()) == 1
+    # test: 같은 모집단이어도 dev todo의 글은 뽑지 않는다
+    test = common + ["--from", "2026-11-01", "--to", "2026-11-30", "--name", "test", "--seed", "47",
+                     "--exclude-todo", str(todo)]
+    out = io.StringIO()
+    # 같은 가짜 모집단에서 dev 120건을 빼고 뽑는다(작은 소스 24건이 dev에서 대부분 빠져 소수 소스를 ko1로 지정)
+    assert relevance_sample.main(test + ["-n", "60", "--en-min", "10", "--minority", "ko1"], out=out) == 0, out.getvalue()
+    trows = list(csv.DictReader((tmp_path / "lab" / "test.todo.csv").open(encoding="utf-8")))
+    assert len(trows) == 60 and not {r["item_id"] for r in trows} & {r["item_id"] for r in rows}
+    assert "다른 표본 120건" in out.getvalue()
