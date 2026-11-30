@@ -118,7 +118,9 @@ def test_weekly_rounds_storage_summary_export(week):
     from trendsit.core.migrations import MIGRATIONS
 
     assert {30, 31, 32, 33, 34, 35} <= set(MIGRATIONS)
-    assert json.loads(t1["checks_json"]) == ["sections[1]"] and summary["review"]["check_topics"] == 1
+    recs = json.loads(t1["checks_json"])  # 2026-11-30 (b): 위치마다 사유 기록
+    assert [(r["loc"], r["sub_loc"], r["origin"], r["type"], r["still_present"]) for r in recs] == [
+        ("sections[1]", "sections[1].paragraphs[0]", "critic", "unsupported", True)] and summary["review"]["check_topics"] == 1
     refs = {(r["evidence_id"], r["field"]) for r in db.execute(
         "SELECT evidence_id, field FROM topic_evidence WHERE run_id=? AND topic_id=?", (run_id, t1["topic_id"]))}
     assert refs == {("it:1#q1", "point")}
@@ -139,7 +141,7 @@ def test_weekly_rounds_storage_summary_export(week):
     ex = briefing.export_topic(ctx.db, run_id, t1["topic_id"], srcs)
     assert set(ex) >= {"id", "week", "rank", "lead", "title", "summary", "relation", "head_tiles", "sections",
                        "sources", "channels", "has_check"}
-    assert ex["week"] == "2026-w41" and ex["has_check"] and ex["checks"] == ["sections[1]"]
+    assert ex["week"] == "2026-w41" and ex["has_check"] and ex["checks"] == ["sections[1].paragraphs[0]"]  # 공개 표시는 지적된 단락
     assert ex["sections"][0]["paragraphs"][0]["refs"] == ["s1"]
     assert ex["sources"][0]["title"] == TITLES[1]
     # 재실행: 새 run, 이전 행 보존, current_run_id 갱신
@@ -211,7 +213,9 @@ def test_unresolved_diagram_issue_drops_the_group(week):
     assert t1["status"] == "checked" and final["sections"][0]["visual"] == "none" and final["sections"][0]["bars"] is None
     assert "77.9%" in final["sections"][0]["paragraphs"][0]["text"]
     checks_json = ctx.db.conn.execute("SELECT checks_json FROM topics WHERE run_id=? AND rank=1", (run_id,)).fetchone()[0]
-    assert json.loads(checks_json) == ["sections[0]"]
+    recs = json.loads(checks_json)  # 막대 수치 반려(코드) + 시각 요소 지움, 둘 다 관리용(공개 아님)
+    assert {r["loc"] for r in recs} == {"sections[0]"} and {r["origin"] for r in recs} == {"code", "visual_dropped"}
+    assert not any(r["still_present"] for r in recs)  # 지운 막대를 가리킨 반려는 최종판에서 해소
     checkers = [r[0] for r in ctx.db.conn.execute("SELECT checker FROM verdicts WHERE run_id=? AND topic_id='w41-model-1' "
                                                   "ORDER BY id", (run_id,))]
     assert checkers == ["code", "code", "critic"]
@@ -239,7 +243,7 @@ def test_section_delete_resets_stale_check_tracking_for_shifted_sections(week):
     assert tuple(t1) == ("checked", 3)  # round 2에서 바로 check가 되면(=오염) final_round는 2
     checks_json = json.loads(ctx.db.conn.execute("SELECT checks_json FROM topics WHERE run_id=? AND rank=1",
                                                   (run_id,)).fetchone()[0])
-    assert checks_json == ["sections[0]"]  # content B가 밀려 받은 번호(삭제된 content A의 옛 번호와 같음)
+    assert [r["loc"] for r in checks_json] == ["sections[0]"]  # content B가 밀려 받은 번호(삭제된 content A의 옛 번호와 같음)
 
 
 def test_same_issue_twice_within_one_round_is_not_repeat(week):
@@ -302,7 +306,8 @@ def test_export_bars_events_og_and_checks(tmp_path):
          "slide": None, "slide_caption": "", "video_secs": [], "check": False}],
         "summary": "요약이다.", "title": "제목", "log": "l", "attention": False}
     db.execute("INSERT INTO topics(run_id, topic_id, week, cluster_ids_json, rank, lead, relation_type, status, final_round,"
-               " angle, checks_json) VALUES ('r','w41-x','2026-W41','[]',1,1,'new','checked',2,'a','[\"summary\"]')")
+               " angle, checks_json) VALUES ('r','w41-x','2026-W41','[]',1,1,'new','checked',2,'a',?)",
+               (json.dumps([{"loc": "summary", "sub_loc": "summary", "origin": "critic", "type": "overclaim", "comment": "c", "still_present": True}]),))
     db.execute("INSERT INTO topic_pages(run_id, topic_id, round, page_json) VALUES ('r','w41-x',2,?)", (json.dumps(page_json),))
     db.executemany("INSERT INTO topic_evidence(run_id, topic_id, evidence_id, member, field, idx) VALUES ('r','w41-x',?,?,?,?)",
                    [("og:5#q1", "it:5", "point", 0), ("it:5#q1", "it:5", "point", 1), ("og:5#q1", "it:5", "number", 0)])
@@ -317,11 +322,13 @@ def test_export_bars_events_og_and_checks(tmp_path):
     assert events["type"] == "events" and [i["ref"] for i in events["items"]] == ["s1"] * 3
     assert ex["sources"] == [{"id": "s1", "channel": "text", "site": "S", "title": "T", "date": "2026-10-06",
                               "url": "https://s/5", "origin": "https://origin/5"}]
-    assert ex["checks"] == ["summary"] and ex["has_check"]
+    assert ex["checks"] == ["summary"] and ex["has_check"] and not ex["critic_failed"]
+    assert ex["check_admin"]["records"][0]["public"] and ex["check_admin"]["run_id"] == "r"
 
 
 def test_export_has_check_ignores_locs_without_a_chk_anchor(tmp_path):
-    """006-A1-7: head_tiles[i] 같은 check 위치는 .chk가 안 그려지므로 has_check에 안 들어가야 함(C-9)."""
+    """006-A1-7: head_tiles[i] 같은 check 위치는 .chk가 안 그려지므로 has_check에 안 들어가야 함(C-9). 옛 형식(위치 문자열)은
+    사유를 몰라 공개하지 않고 관리용 기록(legacy)으로만 읽는다(2026-11-30 (b) 하위 호환)."""
     ctx = make_ctx(tmp_path, FakeTransport([]), spec_cap=1.0)
     db = ctx.db.conn
     page_json = {"head_tiles": [{"value": "1", "label": "l", "note": "", "refs": ["it:5#q1"]}],
@@ -336,7 +343,8 @@ def test_export_has_check_ignores_locs_without_a_chk_anchor(tmp_path):
     db.commit()
     srcs = {"it:5#q1": {"channel": "text", "site": "S", "title": "T", "date": "2026-10-06", "url": "https://s/5"}}
     ex = briefing.export_topic(ctx.db, "r", "w41-x", srcs)
-    assert ex["checks"] == ["head_tiles[0]"] and not ex["has_check"]
+    assert ex["checks"] == [] and not ex["has_check"]
+    assert [(r["loc"], r["origin"], r["public"]) for r in ex["check_admin"]["records"]] == [("head_tiles[0]", "legacy", False)]
     assert ex["sections"][0]["visual"] == {"type": "none"}  # 006-A1-28: null이 아니라 {"type":"none"}
     assert ex["sections"][0]["video_secs"] == []
 
@@ -403,7 +411,7 @@ def test_critic_empty_atoms_is_not_a_pass(week):
     assert checkers == ["code", "critic"]  # 빈 판정 두 번 → 검수 실패도 critic 판정으로 기록(5.15-2)
     checks_json = ctx.db.conn.execute(
         "SELECT checks_json FROM topics WHERE run_id=? AND topic_id='w41-model-1'", (run_id,)).fetchone()[0]
-    assert "summary" in json.loads(checks_json)  # 검수 실패는 summary check=true(⚠)로, 통과가 아니다
+    assert ("summary", "critic_fail") in {(r["loc"], r["origin"]) for r in json.loads(checks_json)}  # 검수 실패는 summary check=true(⚠)로, 통과가 아니다
 
 
 def test_critic_llm_error_retries_once_then_flags_summary_check(week, monkeypatch):
@@ -423,7 +431,7 @@ def test_critic_llm_error_retries_once_then_flags_summary_check(week, monkeypatc
     pipeline.run_weekly("2026-W41", ctx, from_step="select", embedder=HashEmbedder(), cfg=CFG)
     run_id = ctx.tracer.run_id
     t1 = ctx.db.conn.execute("SELECT status, checks_json FROM topics WHERE run_id=? AND rank=1", (run_id,)).fetchone()
-    assert t1["status"] == "checked" and "summary" in json.loads(t1["checks_json"])
+    assert t1["status"] == "checked" and ("summary", "critic_fail") in {(r["loc"], r["origin"]) for r in json.loads(t1["checks_json"])}
     assert calls[:3] == ["writer", "critic", "critic"]  # 1회 실패 + 30초 뒤 재시도 1회(그래도 실패)
 
 
@@ -465,7 +473,7 @@ def test_critic_unseen_pages_failure_flags_summary_check(week, monkeypatch):
     run_id = ctx.tracer.run_id
     t1 = ctx.db.conn.execute("SELECT status, checks_json FROM topics WHERE run_id=? AND rank=1", (run_id,)).fetchone()
     assert calls[:4] == ["writer", "writer_revise", "critic", "critic"]  # critic은 _critic_unseen_pages에서만
-    assert t1["status"] == "checked" and "summary" in json.loads(t1["checks_json"])
+    assert t1["status"] == "checked" and ("summary", "critic_fail") in {(r["loc"], r["origin"]) for r in json.loads(t1["checks_json"])}
 
 
 def test_f2_diagram_with_only_critic_issue_is_kept_with_check(week):
@@ -488,7 +496,7 @@ def test_f2_diagram_with_only_critic_issue_is_kept_with_check(week):
     t = ctx.db.conn.execute("SELECT status, checks_json FROM topics WHERE run_id=? AND topic_id='w41-model-1'", (run_id,)).fetchone()
     final = json.loads(ctx.db.conn.execute("SELECT page_json FROM topic_pages WHERE run_id=? AND topic_id='w41-model-1' "
                                            "ORDER BY round DESC, id DESC", (run_id,)).fetchone()[0])
-    assert t["status"] == "checked" and json.loads(t["checks_json"]) == ["sections[0]"]
+    assert t["status"] == "checked" and {r["loc"] for r in json.loads(t["checks_json"])} == {"sections[0]"}
     assert final["sections"][0]["visual"] == "bars" and final["sections"][0]["bars"] is not None
 
 

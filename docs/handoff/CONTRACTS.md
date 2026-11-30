@@ -51,3 +51,22 @@ S3 3a의 `CollectionPlan.video_queue[]` 항목이자 S4 `video run --queue`의 �
 
 ## 5. 영상 결과의 다음 단계
 - S4는 `VideoDigest`까지만 만든다. 글 ItemCard와 같은 모양으로 바꾸는 변환(묶기 입력)은 S5에서 쓴다. S4가 `artifacts_text`를 가져다 쓰지 않는다(병행 중 의존 없음)
+
+## 6. 배지 사유 기록과 사이트 데이터의 확인 칸 (2026-11-30, 정책 (b))
+`topics.checks_json`은 위치 문자열 목록에서 **위치마다 사유 객체 목록**으로 바뀐다(분석 `trendsit-wt/design-round2/확인필요_공개정보_분석.md`). 만드는 곳 `brief/write.py`, 형식·판정 `brief/check_records.py`, 지난 발행본 채우기 `trendsit backfill-checks`(verdicts 역추적).
+
+| 칸 | 형식 | 뜻 |
+|---|---|---|
+| loc | `title`·`summary`·`sections[i]`·`head_tiles[i]` | 절 단위 위치(옛 형식의 값과 같음) |
+| sub_loc | 지적된 하위 위치 또는 null | `sections[i].paragraphs[j]`·`sections[i].heading`·`sections[i].table.rows[k]` 등 |
+| origin | `code` / `critic` / `critic_fail` / `visual_dropped` / `limit` / `scrub` / `term` (읽기 전용 `legacy`) | 코드 검사 / 검수자 지적 / 검수자 호출 실패 / 시각 요소를 지움 / 페이지 상한으로 뺌 / pack 밖 근거 id 정리 / 남은 음차 '표기 확인'(type `term_en` 근거에 영문 표기 있음·`term_ko` 근거에 한글뿐, 2026-11-30 용어 표기 (d)). `legacy` = 옛 형식(사유 모름) |
+| type | 검수 이슈 유형 또는 null | `number_mismatch`·`unsupported`·`overclaim`·`wrong_ref`·`format` … |
+| comment | 문자열(300자까지) | 지적 문구 |
+| still_present | bool | 최종판에 남았는가. 검수자 기록은 마지막 검수 판정이 같은 위치·유형을 다시 지적했는가, 코드 기록은 최종판 코드 재검사에 남았는가. 가리키는 시각 요소·머리 타일을 지웠으면 false |
+
+- `term` 기록은 토픽 status·공개 표시·`check_topics` 집계와 무관(관리 화면만). 만드는 곳 `brief/term_check.py`, 지난 발행본은 `trendsit backfill-terms --db … [--dry-run]`(최종판에 사전 치환 + term 기록 다시 채움, 멱등)
+- 옛 형식(문자열 목록)도 읽는다: 각 문자열 → `{loc, origin: "legacy", still_present: true}`, 공개하지 않음
+- 반복 판정 키: (하위 위치, 유형, 수치 값). 같은 절의 다른 지적은 서로 반복으로 세지 않는다
+- **공개 조건**: `origin=critic`이고 `type ∈ {number_mismatch, unsupported, overclaim}`이며 `still_present`, 또는 `origin=critic_fail`. 나머지는 관리 화면(실행 기록)에만
+- 사이트 데이터 토픽(S6-1 5.7 개정): 공개용 `checks`(표시 위치 목록: `title`·`summary`·`sections[i].heading`·`sections[i].paragraphs[j]`), `critic_failed`(bool, 토픽 머리 한 줄), `has_check`(= checks가 있거나 critic_failed), `sections[].check`(그 절에 공개 표시가 있음). 관리용 `check_admin: {run_id, records: [위 객체 + public(bool)]}` — 실행 기록 화면이 그 run 쪽에만 보인다. 공개 쪽 화면은 `check_admin`을 읽지 않는다
+

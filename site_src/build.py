@@ -2,10 +2,10 @@
 # 입력: trendsit export가 만든 data/site.json / 출력: site/ 전체를 임시 폴더에 만든 뒤 한 번에 교체(실패하면 이전 사이트 그대로).
 # 디자인 시스템 v1(docs/reference/s6_design/DESIGN.md)의 마크업. 표준 라이브러리만, 사이트에 JS 없음.
 import argparse
+import datetime
 import hashlib
 import html
 import json
-import math
 import os
 import pathlib
 import re
@@ -19,11 +19,10 @@ import build_runs
 SRC = pathlib.Path(__file__).resolve().parent
 ROOT = SRC.parent
 SITE_URL = "https://trendsit.jiseop.com"
-DEFAULT_DESC = "로컬 AI가 매주 정리하는 개인 기술 브리핑"
+DEFAULT_DESC = "AI가 매주 정리하는 개인 기술 브리핑"
 CH_ORDER = ["text", "video", "github"]
 STATUS_LABELS = {"ok": "정상", "partial": "일부 실패", "failed": "실패", "skipped": "건너뜀", "stopped": "중단", "running": "실행 중"}
 TABS = [("briefing", "/", "브리핑"), ("sources", "/sources/", "소스"), ("keywords", "/keywords/", "키워드"), ("runs", "/runs/", "실행 기록")]
-CHK_CSS = ".chk{font-size:var(--fs-xs);color:var(--c-muted);margin-left:var(--sp-1);white-space:nowrap}\n"  # 확인 필요 표기(D-9, DESIGN 7장)
 FONT_CSS = "".join(
     f'@font-face{{font-family:"Pretendard";font-weight:{w};font-display:swap;src:url("fonts/Pretendard-{n}.woff2") format("woff2")}}\n'
     for w, n in ((400, "Regular"), (500, "Medium")))
@@ -45,20 +44,51 @@ def esc(s):
     return html.escape(str(s), quote=True)
 
 
-TOKEN_RE = re.compile(r"([A-Za-z0-9][A-Za-z0-9.%$+\-_/:,~]*[A-Za-z0-9%)]|[A-Za-z0-9]{2,})")
+# 숫자·영문 토큰. 뒤에 붙은 한두 글자 조사·단위(26%만이, 7500억개, AI가)도 함께 묶는다(그 사이에서 줄이 갈리지 않게)
+TOKEN_RE = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9.%$+\-_/:,~]*[A-Za-z0-9%)]|[A-Za-z0-9]{2,})(?:[가-힣]{1,2}(?![가-힣]))?")
+# 공백 없는 "A·B·C" 묶음, 여는 괄호 + 바로 뒤 글자(WebKit은 U+2060으로는 안 묶임: U1-F6). 숫자·영문 토큰보다 먼저 본다
+GROUP_RE = re.compile(r"[^\s()·]+(?:·[^\s()·]+)+|\([^\s()]{1,20}(?![^\s()])\)?(?:[가-힣]{1,2}(?![가-힣]))?")
 
 
 def nb_tokens(s):
-    """숫자·영문 토큰(20자 이하)을 줄에서 쪼개지지 않게 묶는다. 이미 이스케이프된 문자열에 적용, 태그 안과 엔티티(&#x27; &quot; &amp; 등)는 건드리지 않음."""
+    """숫자·영문 토큰(20자 이하), 공백 없는 가운뎃점 묶음(32자 이하), 여는 괄호와 뒤 글자를 줄에서 쪼개지지 않게 묶는다.
+    이미 이스케이프된 문자열에 적용, 태그 안과 엔티티(&#x27; &quot; &amp; 등)는 건드리지 않음."""
     def rep(m):
         t = m.group(0)
         return t if len(t) > 20 or "&" in t else f'<span class="nb">{t}</span>'
-    return "".join(p if re.fullmatch(r"<[^>]+>|&#?\w+;", p) else TOKEN_RE.sub(rep, p) for p in re.split(r"(<[^>]+>|&#?\w+;)", s) if p)
+
+    def grp(m):
+        t = m.group(0)
+        return f'<span class="nb">{t}</span>' if len(t) <= 32 else TOKEN_RE.sub(rep, t)
+
+    def text(p):
+        out, i = "", 0
+        for m in GROUP_RE.finditer(p):
+            out += TOKEN_RE.sub(rep, p[i:m.start()]) + grp(m)
+            i = m.end()
+        return out + TOKEN_RE.sub(rep, p[i:])
+    return "".join(p if re.fullmatch(r"<[^>]+>|&#?\w+;", p) else text(p) for p in re.split(r"(<[^>]+>|&#?\w+;)", s) if p)
+
+
+def title_html(s):
+    """제목 글자: 이스케이프 + 묶기(제목에서도 숫자·괄호·가운뎃점이 쪼개지지 않게, U2-09)."""
+    return nb_tokens(esc(s))
+
+
+def mark(m):
+    """==형광== 한 구절. 토픽 한 쪽 안에서 같은 구절이 다시 나오면 형광 없이 글자만(U2-12, 첫 번째만)."""
+    seen = getattr(C, "hl_seen", None)
+    if seen is not None:
+        if m.group(1) in seen:
+            return m.group(1)
+        seen.add(m.group(1))
+    return f'<mark class="hl">{m.group(1)}</mark>'
 
 
 def rich(s):
-    """==형광== → mark, 숫자·영문 토큰 묶기, `코드` → code.ic."""
-    out = nb_tokens(re.sub(r"==(.+?)==", r'<mark class="hl">\1</mark>', esc(s)))
+    """==형광== → mark, 짝 없이 남은 == 지움(코드 안 제외, U2-02), 숫자·영문 토큰 묶기, `코드` → code.ic."""
+    out = re.sub(r"(`[^`]*`)|==", lambda m: m.group(1) or "", re.sub(r"==(.+?)==", mark, esc(s)))
+    out = nb_tokens(out)
     return re.sub(r"`([^`]+)`", lambda m: '<code class="ic">' + re.sub(r"</?span[^>]*>", "", m.group(1)) + "</code>", out)
 
 
@@ -115,18 +145,28 @@ def channel_counts(t):
     return n
 
 
-def shown_checks(t):
-    """화면에 표시할 확인 필요 위치(절 밖): summary, title. '빠진 시각 요소: …' 등은 표시 안 함."""
-    return [c for c in t.get("checks", []) if c in ("summary", "title")]
-
-
 # ---------------------------------------------------------------- 페이지 틀
 def header(active):
     links = "".join(f'<a href="{h}"{" aria-current=\"page\"" if k == active else ""}>{lb}</a>' for k, h, lb in TABS)
-    return f'<header class="wrap top"><nav class="nav" aria-label="주 메뉴"><a class="wordmark" href="/">TrendsIT</a>{links}</nav></header>'
+    return f'<header class="wrap top" id="top"><nav class="nav" aria-label="주 메뉴"><a class="wordmark" href="/">TrendsIT</a>{links}</nav></header>'
 
 
-def page(title, body, active, path, desc=DEFAULT_DESC):
+def weeks_nav(cur=None):
+    """전 주차 목록(푸터·/week/). cur: 지금 보는 주 id(링크 대신 글자)."""
+    items = "".join(f'<li><span class="wk-cur" aria-current="page">{esc(w["label"])}</span></li>' if w["id"] == cur
+                    else f'<li><a href="{week_path(w)}">{esc(w["label"])}</a></li>' for w in C.d["weeks"])
+    return f'<ol class="weeks">{items}</ol>'
+
+
+def footer(active, week=None):
+    """모든 쪽 공통 푸터(U3-F-08): 한 줄. 브리핑 쪽은 전 주차 목록(U1-F3). '마지막 갱신'은 매일 실행 시각이라 주간 글이
+    갱신된 것처럼 보여 공개 쪽에서 뺐다(2026-11-30)."""
+    wk = (f'<nav class="foot-wk" aria-label="전체 주차"><p class="foot-t"><a href="/week/">전체 주차</a></p>{weeks_nav(week)}</nav>'
+          if active in ("briefing", "") else "")
+    return f'<footer class="wrap foot meta">{wk}<p>TrendsIT, {DEFAULT_DESC}</p></footer>'
+
+
+def page(title, body, active, path, desc=DEFAULT_DESC, week=None):
     return (
         '<!doctype html>\n<html lang="ko"><head><meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -139,7 +179,7 @@ def page(title, body, active, path, desc=DEFAULT_DESC):
         f'<meta property="og:url" content="{SITE_URL}{esc(path)}"><meta property="og:image" content="{SITE_URL}/og-image.png">\n'
         '<meta name="twitter:card" content="summary_large_image">\n'
         f'<link rel="stylesheet" href="/assets/{C.css_name}">\n'
-        f"</head><body>{header(active)}{body}</body></html>\n")
+        f"</head><body>{header(active)}{body}{footer(active, week)}</body></html>\n")
 
 
 def write(rel, content):
@@ -174,7 +214,8 @@ def cite(t, sid, ctr):
 
 
 def cites(t, refs, ctr):
-    return "".join(cite(t, r, ctr) for r in refs if r in C.srcs)
+    """인용 묶음은 화면 번호 오름차순(U2-10)."""
+    return "".join(cite(t, r, ctr) for r in sorted((r for r in refs if r in C.srcs), key=C.nums.get))
 
 
 def with_end(raw, tail):
@@ -193,7 +234,7 @@ def with_end(raw, tail):
 
 
 def para_html(t, p, ctr, chk=""):
-    return f'<p class="dp">{with_end(p["text"], cites(t, p["refs"], ctr) + chk)}</p>'
+    return f'<p class="dp">{with_end(p["text"], cites(t, p["refs"], ctr) + chk_mark(chk, p["refs"]))}</p>'
 
 
 def bar_value(it, unit):
@@ -213,30 +254,42 @@ def bars_html(t, g, ctr):
     src = ""
     if g.get("ref") in C.srcs:
         src = f'<p class="dg-s">출처 {cite(t, g["ref"], ctr)}</p>'
-    return f'<figure class="dg dg-bars"><figcaption class="dg-t">{esc(g["title"])}</figcaption>{ctx_p(g)}<div class="bars">{rows}</div>{src}</figure>'
+    return f'<figure class="dg dg-bars"><figcaption class="dg-t">{title_html(g["title"])}</figcaption>{ctx_p(g)}<div class="bars">{rows}</div>{src}</figure>'
 
 
-EVIDENCE_ID_RE = re.compile(r"\s*\[\s*(?:it|og|vd|rp|sl):[\w./#@:-]+(?:\s*,\s*(?:it|og|vd|rp|sl):[\w./#@:-]+)*\s*\]")
+EVIDENCE_ID_RE = re.compile(r"\s*\[\s*(?:it|og|vd|rp|sl):[\w./#@:-]+(?:\s*,\s*(?:it|og|vd|rp|sl):[\w./#@:-]+)*\s*\]"
+                            r"|\s*(?<![\w/])(?:it|og|vd|rp|sl):\d[\w./#@:-]*")  # 괄호 없이 쓴 id도(W46 표 메모 'AI타임스 it:3167')
+
+
+def noid(s):
+    """공개 글자 칸(도식 설명·표 메모·표 칸)의 내부 근거 id를 지운다."""
+    return EVIDENCE_ID_RE.sub("", str(s or "")).strip()
 
 
 def ctx_p(g):
     """도식 설명 끝의 내부 근거 id([it:8#q2] 등)는 공개 화면에 내지 않는다."""
-    ctx = EVIDENCE_ID_RE.sub("", g.get("context") or "").strip()
+    ctx = noid(g.get("context"))
     return f'<p class="dg-c">{rich(ctx)}</p>' if ctx else ""
 
 
-def table_html(g):
+NUM_CELL_RE = re.compile(r"[~≈<>±+\-]?\s?[$]?\d[\d.,]*\s?(?:%|%p|배|x|×|[KMBTkmb]|ms|초|분|시간|개|건|명|달러|원|점)?")
+
+
+def table_html(t, g, ctr):
+    """모바일은 글자 칸 줄바꿈(U2-03), 숫자만인 칸은 nowrap·오른쪽 정렬, 2열 표는 PC에서 폭을 줄임(U2-15), 메모 뒤 출처 번호(U2-04)."""
     heads = "".join(f"<th>{esc(c)}</th>" for c in g["columns"])
-    rows = "".join("<tr>" + "".join(f"<{'th scope=\"row\"' if i == 0 else 'td'}>{esc(c)}</{'th' if i == 0 else 'td'}>"
-                                    for i, c in enumerate(row)) + "</tr>" for row in g["rows"])
-    note = f'<p class="dg-s">{esc(g["note"])}</p>' if g.get("note") else ""
-    return (f'<figure class="dg dg-table"><figcaption class="dg-t">{esc(g["title"])}</figcaption>'
-            f'<div class="cmpt-wrap"><table class="cmpt"><thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>{note}</figure>')
+    td = lambda c: f'<td class="num">{esc(c)}</td>' if NUM_CELL_RE.fullmatch(str(c).strip()) else f"<td>{rich(noid(c))}</td>"  # noqa: E731
+    rows = "".join(f'<tr><th scope="row">{rich(noid(row[0]))}</th>' + "".join(td(c) for c in row[1:]) + "</tr>" for row in g["rows"])
+    src = cites(t, g.get("refs") or [], ctr)
+    note = SEP.join(x for x in (esc(noid(g.get("note"))), f"출처 {src}" if src else "") if x)
+    note = f'<p class="dg-s">{note}</p>' if note else ""
+    return (f'<figure class="dg dg-table"><figcaption class="dg-t">{title_html(g["title"])}</figcaption>'
+            f'<div class="cmpt-wrap"><table class="cmpt{" n2" if len(g["columns"]) == 2 else ""}"><thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>{note}</figure>')
 
 
 def tile_html(x, t, ctr):
-    return (f'<div class="tile"><span class="tile-v">{rich(x["value"])}</span><span class="tile-l">{esc(x["label"])}</span>'
-            f'<span class="tile-s">{esc(x.get("note") or "")}</span><span class="tile-x">{cites(t, x["refs"], ctr)}</span></div>')
+    return (f'<div class="tile"><span class="tile-v">{rich(x["value"])}</span><span class="tile-l">{title_html(x["label"])}</span>'
+            f'<span class="tile-s">{title_html(x.get("note") or "")}<span class="nb-end">{cites(t, x["refs"], ctr)}</span></span></div>')  # 인용은 보조 줄 끝(U2-16)
 
 
 def tiles_wrap_html(items, t, ctr):
@@ -252,7 +305,7 @@ def events_html(t, g, ctr):
         elif it.get("topic_id"):
             tail = ' <span class="ev-prev">지난 토픽</span>'
         rows += f'<li><span class="ev-d">{md(it["date"])}</span><span class="ev-t">{rich(it["text"])}{tail}</span></li>'
-    return (f'<figure class="dg dg-events"><figcaption class="dg-t">{esc(g["title"])}</figcaption>{ctx_p(g)}<ol class="events">{rows}</ol>'
+    return (f'<figure class="dg dg-events"><figcaption class="dg-t">{title_html(g["title"])}</figcaption>{ctx_p(g)}<ol class="events">{rows}</ol>'
             '<p class="dg-s">출처는 항목마다 번호로, 날짜는 각 출처 기준</p></figure>')
 
 
@@ -263,7 +316,7 @@ def visual_html(t, sec, ctr):
     if v["type"] == "bars":
         return bars_html(t, v, ctr)
     if v["type"] == "table":
-        return table_html(v)
+        return table_html(t, v, ctr)
     if v["type"] == "tiles":
         return f'<figure class="dg dg-tiles">{tiles_wrap_html(v["items"], t, ctr)}</figure>'
     if v["type"] == "events":
@@ -282,8 +335,9 @@ def slide_html(s, video_url):
     time_text = f"슬라이드 {esc(mmss(sl['sec']))}"
     time_link = f'<a href="{esc(url)}&t={sl["sec"]}s">{time_text}</a>' if url and link(url) else time_text
     cap = meta_line([time_link, *cap_parts])
-    return (f'<figure class="simg"><img src="/assets/slides/{esc(sl["image"].split("/")[-1])}" width="960" height="540" '
-            f'loading="lazy" alt="슬라이드: {esc(sl.get("title") or "")}"><figcaption>{cap}</figcaption></figure>')
+    img = f'/assets/slides/{esc(sl["image"].split("/")[-1])}'
+    return (f'<figure class="simg"><a class="simg-zoom" href="{img}"><img src="{img}" width="960" height="540" '
+            f'loading="lazy" alt="슬라이드: {esc(sl.get("title") or "")}"></a><figcaption>{cap}</figcaption></figure>')
 
 
 def video_secs_html(s, video_url):
@@ -291,39 +345,59 @@ def video_secs_html(s, video_url):
     secs = s.get("video_secs") or []
     if not secs or not video_url:
         return ""
-    rows = "".join(f'<li class="{"vx" if m.get("slide") else ""}"><span class="vt-t">'
-                   f'<a href="{esc(video_url)}&t={m["sec"]}s">{mmss(m["sec"])}</a></span>'
-                   f'<span class="vt-x">{rich(m.get("label", ""))}</span></li>' for m in secs)
-    return f'<ol class="vgo" aria-label="영상 구간">{rows}</ol>'
+    rows = "".join(vrow(video_url, m, "vx" if m.get("slide") else "") for m in secs)
+    return f'<p class="vgo-k">이 절의 영상 구간 (유튜브에서 열림)</p><ol class="vgo" aria-label="영상 구간">{rows}</ol>'
 
 
 # ---------------------------------------------------------------- 토픽
 def follow_html(t):
+    """지난 흐름 링크(홈 목록·토픽 머리 공통, U1-F5·U2-17). 대상이 없으면 빈 글자."""
     r = t.get("relation", {})
     prev = C.topics.get(r.get("topic_id")) if r.get("type") == "follow_up" else None
     if not prev:
         return ""
     wk = C.weeks[prev["week"]]["label"]
-    return f'<p class="follow">지난 흐름 <a href="{topic_path(prev)}">{esc(wk)} ‘{esc(prev["title"])}’</a></p>'
+    return f'<p class="follow">지난 흐름 <a href="{topic_path(prev)}">{esc(wk)} ‘{title_html(prev["title"])}’</a></p>'
 
 
-def topic_meta(t, read_min=None, link_check=False):
-    n = channel_counts(t)
-    parts = [f'<span class="chs">{" / ".join(f"{C.chl[c]} {n[c]}" for c in CH_ORDER if n[c])}</span>']
-    if t.get("relation", {}).get("type") == "follow_up":
-        parts.append('<span class="fu">후속</span>')
-    if t.get("has_check"):
-        parts.append('<a class="fu" href="#chk-1">확인 필요</a>' if link_check else '<span class="fu">확인 필요</span>')
-    if read_min is not None:
-        parts.append(f"약 {read_min}분")
+def source_line(t):
+    """토픽 머리의 출처 한 줄(U2-06): 매체별 개수 + 날짜 범위, 출처 목록으로 링크."""
+    groups = {}
+    for s in sorted(t["sources"], key=lambda s: C.nums[s["id"]]):
+        k = " ".join(x for x in (s.get("site"), C.chl[s["channel"]]) if x)
+        groups[k] = groups.get(k, 0) + 1
+    shown = [f"{esc(k)} {n}건" for k, n in list(groups.items())[:3]]
+    rest = sum(list(groups.values())[3:])
+    text = ", ".join(shown) + (f", 외 {rest}건" if rest else "")
+    days = sorted(s["date"][:10] for s in t["sources"] if s.get("date"))
+    span = "" if not days else md(days[0]) if days[0] == days[-1] else f"{md(days[0])} ~ {md(days[-1])}"
+    return [f'출처 <a href="#h-src">{text}</a>', *([f'<span class="nb">{span}</span>'] if span else [])]
+
+
+def topic_meta(t, home=True):
+    """홈: 채널 구성. 토픽: 출처 한 줄. 읽는 시간·확인 필요 개수는 공개 쪽에서 뺐다(2026-11-30 (b))."""
+    if home:
+        n = channel_counts(t)
+        parts = [f'<span class="chs">{" / ".join(f"{C.chl[c]} {n[c]}" for c in CH_ORDER if n[c])}</span>']
+    else:
+        parts = source_line(t)
     return f'<p class="tmeta meta">{meta_line(parts)}</p>'
+
+
+def chk_mark(loc, refs=()):
+    """지적된 단락·절 제목·요약·제목 끝의 '원문과 다를 수 있음'(2026-11-30 (b)). loc이 공개 표시 위치(t.checks)일 때만.
+    누르면 그 단락의 첫 출처(없으면 출처 목록)로."""
+    if not loc or loc not in C.chk_locs:
+        return ""
+    sid = next((r for r in sorted((r for r in refs if r in C.srcs), key=C.nums.get)), None)
+    return f' <a class="chk" href="#{f"src-{esc(sid)}" if sid else "h-src"}">원문과 다를 수 있음</a>'
 
 
 def source_list(t):
     """채널 머리 없이 화면 번호 순으로 한 목록(QA-11). 영상 출처는 그 아래 전체 타임라인(5.8)."""
     items = ""
     for s in sorted(t["sources"], key=lambda s: C.nums[s["id"]]):
-        title = esc(s.get("title") or s["id"])
+        title = title_html(s.get("title") or s["id"])
         anchor = f'<a href="{esc(s["url"])}">{title}</a>' if link(s.get("url")) else title
         meta = " / ".join(x for x in (C.chl[s["channel"]], s.get("site"), md(s.get("date"))) if x)
         origin = ""
@@ -342,186 +416,169 @@ def mmss(sec):
     return f"{m}:{s:02d}"
 
 
+def vrow(url, m, cls, tail=""):
+    """영상 구간 한 줄 전체가 링크(모바일 44px, U2-05)."""
+    return (f'<li class="{cls}"><a class="vrow" href="{esc(url)}&t={m["sec"]}s"><span class="vt-t">{mmss(m["sec"])}</span>'
+            f'<span class="vt-x">{rich(m.get("label", ""))}{tail}</span></a></li>')
+
+
 def video_timeline_html(s):
     """영상 출처 아래 전체 타임라인(5.8). v1 토픽 데이터에는 timeline 칸이 없어 없으면 빈 글자."""
     marks = s.get("timeline") or []
     if not marks or not link(s.get("url")):
         return ""
-    rows = "".join(f'<li class="{"slide" if m.get("slide") else ""}"><span class="vt-t">'
-                   f'<a href="{esc(s["url"])}&t={m["sec"]}s">{mmss(m["sec"])}</a></span>'
-                   f'<span class="vt-x">{rich(m.get("label", ""))}{" (슬라이드)" if m.get("slide") else ""}</span></li>'
-                   for m in marks)
-    return f'<ol class="vtl" aria-label="영상 타임라인">{rows}</ol>'
-
-
-def topic_read_minutes(t):
-    chars = len(re.sub(r"\s", "", plain(t["title"]))) + len(re.sub(r"\s", "", plain(t["summary"])))
-    for s in t["sections"]:
-        chars += sum(len(re.sub(r"\s", "", plain(p["text"]))) for p in s["paragraphs"])
-    return max(1, math.ceil(chars / 500))
+    rows = "".join(vrow(s["url"], m, "slide" if m.get("slide") else "", ' <span class="nb">(슬라이드)</span>' if m.get("slide") else "") for m in marks)
+    return f'<p class="vgo-k">영상 타임라인 (유튜브에서 열림)</p><ol class="vtl" aria-label="영상 타임라인">{rows}</ol>'
 
 
 def video_url_of(t):
     return next((s["url"] for s in t["sources"] if s["channel"] == "video" and link(s.get("url"))), None)
 
 
-def section_html(t, s, idx, chk_ctr, video_url, ctr):
-    chk = ""
-    if s.get("check"):
-        chk = f'<span class="chk" id="chk-{next(chk_ctr)}">확인 필요</span>'
+def section_html(t, s, idx, video_url, ctr):
+    head = title_html(s["heading"])
     paras = s["paragraphs"]
-    inner = para_html(t, paras[0], ctr, chk) if paras else ""
+    first = [r for p in paras for r in p["refs"]]
+    inner = para_html(t, paras[0], ctr, f"sections[{idx}].paragraphs[0]") if paras else ""
     inner += visual_html(t, s, ctr)
-    inner += "".join(para_html(t, p, ctr) for p in paras[1:])
+    inner += "".join(para_html(t, p, ctr, f"sections[{idx}].paragraphs[{j}]") for j, p in enumerate(paras[1:], 1))
     inner += slide_html(s, video_url)
     inner += video_secs_html(s, video_url)
-    return f'<section class="dsec" id="sec-{idx}"><h2 class="dsec-t">{esc(s["heading"])}</h2>{inner}</section>'
+    return f'<section class="dsec" id="sec-{idx}"><h2 class="dsec-t">{head}{chk_mark(f"sections[{idx}].heading", first)}</h2>{inner}</section>'
 
 
-def render_topic(t):
-    C.srcs = {s["id"]: s for s in t["sources"]}
-    C.nums = src_order(t)
-    ctr = iter(range(1, 10**6))
-    w = C.weeks[t["week"]]
-    checks = shown_checks(t)
-    video_url = video_url_of(t)
-    chk_ctr = iter(range(1, 10**6))
-    # 문서 순서대로 번호를 매긴다(제목·요약이 절보다 먼저 와서 ⚠면 #chk-1이 그쪽을 가리켜야 함)
-    title_chk = f'<span class="chk" id="chk-{next(chk_ctr)}">확인 필요</span>' if "title" in checks else ""
-    summary_chk = f'<span class="chk" id="chk-{next(chk_ctr)}">확인 필요</span>' if "summary" in checks else ""
-    secs_html = "".join(section_html(t, s, i, chk_ctr, video_url, ctr) for i, s in enumerate(t["sections"]))
-    tiles = tiles_wrap_html(t["head_tiles"], t, ctr) if t.get("head_tiles") else ""
+def topic_pn(t, w):
+    """같은 주 이전·다음 토픽 + 쪽 끝 이동(목록으로·맨 위로, U2-11)."""
     pn = ""
     ids = w["topic_ids"]
     i = ids.index(t["id"])
     if len(ids) > 1:
         nav_link = lambda tid, cls, k: (f'<a class="{cls}" href="{topic_path(C.topics[tid])}"><span class="pn-k">{k}</span>'  # noqa: E731
-                                    f'<span class="pn-t">{esc(C.topics[tid]["title"])}</span></a>')
+                                    f'<span class="pn-t">{title_html(C.topics[tid]["title"])}</span></a>')
         pn = ('<nav class="pn" aria-label="같은 주 토픽">' + (nav_link(ids[i - 1], "pn-prev", "이전 토픽") if i else "<span></span>")
               + (nav_link(ids[i + 1], "pn-next", "다음 토픽") if i + 1 < len(ids) else "") + "</nav>")
-    read_min = topic_read_minutes(t)
+    return pn + f'<nav class="endnav" aria-label="쪽 끝"><a href="{week_path(w)}">{esc(w["label"])} 목록으로</a><a href="#top">맨 위로</a></nav>'
+
+
+def render_topic(t):
+    C.srcs = {s["id"]: s for s in t["sources"]}
+    C.nums = src_order(t)
+    C.chk_locs, C.hl_seen = set(t.get("checks") or []), set()  # 공개 표시 위치, 이 쪽에서 이미 형광을 칠한 구절
+    ctr = iter(range(1, 10**6))
+    w = C.weeks[t["week"]]
+    video_url = video_url_of(t)
+    title_chk = chk_mark("title")
+    summary = rich(t["summary"])
+    summary_chk = chk_mark("summary")
+    unchecked = ('<p class="unchk meta">근거 대조를 마치지 못한 글. 출처 원문과 함께 읽기</p>'
+                 if t.get("critic_failed") else "")
+    tiles = tiles_wrap_html(t["head_tiles"], t, ctr) if t.get("head_tiles") else ""  # 문서 순서(형광 첫 번째·인용 id)
+    secs_html = "".join(section_html(t, s, i, video_url, ctr) for i, s in enumerate(t["sections"]))
     body = (
-        f'<main class="wrap topic"><article><div class="mini" aria-hidden="true"><span class="mini-t">{esc(t["title"])}</span>'
+        f'<main class="wrap topic"><article><div class="mini" aria-hidden="true"><a class="mini-t" href="#top" tabindex="-1">{esc(t["title"])}</a>'
         f'<a class="mini-s" href="#h-src" tabindex="-1">출처 {len(t["sources"])}</a></div>'
         f'<p class="back meta"><a href="{week_path(w)}">{esc(w["label"])} 브리핑</a></p>'
-        f'<h1 class="tt ttl">{esc(t["title"])}{title_chk}</h1><p class="ts">{rich(t["summary"])}{summary_chk}</p>'
-        f'{topic_meta(t, read_min, link_check=True)}{follow_html(t)}'
+        f'<h1 class="tt ttl">{title_html(t["title"])}{title_chk}</h1><p class="ts">{summary}{summary_chk}</p>'
+        f'{topic_meta(t, home=False)}{unchecked}{follow_html(t)}'
         + (f'<div class="tiles-wrap">{tiles}</div>' if tiles else "")
-        + secs_html + source_list(t) + pn + "</article></main>")
-    return page(f'{plain(t["title"])} - TrendsIT', body, "briefing", topic_path(t), plain(t["summary"])[:120])
+        + secs_html + source_list(t) + topic_pn(t, w) + "</article></main>")
+    C.hl_seen = None
+    return page(f'{plain(t["title"])} - TrendsIT', body, "briefing", topic_path(t), plain(t["summary"])[:120], week=t["week"])
 
 
 # ---------------------------------------------------------------- 홈·주차
-def read_minutes(w):
-    chars = 0
-    for tid in w["topic_ids"]:
-        chars += sum(len(re.sub(r"\s", "", plain(x))) for x in (C.topics[tid]["title"], C.topics[tid]["summary"]))
-        chars += sum(len(re.sub(r"\s", "", plain(p["text"]))) for s in C.topics[tid]["sections"] for p in s["paragraphs"])
-    return max(1, math.ceil(chars / 500))
+REPO_SIGNALS = {"trending": None, "release": "이번 주 새 릴리스"}  # 화면 표시 이름(U1-F11): 트렌딩은 목록 자체라 표시 안 함
 
 
 def repo_html(r):
-    """신호 글자를 메타 줄로(QA-14): 이번 주 별 / 신호 / 관련 토픽을 ' / '로(가운뎃점 없음). needs_check는 .check 유지."""
+    """신호 글자를 메타 줄로(QA-14): 이번 주 별 / 신호 / 관련 토픽을 ' / '로(가운뎃점 없음). needs_check('과열 의심')는 .check 유지.
+    이름 링크가 항목 전체를 덮는다(U1-F10)."""
     name = esc(r["name"])
     name = f'<a href="{esc(r["url"])}">{name}</a>' if link(r.get("url")) else name
-    what = f'<p class="rp-w">{esc(r["what"])}</p>' if r.get("what") else ""
+    what = f'<p class="rp-w">{rich(r["what"])}</p>' if r.get("what") else ""
     parts = []
     if r.get("stars_7d"):
-        parts.append(f"이번 주 별 {esc(r['stars_7d'])}")
-    if r.get("signal"):
-        label = esc(C.signals.get(r["signal"], r["signal"]))
-        parts.append(f'<span class="check">{label}</span>' if r["signal"] == "needs_check" else label)
+        parts.append(f'<span class="nb">이번 주 별 {esc(r["stars_7d"])}</span>')
+    label = REPO_SIGNALS.get(r.get("signal"), C.signals.get(r.get("signal"), r.get("signal")))
+    if label:
+        parts.append(f'<span class="check">{esc(label)}</span>' if r["signal"] == "needs_check" else esc(label))
     rel = C.topics.get(r.get("topic_id"))
     if rel:
-        parts.append(f'관련 토픽 <a href="{topic_path(rel)}">{esc(rel["title"])}</a>')
+        parts.append(f'<span class="rp-rel">관련 토픽 <a href="{topic_path(rel)}">{title_html(rel["title"])}</a></span>')
     meta = f'<p class="rp-m meta">{meta_line(parts)}</p>' if parts else ""
     return f'<li class="rp"><p class="rp-h"><span class="rp-n">{name}</span></p>{what}{meta}</li>'
+
+
+def pub_text(ts):
+    m = re.match(r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})", ts or "")
+    return f"{md(m[1])}({build_runs.WEEKDAY[datetime.date.fromisoformat(m[1]).weekday()]}) {m[2]}" if m else ""
+
+
+def week_nav(w):
+    """주차 이동 줄(44px, U1-F2·F9): 지난 주차 / 다음 주차 / 최신. 가장 오래된 주에는 '지난 주차'가 없다(A5)."""
+    ws = C.d["weeks"]
+    i = ws.index(w)
+    links = []
+    if i + 1 < len(ws):
+        links.append(f'<a class="wk-prev" href="{week_path(ws[i + 1])}">← 지난 주차 <span class="wk-l">{esc(ws[i + 1]["label"])}</span></a>')
+    if i:
+        links.append(f'<a class="wk-next" href="{week_path(ws[i - 1])}">다음 주차 <span class="wk-l">{esc(ws[i - 1]["label"])}</span> →</a>')
+    if i > 1:
+        links.append(f'<a class="wk-last" href="/">최신 <span class="wk-l">{esc(ws[0]["label"])}</span></a>')
+    return f'<nav class="wknav" aria-label="주차 이동">{"".join(links)}</nav>' if links else ""
+
+
+def topic_item(t):
+    return (f'<li class="it"><h3 class="it-t ttl"><a href="{topic_path(t)}">{title_html(t["title"])}</a></h3><p class="it-s">{rich(t["summary"])}</p>'
+            f'{topic_meta(t)}{follow_html(t)}</li>')
 
 
 def render_week(w, path):
     ts = [C.topics[i] for i in w["topic_ids"]]
     repos = [r for r in C.d["repos"] if r["week"] == w["id"]]
-    ws = list(C.d["weeks"])
-    prev = ws[ws.index(w) + 1] if ws.index(w) + 1 < len(ws) else None
-    prev_link = f'<a href="{week_path(prev)}">지난 주차: {esc(prev["label"])}</a>' if prev else ""
-    items = "".join(f'<li class="it"><h3 class="it-t ttl"><a href="{topic_path(t)}">{esc(t["title"])}</a></h3><p class="it-s">{rich(t["summary"])}</p>{topic_meta(t)}</li>' for t in ts)
+    if ts:
+        topics_body = f'<ol class="list">{"".join(topic_item(t) for t in ts)}</ol>'
+    else:
+        topics_body = '<p class="empty">이 주에 발행한 토픽 없음</p>'
     if repos:
-        note = "주간 기록이 없어 월간 목록으로 대신한다" if w.get("trending_approx") else "이번 주 별이 많이 늘어난 레포. 토픽 근거로 쓰인 레포도 함께 보임"
+        note = ("주간 기록이 없어 월간 목록으로 대신한다" if w.get("trending_approx") else "이번 주 늘어난 별 순서"
+                + (". 토픽 근거로 쓰인 레포도 함께" if any(r.get("topic_id") in C.topics for r in repos) else ""))
         repo_body = f'<p class="sec-d meta">{note}</p><ol class="rp-list">{"".join(repo_html(r) for r in repos)}</ol>'
     else:
         repo_body = '<p class="sec-d meta">이 주는 트렌딩 기록이 없다</p>'
+    meta = [esc(w["range"]), f'출처 {w["source_count"]}곳']
+    pub = f'<p class="meta">발행 <span class="nb">{pub_text(w["published_at"])}</span></p>' if w.get("published_at") else ""
     body = (
         f'<main class="wrap home has-tabs"><section class="whead"><h1 class="wtitle">{esc(w["label"])}</h1>'
-        f'<p class="meta">{meta_line([esc(w["range"]), f"토픽 {w["topic_count"]}", f"소스 {w["source_count"]}", f"약 {read_minutes(w)}분"])}</p>'
-        + (f'<p class="meta">{prev_link.replace("<a ", "<a class=\"prev\" ")}</p>' if prev else "")
-        + '</section><span class="tab-anchor" id="topics"></span><span class="tab-anchor" id="repos"></span>'
+        f'<p class="meta wmeta">{meta_line(f"<span class=\"nb\">{x}</span>" for x in meta)}</p>{pub}{week_nav(w)}'
+        '</section><span class="tab-anchor" id="topics"></span><span class="tab-anchor" id="repos"></span>'
         f'<nav class="tabs" aria-label="이번 주 섹션"><a class="tb-t" href="#topics">주요 토픽 {len(ts)}</a><a class="tb-r" href="#repos">트렌딩 레포 {len(repos)}</a></nav>'
-        f'<div class="panels"><section class="panel" id="panel-topics" aria-labelledby="topics-t"><h2 class="sec-t" id="topics-t">주요 토픽 <span class="cnt">{len(ts)}</span></h2><ol class="list">{items}</ol></section>'
-        f'<section class="panel" id="panel-repos" aria-labelledby="repos-t"><h2 class="sec-t" id="repos-t">트렌딩 레포 <span class="cnt">{len(repos)}</span></h2>{repo_body}</section></div>'
-        f'<footer class="foot meta">{prev_link}<p>발행 {mdhm(w["published_at"])}</p></footer></main>')
-    return page(f'TrendsIT {w["label"]}', body, "briefing", path, f'{w["label"]} 기술 동향 브리핑, 토픽 {len(ts)}개')
+        f'<div class="panels"><section class="panel" id="panel-topics" aria-labelledby="topics-t"><h2 class="sec-t" id="topics-t">주요 토픽 <span class="cnt">{len(ts)}</span></h2>{topics_body}</section>'
+        f'<section class="panel" id="panel-repos" aria-labelledby="repos-t"><h2 class="sec-t" id="repos-t">트렌딩 레포 <span class="cnt">{len(repos)}</span></h2>{repo_body}</section></div></main>')
+    return page(f'TrendsIT {w["label"]}', body, "briefing", path, f'{w["label"]} 기술 동향 브리핑, 토픽 {len(ts)}개', week=w["id"])
 
 
-# ---------------------------------------------------------------- 관리 화면(조작 요소 없음)
-def ops_page(title, active, path, meta, inner):
-    return page(f"{title} - TrendsIT", f'<main class="wrap ops"><div class="ph"><h1>{esc(title)}</h1><p class="meta">{meta}</p></div>{inner}</main>', active, path)
+def render_week_index():
+    """/week/ 전체 주차(U1-F3): 주차 / 기간 / 토픽 수 / 발행."""
+    rows = "".join(f'<li class="wi"><a class="wi-t" href="{week_path(w)}">{esc(w["label"])}</a><p class="meta">'
+                   + meta_line([f'<span class="nb">{esc(w["range"])}</span>', f'토픽 {w["topic_count"]}', *([f'<span class="nb">발행 {pub_text(w["published_at"])}</span>'] if w.get("published_at") else [])])
+                   + "</p></li>" for w in C.d["weeks"])
+    body = f'<main class="wrap home"><section class="whead"><h1 class="wtitle">전체 주차</h1><p class="meta">발행된 주 {len(C.d["weeks"])}개, 최근 주부터</p></section><ol class="wlist">{rows}</ol></main>'
+    return page("전체 주차 - TrendsIT", body, "briefing", "/week/")
 
 
-def table(heads, rows, nums=()):
-    """heads: 열 이름, rows: 셀 HTML 목록의 목록(첫 칸은 행 머리). nums: 오른쪽 정렬할 열 번호."""
-    th = "".join(f'<th scope="col"{" class=\"num\"" if i in nums else ""}>{h}</th>' for i, h in enumerate(heads))
-    tr = "".join(f'<tr><th scope="row">{r[0]}</th>' + "".join(f'<td{" class=\"num\"" if i in nums else ""}>{c}</td>' for i, c in enumerate(r[1:], 1)) + "</tr>" for r in rows)
-    return f'<div class="dtable-wrap"><table class="dtable"><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
-
-
-def state(label, alert=False):
-    return f'<span class="state {"check" if alert else "quiet"}">{esc(label)}</span>'
-
-
-def render_sources():
-    wid = C.latest["id"]
-    rows, bad = [], 0
-    for s in sorted(C.d["sources"], key=lambda s: (CH_ORDER.index(s["channel"]), s["name"])):
-        last, wk = s.get("last"), s["weeks"].get(wid, {})
-        if not s["enabled"]:
-            st = state("꺼짐")
-        elif last and last["status"] != "ok":
-            st, bad = state(STATUS_LABELS.get(last["status"], last["status"]), True), bad + 1
-        else:
-            st = state("정상")
-        name = f'<a href="{esc(s["url"])}">{esc(s["name"])}</a>' if link(s.get("url")) else esc(s["name"])
-        lastc = "-" if not last else f'{mdhm(last["at"])}, 새 항목 {last["count"]}건'
-        if s.get("last_error"):
-            lastc += f'<br><span class="dim">{esc(s["last_error"])}</span>'
-        rows.append([name, C.d["meta"]["channel_labels"][s["channel"]], st, wk.get("collected", 0), wk.get("used_in_topics", 0), lastc])
-    todo = f'<p class="todo"><b>확인할 것</b> 마지막 수집이 정상이 아닌 소스 {bad}개</p>'
-    n_on = sum(s["enabled"] for s in C.d["sources"])
-    return ops_page("소스", "sources", "/sources/", f'켜진 소스 {n_on} {SEP} 전체 {len(C.d["sources"])} {SEP} 수집 수는 {esc(C.latest["label"])} 기준',
-                    todo + table(["이름", "채널", "상태", "이번 주 수집", "토픽에 쓰인 수", "마지막 수집"], rows, nums=(3, 4)))
-
-
-KEYWORD_TOPIC_LINKS_MAX = 5
-
-
-def render_keywords():
-    kw = C.d["keywords"]
-    rows = []
-    for k in kw["items"]:
-        ids = [i for i in k["topics"] if i in C.topics]
-        shown = ", ".join(f'<a href="{topic_path(C.topics[i])}">{esc(C.topics[i]["title"])}</a>' for i in ids[:KEYWORD_TOPIC_LINKS_MAX])
-        extra = len(ids) - KEYWORD_TOPIC_LINKS_MAX
-        links = (shown + (f', 외 {extra}개' if extra > 0 else "")) if ids else "-"
-        rows.append([esc(k["name"]), esc(", ".join(k["aliases"])) or "-", SEP.join(str(m) for m in k["mentions"]), links])
-    first, last = C.weeks.get(kw["weeks"][0]), C.weeks.get(kw["weeks"][-1])
-    span = f'{esc(first["label"])}부터 {esc(last["label"])}까지, 왼쪽이 오래된 주' if first and last else "최근 주차 순"
-    return ops_page("키워드", "keywords", "/keywords/", f'관심 키워드 {len(rows)}개 {SEP} 언급 수는 {span}',
-                    table(["이름", "별칭", "최근 4주 언급 수", "관련 토픽"], rows, nums=(2,)))
+def render_404():
+    """없는 주소에 서버가 내는 쪽(U3-F-09). 어느 깊이에서 나와도 되게 링크·자원은 절대 경로."""
+    w = C.latest
+    body = (f'<main class="wrap nf"><h1>없는 페이지</h1><p>주소가 바뀌었거나 아직 만들어지지 않은 쪽</p><ul class="nf-l">'
+            f'<li><a href="/">최신 브리핑 {esc(w["label"])}</a></li><li><a href="/week/">전체 주차</a></li></ul></main>')
+    return page("없는 페이지 - TrendsIT", body, "", "/404.html")
 
 
 # ---------------------------------------------------------------- 빌드
 def build_into(out):
     C.out = out
-    css = FONT_CSS + (SRC / "tokens.css").read_text(encoding="utf-8") + (SRC / "trendsit.css").read_text(encoding="utf-8") + CHK_CSS
+    css = FONT_CSS + (SRC / "tokens.css").read_text(encoding="utf-8") + (SRC / "trendsit.css").read_text(encoding="utf-8")
     C.css_name = f"trendsit.{hashlib.sha256(css.encode()).hexdigest()[:10]}.css"
     write(f"assets/{C.css_name}", css)
     static = SRC / "static"
@@ -544,8 +601,8 @@ def build_into(out):
             write("index.html", render_week(w, "/"))
     for t in C.d["topics"]:
         write(f'topic/{t["id"]}/index.html', render_topic(t))
-    write("sources/index.html", render_sources())
-    write("keywords/index.html", render_keywords())
+    write("week/index.html", render_week_index())
+    write("404.html", render_404())
     build_runs.render_all(sys.modules[__name__])
 
 

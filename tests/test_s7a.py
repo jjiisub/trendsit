@@ -461,7 +461,7 @@ def test_a4_weeks_table_and_week_list(fx_site):
     d = page_dom(fx_site, "runs")
     assert not (fx_site / "runs/weeks").exists()
     heads = [e["text"] for e in d.find("th") if e["chain"] and e["chain"][-1][0] == "tr"][:5]
-    assert heads[:5] == ["주차", "기간", "nightly", "weekly", "publish"]
+    assert heads[:5] == ["주차", "기간", "매일 분석", "주간 브리핑", "발행"]  # B1 표시 이름
     rows = d.find("tr")
     assert len(rows) - 1 == len(data["run_weeks"]) and "10.12 07:10" in (fx_site / "runs/index.html").read_text(encoding="utf-8")
     assert [e["href"] for e in d.find("a") if e["href"] and e["href"].startswith("/runs/") and e["href"] != "/runs/"] == [f'/runs/{w["week"]}/' for w in data["run_weeks"]]
@@ -475,32 +475,34 @@ def test_a4_weeks_table_and_week_list(fx_site):
     assert len(wk.find("tr", "tr-sub")) == sum(r["sub"] for r in runs) == 2
     assert len(wk.find("span", "cur")) == 1
     text = (fx_site / "runs/2026-w41/index.html").read_text(encoding="utf-8")
-    assert "steps</span></td>" in text and 'href="/runs/2026-w41/steps' not in text
+    assert "수동 단계</span></td>" in text and 'href="/runs/2026-w41/steps' not in text
     assert 'href="/runs/2026-w40/"' in text and 'href="/runs/2026-w42/"' in text  # 이전·다음 주
-    # 결과 열 3종 형식
-    assert "143 <span class=\"sep\">→</span> 20" in text and "topics 1 / steps 6" in text and "steps 5 / exit≠0 1" in text
-    assert "collect ×6 (ok 5, partial 1) / filter ×1 / plan ×2" in text
-    assert "publish</span> <span class=\"dim\">weeks.published_at</span>" in text and "current r41" in text
+    # 결과 열은 이름 붙은 글(A25, 범례 없음)
+    assert "묶음 143 <span class=\"sep\">→</span> 후보 20" in text and "토픽 1 / 단계 6" in text and "/ 실패 단계 1" in text and "rt-legend" not in text
+    assert "수집 ×6 (정상 5, 일부 실패 1) / 관련성 거르기 ×1 / 분석 계획 ×2" in text
+    # 발행 줄은 그 주 브리핑으로, DB 칸 이름·run id는 내지 않는다(B1)
+    assert '<a class="r-run" href="/week/2026-w41/">발행' in text and "weeks.published_at" not in text and "current r41" not in text
+    assert "실행 2 / 발행 1" in text or "/ 발행 1</span>" in text  # 날 머리 수 = 줄 수(A31-5)
 
 
 def test_a5_run_page_weekly_and_nightly(fx_site):
     data = fx_data()
-    for rid, week, groups, n_steps in (("r41", "2026-w41", 2, 6), ("n42", "2026-w42", 3, 8)):
+    for rid, week, groups, n_steps in (("r41", "2026-w41", 2, 6), ("n42", "2026-w42", 2, 8)):
         run = next(r for r in data["runs"] if r["id"] == rid)
         d = page_dom(fx_site, f"runs/{week}/{rid}")
         html = (fx_site / f"runs/{week}/{rid}/index.html").read_text(encoding="utf-8")
         crumb = [e for e in d.find("a") if e["chain"] and "crumb" in e["chain"][-1][1]]
         assert [e["href"] for e in crumb] == ["/runs/", f"/runs/{week}/"]  # 빵부스러기 링크 2개
-        assert len(d.find("div", "rail-g")) == groups and len(d.find("li", "st")) == n_steps == len(run["steps"])
-        assert len(d.find("span", "check")) - len([t for b in run["steps"] for blk in b["detail"] if blk["type"] == "topics" for t in blk["items"] if t["status"] == "checked"]) == sum(s["attention"] for s in run["steps"])
-        assert "<details" not in html
-        assert '<span class="who">code</span>' in html
+        assert len(d.find("p", "flow")) == groups and len(d.find("li", "st")) == n_steps == len(run["steps"])
+        assert html.count('<span class="check">확인 필요</span>') == sum(s["attention"] for s in run["steps"])  # 확인 필요 배지 = attention 수(상태 글자와 분리)
+        assert html.count("<details") == html.count("<summary>")  # 접힘은 긴 표만, 머리 있음(B2)
+        assert '<span class="who">코드</span>' in html
     w = (fx_site / "runs/2026-w41/r41/index.html").read_text(encoding="utf-8")
-    assert '<code class="ic">llm / decide / qwen3.8-27b ×58</code>' in w
+    assert '<span class="who">LLM 같은 사건 판정 <span class="dim">qwen3.8-27b ×58</span></span>' in w  # 모델 이름은 보조 글자(B1)
     assert len(page_dom(fx_site, "runs/2026-w41/r41").find("div", "tp")) == 3 and w.count("<th scope=\"col\">위치</th>") == 2  # 토픽 3, 반려 표는 이슈 있는 2개
     assert w.count('class="tp-chain"') == 3 and "<u>" not in w
     n = (fx_site / "runs/2026-w42/n42/index.html").read_text(encoding="utf-8")
-    assert '<span class="k">collected</span><span class="v">55</span>' in n and "export + build" in n and n.count('class="rail seq"') == 1
+    assert "수집 <b>55</b>" in n and "사이트 다시 만들기" in n and n.count('class="flow"') == 2
 
 
 def test_build_rejects_contract_violations_and_keeps_site(tmp_path):
@@ -619,9 +621,9 @@ def test_topic_rerun_run_shows_only_its_own_numbers(tmp_path):
     b.load(site)
     b.C.css_name = "x.css"
     html = build_runs.render_run(b, r)
-    assert html.count('class="rail-g"') == 1 and '<span class="k">published</span><span class="v">2</span>' in html and "clusters" not in html
+    assert html.count('class="flow"') == 1 and "발행 <b>2</b>" in html and "묶음 <b>" not in html
     other = dict(r, summary=None)
-    assert 'class="rails"' not in build_runs.render_run(b, other)  # published도 null이면 레일 없음
+    assert 'class="flows"' not in build_runs.render_run(b, other)  # published도 null이면 수치 글 없음
 
 
 def test_topic_run_without_boundary_row_never_uses_week_totals(tmp_path):

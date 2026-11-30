@@ -25,9 +25,28 @@ TOL = 1e-6
 DECIMAL = re.compile(r"\d+(?:\.\d+)?")  # 이름·문장 속 수(쉼표·크기 단위 없이 숫자 그대로): 별칭의 버전 숫자, 선별 reason 대조
 
 
+# 한국어 큰 단위가 이어진 수(1만1900, 3만5000, 1조500억, 2억8000만): 단위 뒤 숫자는 \w 뒤라 _NUM이 못 잡아 앞 조각만 값이 됐다
+_KO_SEQ = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:조|억|만)(?!큼)(?:\d+(?:\.\d+)?(?:조|억|만)(?!큼))*(?:\d{1,4}(?![\d.,]))?")
+_KO_PART = re.compile(r"(\d+(?:\.\d+)?)(조|억|만)?")
+
+
+def _ko_compounds(text: str) -> tuple[list[float], str]:
+    """조각이 둘 이상인 한국어 큰 단위 수의 값과, 그 자리를 비운 글(나머지는 _NUM이 읽음)."""
+    vals, out, last = [], [], 0
+    for m in _KO_SEQ.finditer(text):
+        parts = _KO_PART.findall(m.group())
+        if len(parts) < 2:
+            continue
+        vals.append(sum(float(n) * MAGNITUDE.get(u, 1) for n, u in parts))
+        out.append(text[last:m.start()] + " " * (m.end() - m.start()))
+        last = m.end()
+    return vals, "".join(out) + text[last:]
+
+
 def _digits(text: str) -> list[tuple[float, bool]]:
     """(값, 크기 단위가 붙었는지)."""
-    out = []
+    compound, text = _ko_compounds(text)
+    out = [(v, True) for v in compound]
     for m in _NUM.finditer(text):
         whole, frac, word, letter, ko = m.groups()
         v = float(whole.replace(",", "") + (f".{frac}" if frac else ""))
@@ -127,6 +146,44 @@ def _word_values(text: str) -> list[float]:
 def number_values(text: str) -> list[float]:
     """글 안의 모든 수치 값(숫자 표기 + 영어 수사)."""
     return _digits_values(text) + _word_values(text)
+
+
+# 글로 쓴 배수·분수·한국어 고유어 수사(작성 대조용, extra_values). 영상 대조(number_values)에는 넣지 않는다
+_MULTIPLE = {"twice": 2, "double": 2, "doubled": 2, "doubles": 2, "doubling": 2, "triple": 3, "tripled": 3, "triples": 3,
+             "tripling": 3, "quadruple": 4, "quadrupled": 4, "quadrupling": 4}
+_FOLD = re.compile(r"\b(two|three|four|five|six|seven|eight|nine|ten)[\s-]?fold\b", re.I)
+_DENOM = {"half": 2, "halves": 2, "third": 3, "quarter": 4, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8,
+          "ninth": 9, "tenth": 10}
+_FRACTION = re.compile(r"\b(a|one|two|three|four)[\s-](half|halves|thirds?|quarters?|fourths?|fifths?|sixths?|sevenths?|eighths?|ninths?|tenths?)\b", re.I)
+_KO_TENS = {"열": 10, "스물": 20, "스무": 20, "서른": 30, "마흔": 40, "쉰": 50, "예순": 60, "일흔": 70, "여든": 80, "아흔": 90}
+_KO_ONES = {"하나": 1, "한": 1, "둘": 2, "두": 2, "셋": 3, "세": 3, "넷": 4, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
+_KO_NATIVE = re.compile(rf"({'|'.join(_KO_TENS)})\s?({'|'.join(sorted(_KO_ONES, key=len, reverse=True))})?\s?(?=건|개|명|번|가지|곳|살|군데|배)")
+
+
+def extra_values(text: str) -> list[float]:
+    """number_values가 못 읽는 글 수: 영어 배수(twice·doubled·tripling·threefold), 분수(one-fifth·a third·half),
+    한국어 고유어 수사(서른 건·스물두 개). 작성 코드 검사가 근거 쪽 값에 더한다(2026-11-30, 표본 B19·B20·B34·B43·B79)."""
+    low = text.lower()
+    out = [float(v) for w, v in _MULTIPLE.items() for _ in re.finditer(rf"\b{w}\b", low)]
+    out += [float(SMALL.get(m.group(1).lower(), TENS.get(m.group(1).lower(), 0))) for m in _FOLD.finditer(text)]
+    for m in _FRACTION.finditer(text):
+        num = 1 if m.group(1).lower() in ("a", "one") else SMALL[m.group(1).lower()]
+        den = m.group(2).lower()
+        out.append(num / _DENOM[den if den in _DENOM else den.removesuffix("s")])
+    out += [0.5 for _ in re.finditer(r"\bhalf\b", low)]
+    out += [float(_KO_TENS[m.group(1)] + _KO_ONES.get(m.group(2) or "", 0)) for m in _KO_NATIVE.finditer(text)]
+    return out
+
+
+def number_tokens(text: str) -> list[tuple[float, str]]:
+    """숫자로 쓴 수와 그 원문 표기(반려 힌트용: 1.8e+09 같은 지수 표기 대신 근거 표기 '1.8B' 그대로)."""
+    compound, rest = _ko_compounds(text)
+    toks = [(v, m.group()) for v, m in zip(compound, (m for m in _KO_SEQ.finditer(text) if len(_KO_PART.findall(m.group())) > 1), strict=True)]
+    for m in _NUM.finditer(rest):
+        v = _digits(m.group())
+        if v:
+            toks.append((v[0][0], m.group().strip()))
+    return toks
 
 
 def reading_value(value: str, unit: str) -> float | None:

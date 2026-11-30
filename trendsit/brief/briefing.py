@@ -15,6 +15,7 @@ from ..core import config
 from ..core.artifacts_brief import TopicPage
 from ..core.config import ROOT
 from ..core.db import DB
+from . import check_records as cr
 from . import report
 from .evidence import week_evidence
 
@@ -154,8 +155,11 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
                          "video_secs": [{"sec": sec, "label": timeline_by_sec[sec].get("label", ""),
                                         "slide": bool(timeline_by_sec[sec].get("slide"))}
                                        for sec in _section_secs(s, starts, cap, derive=len(video_ids) == 1)],
-                         "check": s.check})
-    checks = visible_checks(json.loads(t["checks_json"] or "[]"), page)
+                         "check": False})
+    records = cr.load(t["checks_json"])
+    marks, critic_failed = cr.public_marks(records, page)
+    for i, sec in enumerate(sections):  # 절 check = 그 절에 공개 표시가 있음(제목·단락, 2026-11-30 (b))
+        sec["check"] = any(m.startswith(f"sections[{i}].") for m in marks)
     rel: dict[str, Any] = {"type": t["relation_type"] or "new"}
     if t["relation_topic_id"]:
         rel["topic_id"] = t["relation_topic_id"]
@@ -165,10 +169,10 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
             "title": page.title, "summary": page.summary, "relation": rel,
             "head_tiles": [{"value": x.value, "label": x.label, "note": x.note, "refs": refs(x.refs)} for x in page.head_tiles],
             "sections": sections, "sources": sources, "channels": sorted({s["channel"] for s in sources}),
-            # has_check은 실제로 .chk가 그려지는 위치만(절 check + title·summary). head_tiles 등 화면에 없는
-            # check 위치는 메타 "확인 필요" 링크(#chk-1)의 대상 없음을 막기 위해 제외한다(006-A1-7, C-9)
-            "has_check": any(s.check for s in page.sections) or any(c in ("title", "summary") for c in checks),
-            "checks": checks}
+            # 공개: checks = 표시 위치(title·summary·sections[i].heading·sections[i].paragraphs[j]), critic_failed = 검수 못 거침.
+            # 관리(실행 기록 화면만): check_admin = 이 판의 run과 사유 기록 전부(public 표시 포함)
+            "has_check": bool(marks) or critic_failed, "checks": marks, "critic_failed": critic_failed,
+            "check_admin": {"run_id": run_id, "records": [r | {"public": cr.is_public(r)} for r in records]}}
 
 
 def sources_index(db: DB, week: str) -> dict[str, dict[str, Any]]:
@@ -186,7 +190,7 @@ def _topic_md_lines(db: DB, run_id: str, t: Any, srcs: dict[str, dict[str, Any]]
              f"`{t['topic_id']}` · 상태 {t['status']} · {t['final_round']}라운드 · 축: {t['angle']}"
              + (f" · 후속: {t['relation_topic_id']}" if t["relation_topic_id"] else ""), "",
              *([f"> ⚠ 확인 필요: {', '.join(checks)}", ""]
-               if (checks := visible_checks(json.loads(t["checks_json"] or "[]"), page)) else []),
+               if (checks := visible_checks([r["loc"] for r in cr.load(t["checks_json"]) if r["still_present"] and r["origin"] != "term"], page)) else []),
              f"**요약(홈)** {page.summary}", ""]
     if page.head_tiles:
         lines += ["**핵심 수치**", ""] + [f"- {x.value} — {x.label}({x.note}) `{', '.join(x.refs)}`" for x in page.head_tiles] + [""]

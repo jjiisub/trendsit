@@ -65,7 +65,9 @@ def test_keyword_topic_links_capped_at_5_with_overflow_count(site):
     data["keywords"]["items"].append({"id": "many", "name": "많은 키워드", "aliases": [], "mentions": [0, 0, 0], "topics": many})
     b.load(data)
     b.C.css_name = "x.css"
-    out = b.render_keywords()
+    import build_runs
+
+    out = build_runs.render_keywords(b)
     assert out.count('<a href="/topic/') >= 5
     assert ", 외 2개" in out
 
@@ -83,9 +85,9 @@ def test_run_rail_published_and_run_weeks_current(tmp_path):
 
     b.load(site)
     b.C.css_name = "x.css"
-    assert '<span class="k">published</span><span class="v">2</span>' in build_runs.render_run(b, run)
+    assert "발행 <b>2</b>" in build_runs.render_run(b, run)
     other = dict(run, id="x", current=False, summary=dict(run["summary"], published=None))
-    assert 'class="k">published' not in build_runs.render_run(b, other)  # 현재판이 아니면 레일에 published 없음
+    assert "발행 <b>" not in build_runs.render_run(b, other)  # 현재판이 아니면 수치 글에 발행 없음
 
 
 # ---------- 5.1-4 출처: 채널 머리 제거, 단일 목록 ----------
@@ -124,7 +126,7 @@ def test_fallback_select_shows_meta_line_and_plan_step_shows_suffix(tmp_path):
 
     b.load(site)
     b.C.css_name = "x.css"
-    assert "/ fallback" in build_runs.render_run(b, run) and "/ fallback" in build_runs.render_run(b, night)
+    assert "/ 대체 계획" in build_runs.render_run(b, run) and "/ 대체 계획" in build_runs.render_run(b, night)  # B1: fallback의 표시 이름
 
 
 # ---------- 5.1-9 backup ----------
@@ -292,8 +294,10 @@ def test_a9_slide_and_video_timeline(site_v2):
 
 def test_a9_check_marks_section_and_summary(site_v2):
     html = _topic_html(site_v2, "w41-claude-haiku-5-5")
-    assert html.count('class="chk"') == 2
-    assert '<a class="fu" href="#chk-1">확인 필요</a>' in html
+    assert html.count('class="chk"') == 2  # 요약 끝 + 절 0 첫 단락 끝(공개 위치 2)
+    summary = html.split('<p class="ts">')[1].split("</p>")[0]
+    assert summary.endswith('<a class="chk" href="#h-src">원문과 다를 수 있음</a>')  # 요약은 출처 목록으로
+    assert "chk-list" not in html and not re.search(r'<span class="nb">약 \d+분</span>', html)  # 모음·읽는 시간 없음
 
 
 def test_a9_single_section_topic_and_long_heading(site_v2):

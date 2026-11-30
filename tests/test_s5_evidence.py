@@ -341,3 +341,24 @@ def test_write_topic_video_and_transliteration_runs_to_completion(tmp_path):
     assert res.status in ("passed", "checked"), res.attention
     assert res.page is not None and res.page.sections[0].video_secs == [10]  # C-4: 실제 타임라인 sec은 지워지지 않음
     assert "Claude" in res.page.summary and "클로드" not in res.page.summary  # 음차 → 정본 자동 수정 적용
+
+
+def test_write_topic_ends_with_code_issue_left_at_last_round(tmp_path):
+    """_rounds에서 마지막 라운드까지 코드 이슈가 남아 끝나는 경로(revised None + live 있음)가 사유 기록을 남기고 끝까지 돈다.
+    지역 변수 cr(CheckResult)이 모듈 check_records as cr를 가리면 cr.from_issue에서 AttributeError가 났다."""
+    src = {"site": "YouTube", "title": "발표", "date": "2026-10-06"}
+    member = Member("vd:v1", "video", "발표", "", "", "high", [], [], src,
+                    items=[EvidenceItem("vd:v1@10", "vd:v1", "video", "transcript", "발표 전사 묶음이다.", src)],
+                    timeline=[{"sec": 10, "label": "시작", "slide": False}])
+    topic = Applied("t1", 1, True, [1], ["vd:v1"], "new", None, "", "출시")
+    page_json = json.dumps({"head_tiles": [], "sections": [
+        _sec_v2("성능 향상", "성능이 99% 올랐다.", ["vd:v1@10"]), _sec_v2("둘째 요점", "영상에서 다룬 내용이다.", ["vd:v1@10"]),
+        _sec_v2("셋째 요점", "전사 묶음을 근거로 정리했다.", ["vd:v1@10"])],
+        "summary": "발표가 있었다. 전사 내용을 다뤘다.", "title": "발표 정리", "log": "l", "attention": False}, ensure_ascii=False)
+    cfg = config.load("brief.yaml")
+    cfg = cfg.model_copy(update={"review": cfg.review.model_copy(update={"max_rounds": 1})})
+    ctx = make_ctx(tmp_path, FakeTransport([response(page_json)]), spec_cap=1.0)
+    ctx.no_cache = True
+    res = wr.write_topic(ctx, topic, {"vd:v1": member}, al.AliasTable([]), cfg, review=False)
+    assert res.status == "checked" and res.final_round == 1
+    assert any(r["origin"] == "code" and r["type"] == "number_mismatch" for r in res.checks)

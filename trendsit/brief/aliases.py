@@ -15,6 +15,7 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from ..core import config
 from ..core.config import KeywordsConfig
@@ -42,9 +43,17 @@ _SEP = re.compile(r"([\s\-_/]+)")
 # 식별자 보호(v1.3·A1-13/A3-8: 명세 5.14-4 그대로): 앞이 @ / _ . - + 영숫자, 뒤가 / _ - + 영숫자인 자리는 안 바꿈
 _BEFORE = r"(?<![0-9A-Za-z가-힣@/_.\-])"
 _GUARD = r"(?![\-/_0-9A-Za-z])"
-_PARTICLE = (r"(?:으로|에서|보다|처럼|까지|부터|에게|이라는|라는|이며|이고|이나|하고|랑|은|는|이|가|을|를|"
-            r"의|에|와|과|도|로|만|나|다)")
+_PARTICLE = (r"(?:으로|에서|보다|처럼|까지|부터|에게|이라는|라는|이며|이고|이나|하고|재단|랑|은|는|이|가|을|를|"
+            r"의|에|와|과|도|로|만|나|다|급|용|형|당)")
 _AFTER = rf"(?=$|[^0-9A-Za-z가-힣]|{_PARTICLE}+(?:$|[^가-힣]))"
+# 한글 표기 낱말(사전 값) 경계(용어 표기 (d)): 앞 '-'(GPT-라이브), 뒤 숫자·'-'(큐원3.8-27B·젬마4-31B)는 허용. 식별자 문자·영문은 그대로 막음
+_KO_BEFORE = r"(?<![0-9A-Za-z가-힣@/_.])"
+_KO_GUARD = r"(?![/_A-Za-z])"
+_KO_AFTER = rf"(?=$|[^A-Za-z가-힣]|{_PARTICLE}+(?:$|[^가-힣]))"
+_SHORT_STRICT = {"Large", "Llama", "Luna", "Kimi"}  # 2글자 중 조사가 붙으면 일반 낱말과 겹치는 것(라지만·라마도)은 조사 없이 나올 때만
+_HANGUL = re.compile(r"[가-힣]")
+# 인용문("…"·“…”·「…」)·코드(`…`)·URL 안은 치환하지 않는다(표기 기준 5·6)
+_PROTECTED = re.compile(r'"[^"\n]*"|“[^”]*”|「[^」]*」|`[^`]*`|https?://\S+')
 
 
 def _alts(translit: dict[str, str]) -> dict[str, list[str]]:
@@ -59,9 +68,43 @@ def _alts(translit: dict[str, str]) -> dict[str, list[str]]:
 
 
 def to_original(name: str, translit: dict[str, str]) -> str:
-    """한글 음차 낱말을 영문으로 되돌린 표기(사전에 있는 낱말만)."""
-    inv = {v.lower(): k for k, vs in translit.items() for v in vs.split("|")}
-    return "".join(inv.get(p.lower(), p) for p in _SEP.split(name))
+    """한글 음차 낱말(사전, '클로드 코드' 같은 여러 낱말 표기 포함)을 영문으로 되돌린 표기. 사전에 없는 낱말은 그대로."""
+    for pat, en in word_patterns(translit):
+        name = pat.sub(en, name)
+    return name
+
+
+def english_target(name: str, translit: dict[str, str]) -> str | None:
+    """이름 전체를 영문으로 바꿀 수 있으면 그 표기, 한글이 남으면 None('Claude 코드' 같은 반쪽 표기를 정본으로 만들지 않음)."""
+    out = to_original(name, translit)
+    return None if _HANGUL.search(out) else out
+
+
+def apply_translit(text: str, pats: list[tuple[re.Pattern[str], str]]) -> str:
+    """인용문·코드·URL 밖에만 음차 → 영문 치환."""
+    out, last = [], 0
+    for m in [*_PROTECTED.finditer(text), None]:
+        part = text[last:m.start() if m else len(text)]
+        for pat, en in pats:
+            part = pat.sub(en, part)
+        out.append(part + (m.group() if m else ""))
+        last = m.end() if m else last
+    return "".join(out)
+
+
+def strip_protected(text: str) -> str:
+    """인용문·코드·URL을 공백으로 지운 글(탐지용)."""
+    return _PROTECTED.sub(" ", text)
+
+
+def dict_pairs(text: str, translit: dict[str, str]) -> dict[str, list[str]]:
+    """글에 나온 사전 낱말: 영문 → 나온 한글 표기들(작성자 입력 aliases의 '한글 → 영문' 쌍)."""
+    out: dict[str, list[str]] = {}
+    for pat, en in word_patterns(translit):
+        for m in pat.finditer(text):
+            if m.group() not in out.setdefault(en, []):
+                out[en].append(m.group())
+    return {k: v for k, v in out.items() if v}
 
 
 def translit_pattern(name: str, translit: dict[str, str]) -> re.Pattern[str] | None:
@@ -76,20 +119,27 @@ def translit_pattern(name: str, translit: dict[str, str]) -> re.Pattern[str] | N
     return re.compile(_BEFORE + r"[\s\-]?".join(parts) + _GUARD + _AFTER, re.IGNORECASE)
 
 
-_AMBIGUOUS_COMMON = {"Flash": "메모리", "Solar": "패널", "Argon": "가스", "Large": "사이즈"}  # A1-8/A2-8:
-# 일반 외래어 뒤에 오는 낱말(플래시 메모리·솔라 패널·아르곤 가스·라지 사이즈)이면 이름이 아니라 일반어로 보고 안 바꿈.
+_AMBIGUOUS_COMMON = {"Flash": "메모리", "Solar": "패널", "Argon": "가스", "Large": "사이즈",  # A1-8/A2-8:
+                     "Carbon": "배출|크레딧|중립|파이버|나노", "Rust": "벨트"}
+# 일반 외래어 뒤에 오는 낱말(플래시 메모리·솔라 패널·아르곤 가스·라지 사이즈·카본 배출·러스트 벨트)이면 이름이 아니라 일반어로 보고 안 바꿈.
 # 모델명 뒤(제미나이 4 아르곤)처럼 이 낱말이 안 이어지면 그대로 바뀐다
 
 
 def word_patterns(translit: dict[str, str]) -> list[tuple[re.Pattern[str], str]]:
-    """사전 낱말 하나하나의 음차 → 영문(S6-1 v1.3). 토픽 이름에 안 걸린 단독 낱말("제미나이는", "앤트로픽의")도 원문 표기로."""
+    """사전 낱말 하나하나의 음차 → 영문(S6-1 v1.3). 토픽 이름에 안 걸린 단독 낱말("제미나이는", "앤트로픽의")도 원문 표기로.
+    긴 표기부터(사전 전체에서: '클로드 코드'가 '클로드'보다 먼저). 1글자("솔")는 이름 패턴에서만"""
+    return list(_word_patterns(tuple(translit.items())))
+
+
+@lru_cache(maxsize=8)
+def _word_patterns(items: tuple[tuple[str, str], ...]) -> tuple[tuple[re.Pattern[str], str], ...]:
+    pairs = [(k, en) for en, ko in items for k in ko.split("|") if len(k) >= 2]
     out = []
-    for en, ko in translit.items():  # 2글자는 조사 없이 나올 때만("솔로"·"라지만" 보호), 1글자("솔")는 이름 패턴에서만
-        guard = rf"(?!\s*{_AMBIGUOUS_COMMON[en]})" if en in _AMBIGUOUS_COMMON else ""
-        for k in sorted((k for k in ko.split("|") if len(k) >= 2), key=len, reverse=True):
-            after = _AFTER if len(k) >= 3 else r"(?=$|[^0-9A-Za-z가-힣]|\d)"
-            out.append((re.compile(_BEFORE + re.escape(k) + _GUARD + guard + after), en))
-    return out
+    for k, en in sorted(pairs, key=lambda p: len(p[0]), reverse=True):
+        guard = rf"(?!\s*(?:{_AMBIGUOUS_COMMON[en]}))" if en in _AMBIGUOUS_COMMON else ""
+        after = _KO_AFTER if len(k) >= 3 or en not in _SHORT_STRICT else r"(?=$|[^A-Za-z가-힣])"
+        out.append((re.compile(_KO_BEFORE + re.escape(k) + _KO_GUARD + guard + after), en))
+    return tuple(out)
 
 
 def numbers_of(name: str) -> tuple[str, ...]:
@@ -177,14 +227,13 @@ def build(members: list[Member], keywords: KeywordsConfig, fuzz_min: float,
         for best in canon.values():
             groups.setdefault(norm_key(to_original(best, translit)), []).append(best)
         for forms in groups.values():
-            if len(forms) < 2:
-                continue
-            # 정본: 원문 표기(한글이 적은 쪽), 같으면 많이 나온 쪽
+            # 정본: 원문 표기(한글이 적은 쪽), 같으면 많이 나온 쪽. 한글이 남은 정본도 사전으로 전부 영문화되면 영문이 정본(용어 표기 (d))
             forms.sort(key=lambda f: (sum("가" <= c <= "힣" for c in f), -sum(seen[norm_key(f)].values()), f))
-            for f in forms[1:]:
-                if numbers_of(f) == numbers_of(forms[0]):
-                    rows.append(AliasRow(forms[0], f, "approved", "음차·약어 사전(brief.yaml aliases.transliteration)",
-                                         evidence=sorted(where.get(f, set()))))
+            en = english_target(forms[0], translit) if _HANGUL.search(forms[0]) else None
+            for f in forms[1:] if en is None else forms:
+                if numbers_of(f) == numbers_of(en or forms[0]):
+                    reason = "음차·약어 사전(brief.yaml aliases.transliteration)" if f is not forms[0] or en is None else "사전 영문화(한글 표기만 나온 이름)"
+                    rows.append(AliasRow(en or forms[0], f, "approved", reason, evidence=sorted(where.get(f, set()))))
     keys = sorted(canon)
     for i, a in enumerate(keys):
         for b in keys[i + 1:]:

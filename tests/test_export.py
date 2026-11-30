@@ -111,7 +111,9 @@ def make_db(tmp_path: Path, published: tuple[str, ...] = ("2026-W41",)) -> DB:
 
     topic("r40", "w40-x", "2026-W40", 1, "W40 토픽", n_points=2)
     topic("r41", "w41-a", "2026-W41", 1, "첫 토픽")
-    topic("r41", "w41-b", "2026-W41", 2, "둘째 토픽", "follow_up", "w40-x", '["sections[0]"]', check_first=True)
+    topic("r41", "w41-b", "2026-W41", 2, "둘째 토픽", "follow_up", "w40-x", json.dumps([{  # 2026-11-30 (b) 사유 기록
+        "loc": "sections[0]", "sub_loc": "sections[0].paragraphs[0]", "origin": "critic", "type": "number_mismatch", "comment": "c",
+        "still_present": True}]), check_first=True)
     c.commit()
     return db
 

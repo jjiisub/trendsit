@@ -217,7 +217,8 @@ async function behavior(browser, longTopic, homePath) {
   }
   await page.close();
   // 탭: 기본은 토픽, #repos면 레포
-  const panel = (pg) => pg.evaluate(() => ({ topics: getComputedStyle(document.querySelector('#panel-topics')).visibility, repos: getComputedStyle(document.querySelector('#panel-repos')).visibility }));
+  // 안 보이는 패널은 display:none(U1-F1) 또는 visibility:hidden. 둘 다 '보이지 않음'으로 센다
+  const panel = (pg) => pg.evaluate(() => Object.fromEntries(['topics', 'repos'].map((k) => { const cs = getComputedStyle(document.querySelector('#panel-' + k)); return [k, cs.display === 'none' ? 'hidden' : cs.visibility]; })));
   page = await ctx.newPage();
   await page.goto(base + homePath, { waitUntil: 'networkidle' });
   b.tabDefault = await panel(page);

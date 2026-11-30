@@ -106,7 +106,48 @@ def cmd_weekly(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backfill_checks(args: argparse.Namespace) -> int:
+    """지난 발행본 배지를 사유 기록으로(verdicts 역추적, LLM 0원). --dry-run이면 쓰지 않고 집계만."""
+    import json
+    from pathlib import Path
+
+    from .brief.check_backfill import backfill
+    from .core.db import DB, open_db
+
+    db = DB(Path(args.db)) if args.db else open_db()
+    res = backfill(db, apply=not args.dry_run)
+    print(json.dumps(res if args.verbose else {k: res[k] for k in ("stats", "by_origin", "written")}, ensure_ascii=False, indent=1))
+    print(("dry-run: 쓰지 않음" if args.dry_run else f"checks_json {res['written']}개 토픽 갱신") + f" ({db.path})")
+    return 0
+
+
+def cmd_backfill_terms(args: argparse.Namespace) -> int:
+    """지난 발행본 최종판에 용어 표기 사전 치환 + 남은 음차 '표기 확인' 기록(LLM 0원). --dry-run이면 쓰지 않고 집계만."""
+    import json
+    from pathlib import Path
+
+    from .brief.term_backfill import backfill
+    from .core.db import DB, open_db
+
+    db = DB(Path(args.db)) if args.db else open_db()
+    res = backfill(db, apply=not args.dry_run)
+    keys = ("stats", "replaced_by_name", "candidates", "written") + (("remaining",) if args.verbose else ())
+    print(json.dumps({k: res[k] for k in keys}, ensure_ascii=False, indent=1))
+    print(("dry-run: 쓰지 않음" if args.dry_run else f"{res['written']}개 토픽 갱신") + f" ({db.path})")
+    return 0
+
+
 def register(sub: Any) -> None:
+    t = sub.add_parser("backfill-terms", help="지난 발행본에 용어 표기 사전 적용(음차 → 영문, 인용·URL 밖) + 남은 음차 기록(2026-11-30 (d))")
+    t.add_argument("--db", help="DB 파일(기본 data/trendsit.db). 실험은 /tmp 사본으로")
+    t.add_argument("--dry-run", action="store_true", help="쓰지 않고 집계만")
+    t.add_argument("--verbose", action="store_true", help="남은 위치 목록까지 출력")
+    t.set_defaults(fn=cmd_backfill_terms)
+    b = sub.add_parser("backfill-checks", help="지난 발행본 배지(옛 checks_json)를 사유 기록으로 채움(verdicts 역추적, 2026-11-30 (b))")
+    b.add_argument("--db", help="DB 파일(기본 data/trendsit.db). 실험은 /tmp 사본으로")
+    b.add_argument("--dry-run", action="store_true", help="쓰지 않고 집계만")
+    b.add_argument("--verbose", action="store_true", help="공개 배지 목록까지 출력")
+    b.set_defaults(fn=cmd_backfill_checks)
     w = sub.add_parser("weekly", help="주간 브리핑(S5): 묶기 → 선별 → 작성 ⇄ 검수 → 저장 → 실행 요약 → 브리핑 읽기본")
     w.add_argument("--week", type=_week, required=True)
     w.add_argument("--from-step", choices=["cluster", "select", "write", "review"], default="cluster",

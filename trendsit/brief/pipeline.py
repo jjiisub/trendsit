@@ -20,6 +20,7 @@ from ..core.context import Ctx
 from ..core.db import DB
 from ..filter.embed import embed_interests, to_blob
 from . import aliases as al
+from . import check_records as cr
 from . import cluster as cl
 from . import select as sel
 from . import write as wr
@@ -348,7 +349,7 @@ def compute_summary(db: DB, run_id: str) -> dict[str, Any]:
                    "critic_rejects": sum(1 for v in verdicts if v["checker"] == "critic" and v["status"] == "reject"
                                         and json.loads(v["autofix_json"] or "{}").get("fact_support") is not None),
                    "autofixes": autofixes, "reverts": reverts, "issues": issue_types, "check_points": check_points,
-                   "check_topics": sum(1 for t in topics if json.loads(t["checks_json"] or "[]"))},
+                   "check_topics": sum(1 for t in topics if any(r["origin"] != "term" for r in cr.load(t["checks_json"])))},
         "cost_usd": cost,
         "duration_sec": {k: end.get("duration_sec", {}).get(k, 0) for k in ("evidence", "cluster", "select", "write_review",
                                                                             "total")},

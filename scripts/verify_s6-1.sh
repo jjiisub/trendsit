@@ -84,7 +84,7 @@ pt A7 "슬라이드 후보(짧은 줄+수치, 표), 미배치 절 배정, ffmpeg
 # ---------- S-3: export·화면·회귀 ----------
 pt A8 "export v2(head_tiles·sections·visual·slide·video_secs, C-2 단락 기준, og 원본 URL, 토픽 확인 필요)" \
   tests/test_export.py tests/test_s5_weekly.py -k "a1_ or a2_ or a11_ or export_bars_events"
-pt A9 "build 토픽 v2(타일 0~4, 표·막대·사건 흐름, 슬라이드·영상 구간, 확인 필요 절+요약, 절 1개 토픽, 긴 heading)" tests/test_s6_1_site.py -k "a9_"
+pt A9 "build 토픽 v2(타일 0~4, 표·막대·사건 흐름, 슬라이드·영상 구간, 공개 표시(원문과 다를 수 있음) 단락+요약·읽는 시간 없음, 절 1개 토픽, 긴 heading)" tests/test_s6_1_site.py -k "a9_"
 
 if uv run --quiet python site_src/check.py --fixture >"$TMP/check" 2>&1; then
   pass A10 "check.py --fixture 종료 코드 0: $(tail -1 "$TMP/check")"

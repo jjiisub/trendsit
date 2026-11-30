@@ -15,7 +15,42 @@ aliases:
                     Gemini: 제미나이, Gemma: 젬마, Opus: 오퍼스, Sonnet: 소넷|소네트, Haiku: 하이쿠, Mistral: 미스트랄,
                     Llama: 라마, Qwen: 큐웬|큐원|퀜, Codex: 코덱스, Grok: 그록, Kimi: 키미, Solar: 솔라, Exaone: 엑사원,
                     HyperCLOVA: 하이퍼클로바, Decisions: 디시전스, Nemotron: 네모트론,
-                    Anthropic: 앤트로픽, OpenAI: 오픈AI|오픈에이아이, Google: 구글, Microsoft: 마이크로소프트, Large: 라지}
+                    Anthropic: 앤트로픽|엔트로픽, OpenAI: 오픈AI|오픈에이아이, Google: 구글, Microsoft: 마이크로소프트, Large: 라지,
+                    # 용어 표기 조합 (d)(2026-11-30, design-round2/terms 사전 초안에서 추림). 회사·기관
+                    Google DeepMind: 구글 딥마인드|Google 딥마인드, DeepMind: 딥마인드, Google Cloud: 구글 클라우드|Google 클라우드,
+                    Google Meet: 구글 미트|Google 미트, Amazon: 아마존, AWS: 아마존웹서비스|아마존 웹 서비스, NVIDIA: 엔비디아,
+                    Intel: 인텔, Broadcom: 브로드컴, Hugging Face: 허깅페이스|허깅 페이스, GitHub: 깃허브,
+                    Artificial Analysis: 아티피셜 애널리시스|아티피셜애널리시스, Meituan: 메이투안,
+                    Thinking Machines Lab: 싱킹머신즈랩|싱킹 머신즈 랩, Thinking Machines: 싱킹머신즈|싱킹 머신즈,
+                    Moonshot AI: 문샷AI|문샷 AI, Alibaba: 알리바바, Stripe: 스트라이프, Deepgram: 딥그램, Wikimedia: 위키미디어,
+                    Red Hat: 레드햇, Figma: 피그마, Autodesk: 오토데스크, NetSuite: 넷스위트, Sophos: 소포스,
+                    Jane Street: 제인스트리트|제인 스트리트, AlphaSense: 알파센스, Parsewave: 파스웨이브, CodeRabbit: 코드래빗,
+                    LeadDev: 리드데브, Ricursive Intelligence: 리커시브 인텔리전스, Surge AI: 서지AI|서지 AI, Base44: 베이스44,
+                    Faros: 파로스, OpenClaw Foundation: 오픈클로 재단, Y Combinator: Y콤비네이터|와이콤비네이터, Apple: 애플,
+                    Tesla: 테슬라, DevDay: 데브데이, NeurIPS: 뉴립스,
+                    # 모델·제품·도구
+                    Claude Code: 클로드 코드|Claude 코드, EmbeddingGemma: 임베딩젬마, ChatGPT: 챗GPT|챗지피티, Copilot: 코파일럿,
+                    Mythos: 미토스, Nanbeige: 난베이지, GPT-Live: GPT-라이브|GPT 라이브, MAI-Base: MAI-베이스|MAI 베이스,
+                    LongCat: 롱캣, Olmo-core: 올모 코어|Olmo 코어, Olmo: 올모, Carbon: 카본, Hydrogen: 하이드로젠, Hermes: 헤르메스, Inkling: 잉클링,
+                    OpenClaw: 오픈클로, Antigravity: 안티그래비티, Dots: 닷츠, Decision-1: 디시전-1|디시전 1, Voxtral: 복스트랄,
+                    TorchNeuron: 토치뉴런, TorchTPU: 토치TPU, TorchTitan: 토치타이탄, LiteRT-Torch: 라이트RT-토치,
+                    PyTorch: 파이토치, Transformers: 트랜스포머스, Diffusers: 디퓨저스, Ironwood: 아이언우드,
+                    Trainium: 트레이니엄|트레이니움, Blackwell: 블랙웰, Spectrum-X: 스펙트럼-X, BlueField: 블루필드, Jetson: 젯슨,
+                    GeForce: 지포스, DGX Spark: DGX 스파크, Etherpad: 이더패드, UseModWiki: 유즈모드위키, Wikidata: 위키데이터,
+                    OpenStreetMap: 오픈스트리트맵, TokenEconomizer: 토큰이코노마이저, Muon: 뮤온, TypeScript: 타입스크립트,
+                    Rust: 러스트, Swift: 스위프트, Bash: 배시, Apache: 아파치, macOS: 맥OS, Slack: 슬랙, Chrome: 크롬, Jira: 지라,
+                    AI Ultra: AI 울트라,
+                    # 벤치마크·지표
+                    SWE-bench Verified: SWE-벤치 베리파이드, SWE-bench: SWE-벤치|SWE 벤치, DeepSWE: 딥SWE,
+                    Terminal-Bench: 터미널벤치|터미널-벤치|터미널 벤치, ShellBench: 셸벤치|쉘벤치, BrowseComp: 브라우즈컴프,
+                    GDPval: GDP밸, GPQA Diamond: GPQA-다이아몬드|GPQA 다이아몬드, MMLU-Pro: MMLU-프로|MMLU 프로,
+                    Tau2-Bench: 타우2-벤치, YC-Bench: YC-벤치, CyberGym: 사이버짐, Cybench: 사이벤치, 3DCodeBench: 3D코드벤치,
+                    Web-Bench: 웹벤치, Vals Index: 발스 인덱스, Intelligence Index: 인텔리전스 인덱스}
+  # 치환하지 않고 탐지만 하는 낱말(일반 낱말·다른 뜻과 겹침, 사전 초안 ★·이번 추림에서 뺀 것). 작성 뒤 남아 있고 근거에 영문 표기가
+  # 있으면 수정 이슈, 없으면 관리 화면 '표기 확인'(공개 배지 아님). 값 형식은 transliteration과 같음
+  term_watch: {Meta: 메타, Wiz: 위즈, Cursor: 커서, Infor: 인포, Calif: 캘리프, Pando: 판도, Neon: 네온, Terra: 테라, Muse: 뮤즈,
+               Bolt: 볼트, Rubin: 루빈, Helios: 헬리오스, EPYC: 에픽, React: 리액트, Ricursive: 리커시브, Moonshot: 문샷,
+               Verified: 베리파이드, Pi: 파이, Zhipu: 즈푸|지푸}
 
 cluster:
   thresholds:

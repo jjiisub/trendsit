@@ -1,4 +1,4 @@
-"""작성자(1단) + 코드 검사 + 검수자 + 작성자 수정 루프(S6-1 5.5~5.6). 라운드: 초안(1) → 반려 → 수정(2) → 반려 → 수정(3). 최대 max_rounds, 코드 반려도 셈. 코드 검사가 반려하면 그 라운드는 검수자를 부르지 않는다(LLM 0원). 같은 이슈가 두 라운드(또는 마지막 라운드 뒤) 남으면 그 절(또는 summary) check=true, 토픽 status=checked. writer_revise는 고친 칸만 낸다(지적 안 된 위치를 바꾸면 되돌리고 횟수를 셈). 잘림(D-42): run_role이 1회 재시도 뒤에도 잘리면 같은 입력에 no_visuals=true로 1회 더(최대 호출 4회, C-5). 대체: writer 실패 → 토픽 제외(failed) / critic 실패(30초 뒤 1회 재시도까지) → summary check=true+attention(5.15-2) / revise 실패 → 이전 판 유지"""
+"""작성자(1단) + 코드 검사 + 검수자 + 작성자 수정 루프(S6-1 5.5~5.6). 라운드: 초안(1) → 반려 → 수정(2) → 반려 → 수정(3). 최대 max_rounds, 코드 반려도 셈. 코드 검사가 반려하면 그 라운드는 검수자를 부르지 않는다(LLM 0원). 같은 이슈(하위 위치·유형·수치 값)가 두 라운드(또는 마지막 라운드 뒤) 남으면 사유 기록(check_records)에 남기고 토픽 status=checked. 공개 배지는 최종판 검수에 남은 검수자 사실 지적만(2026-11-30 (b)). writer_revise는 고친 칸만 낸다(지적 안 된 위치를 바꾸면 되돌리고 횟수를 셈). 잘림(D-42): run_role이 1회 재시도 뒤에도 잘리면 같은 입력에 no_visuals=true로 1회 더(최대 호출 4회, C-5). 대체: writer 실패 → 토픽 제외(failed) / critic 실패(30초 뒤 1회 재시도까지) → summary check=true+attention(5.15-2) / revise 실패 → 이전 판 유지"""
 
 from __future__ import annotations
 
@@ -27,8 +27,9 @@ from ..core.context import Ctx
 from ..core.db import DB
 from ..core.errors import LLMError
 from ..core.role import RoleFailed, load_role, run_role
-from . import checks, fulltext, slides
-from .aliases import AliasTable, to_original, translit_pattern, word_patterns
+from . import check_records as cr
+from . import checks, fulltext, slides, term_check
+from .aliases import AliasTable, dict_pairs, english_target, translit_pattern, word_patterns
 from .evidence import EvidenceItem, Member, cap_pack, evidence_docs, pack_index
 from .revision import LOC, apply_revision, normalize_loc, top_loc
 from .select import Applied
@@ -61,7 +62,8 @@ class TopicResult:
     final_round: int = 0
     costs: dict[str, float] = field(default_factory=dict)
     member_by_id: dict[str, str] = field(default_factory=dict)
-    checks: list[str] = field(default_factory=list)
+    checks: list[dict[str, Any]] = field(default_factory=list)  # 배지 사유 기록(check_records, topics.checks_json)
+    records: list[dict[str, Any]] = field(default_factory=list)  # 작성 중 쌓는 기록(마지막에 정리해 checks로)
     dropped_diagrams: list[dict[str, Any]] = field(default_factory=list)  # 코드가 visual을 none으로 되돌린 절
     no_visuals: bool = False  # D-42: 잘림 뒤 no_visuals=true로 재시도해 회복한 토픽
 
@@ -88,12 +90,15 @@ def writer_limits(cfg: BriefConfig, n_sources: int) -> WriterLimits:
                         max_refs_per_paragraph=cfg.evidence.max_refs_per_paragraph)
 
 
-def alias_lines(table: AliasTable, members: list[Member]) -> list[AliasLine]:
+def alias_lines(table: AliasTable, members: list[Member], translit: dict[str, str] | None = None) -> list[AliasLine]:
+    """정본 ← 별칭. translit을 주면 근거 글에 나온 사전 음차도 '영문 ← 한글' 쌍으로(용어 표기 (d)-3)."""
     names = {n for m in members for n in m.entities}
     by: dict[str, list[str]] = {}
     for r in table.rows:
         if r.status == "approved" and r.keyword_id is None and (r.alias in names or r.canonical in names):
             by.setdefault(r.canonical, []).append(r.alias)
+    for en, kos in dict_pairs(" ".join(f"{m.title} {it.text}" for m in members for it in m.items), translit or {}).items():
+        by[en] = list(dict.fromkeys([*by.get(en, []), *kos]))
     return [AliasLine(canonical=c, aliases=sorted(a)) for c, a in sorted(by.items())]
 
 
@@ -131,8 +136,8 @@ def _canon_translit(table: AliasTable, ms: list[Member], cfg: BriefConfig) -> tu
     tl = cfg.aliases.transliteration
     translit = []
     for name in sorted({n for m in ms for n in m.entities if n.strip()}):
-        target = to_original(table.canonical(name), tl)
-        if (pat := translit_pattern(target, tl)) is not None:
+        target = english_target(table.canonical(name), tl)  # 다 못 바꾸면(반쪽 'Claude 코드') 이름 패턴 없음, 낱말 단위만
+        if target and (pat := translit_pattern(target, tl)) is not None:
             translit.append((pat, target))
     translit += word_patterns(tl)  # 이름 패턴 뒤에 낱말 단위(v1.3)
     return {a: c.canonical for c in alias_lines(table, ms) for a in c.aliases}, translit
@@ -162,14 +167,18 @@ def _critic_log(rnd: int, v: ReviewVerdict, step_id: int | None) -> RoundLog:
     return RoundLog(rnd, "critic", v.status, [i.model_dump() for i in v.issues], step_id=step_id, fact_support=v.fact_support.model_dump())
 
 
-def _live_issues(issues: list[Any], seen: dict[tuple[str, str], int], check_locs: set[str], repeat: int) -> list[Any]:
-    for key in dict.fromkeys((top_loc(it.loc), it.type) for it in issues):
+def _live_issues(issues: list[Any], seen: dict[tuple[str, str, str], int], check_locs: set[str], repeat: int,
+                 records: list[dict[str, Any]] | None = None, origin: str = "code") -> list[Any]:
+    """같은 이슈가 repeat번 남으면 확정(수정에 다시 보내지 않음). 키는 (하위 위치, 유형, 수치 값)(2026-11-30 (b)-3: 절·유형만으로
+    묶으면 같은 절의 다른 지적까지 확정됐다)."""
+    for key in dict.fromkeys(cr.repeat_key(it) for it in issues):
         seen[key] = seen.get(key, 0) + 1
     live = []
     for it in issues:
-        key = (top_loc(it.loc), it.type)
-        if seen[key] >= repeat:
-            check_locs.add(key[0])
+        if seen[cr.repeat_key(it)] >= repeat:
+            check_locs.add(top_loc(it.loc))
+            if records is not None:
+                records.append(cr.from_issue(it, origin))
         else:
             live.append(it)
     return live
@@ -200,23 +209,23 @@ def _revise(ctx: Ctx, res: TopicResult, reviser: Any, aliases: list[AliasLine], 
 def _rounds(ctx: Ctx, res: TopicResult, topic: Applied, winp: WriterInput, pack: dict[str, list[EvidenceItem]],
             cfg: BriefConfig, fixers: tuple[Any, Any], slide_candidates: list[str], timeline_secs: set[int],
             page: TopicPage, sid: int | None, review: bool) -> tuple[TopicPage, set[str], dict[str, str]]:
-    seen: dict[tuple[str, str], int] = {}
+    seen: dict[tuple[str, str, str], int] = {}
     check_locs: set[str] = set()
     last_issue: dict[str, str] = {}
     reviser = load_role("writer_revise", ctx.models)
     raw_page: dict[str, Any] | None = page.raw_dump()
     canon, translit = fixers
     for rnd in range(1, cfg.review.max_rounds + 1):
-        cr = checks.run_checks(page, pack, res.n_sources, cfg, canon=canon, slide_candidates=slide_candidates, timeline_secs=timeline_secs, translit=translit, after_revise=rnd > 1)
-        page = cr.page
+        chk = checks.run_checks(page, pack, res.n_sources, cfg, canon=canon, slide_candidates=slide_candidates, timeline_secs=timeline_secs, translit=translit, after_revise=rnd > 1)
+        page = chk.page
         res.pages.append((rnd, page, raw_page, sid))
-        issues = cr.issues
-        log = RoundLog(rnd, "code", "reject" if issues else "pass", [i.model_dump() for i in issues], cr.autofix, cr.warnings, sid)
+        issues = chk.issues + term_check.issues(page, pack, cfg)  # 남은 음차는 근거에 영문 표기가 있을 때만 수정 이슈(용어 표기 (d)-4)
+        log = RoundLog(rnd, "code", "reject" if issues else "pass", [i.model_dump() for i in issues], chk.autofix, chk.warnings, sid)
         if not issues and review:
             res.rounds.append(log)
-            verdict, err, vsid = _run_critic(ctx, res, topic, winp, pack, page, rnd, cr.warnings)
+            verdict, err, vsid = _run_critic(ctx, res, topic, winp, pack, page, rnd, chk.warnings)
             if verdict is None:  # 5.15-2: 재시도까지 실패하면 검수 없이 통과시키지 않고 summary check=true(⚠)
-                fulltext.mark_critic_failure(res.attention, err, check_locs)
+                _critic_failed(res, err, check_locs)
                 res.rounds.append(RoundLog(rnd, "critic", "reject", [], step_id=vsid))
                 res.page, res.final_round = page, rnd
                 break
@@ -228,18 +237,20 @@ def _rounds(ctx: Ctx, res: TopicResult, topic: Applied, winp: WriterInput, pack:
             break
         issues = [i.model_copy(update={"loc": normalize_loc(page, i.loc)}) for i in issues]
         last_issue |= {top_loc(it.loc): f"{log.checker} {it.type}: {it.comment}" for it in issues}
-        live = _live_issues(issues, seen, check_locs, cfg.review.same_issue_repeat_to_check)
+        live = _live_issues(issues, seen, check_locs, cfg.review.same_issue_repeat_to_check, res.records, log.checker)
         flagged = {top_loc(i.loc) for i in live}
         n_secs = len(page.sections)
         revised = None if rnd == cfg.review.max_rounds or not live else _revise(ctx, res, reviser, winp.aliases, page, live, flagged, pack)
         if revised is None:
             check_locs |= flagged
+            res.records += [cr.from_issue(it, log.checker) for it in live]
             res.final_round = rnd
             break
         page, raw_page, sid = revised
         if len(page.sections) != n_secs:  # 006-A1-22: add/delete로 번호가 밀리면 옛 sections[i] 기록을 못 믿음
             seen = {k: v for k, v in seen.items() if not k[0].startswith("sections[")}
             check_locs -= {c for c in check_locs if c.startswith("sections[")}
+            res.records = [r for r in res.records if not r["loc"].startswith("sections[")]
     else:
         res.final_round = cfg.review.max_rounds
     return page, check_locs, last_issue
@@ -250,10 +261,17 @@ def _critic_unseen_pages(ctx: Ctx, res: TopicResult, topic: Applied, winp: Write
     rnd = res.final_round or cfg.review.max_rounds
     verdict, err, vsid = _run_critic(ctx, res, topic, winp, pack, final, rnd, [])
     if verdict is None:  # A1-3/A2-2/A3-1: 코드 반려만 거친 토픽도 검수 실패는 summary check=true+attention
-        return fulltext.mark_critic_failure(res.attention, err, check_locs)
+        return _critic_failed(res, err, check_locs)
     res.rounds.append(_critic_log(rnd, verdict, vsid))
     if verdict.status == "reject":
-        check_locs |= {top_loc(normalize_loc(final, i.loc)) for i in verdict.issues}
+        issues = [i.model_copy(update={"loc": normalize_loc(final, i.loc)}) for i in verdict.issues]
+        check_locs |= {top_loc(i.loc) for i in issues}
+        res.records += [cr.from_issue(i, "critic") for i in issues]
+
+
+def _critic_failed(res: TopicResult, err: str | None, check_locs: set[str]) -> None:
+    fulltext.mark_critic_failure(res.attention, err, check_locs)
+    res.records.append(cr.record("summary", "critic_fail", None, f"검수 실패: {err}"))
 
 
 def _drop_code_bad_sections(res: TopicResult, final: TopicPage, pack: dict[str, list[EvidenceItem]], cfg: BriefConfig,
@@ -269,6 +287,7 @@ def _drop_code_bad_sections(res: TopicResult, final: TopicPage, pack: dict[str, 
         loc = f"sections[{idx}]"
         res.dropped_diagrams.append({"section": loc, "heading": secs[idx].heading, "issue": last_issue.get(loc, "")})
         check_locs.add(loc)
+        res.records.append(cr.record(loc, "visual_dropped", None, last_issue.get(loc, ""), still_present=False))
         secs[idx] = secs[idx].model_copy(update={"visual": "none", "bars": None, "table": None, "tiles": [], "events": None, "slide": None, "slide_caption": ""})
     if bad_secs:
         res.attention.append(f"형식·수치 오류가 남은 시각 요소 {len(bad_secs)}개 뺌(절 단락은 유지)")
@@ -277,16 +296,19 @@ def _drop_code_bad_sections(res: TopicResult, final: TopicPage, pack: dict[str, 
     for i in visual_idx[w.visuals_max:]:
         secs[i] = secs[i].model_copy(update={"visual": "none", "bars": None, "table": None, "tiles": [], "events": None})
         check_locs.add(f"sections[{i}]")
+        res.records.append(cr.record(f"sections[{i}]", "limit", None, "페이지 시각 요소 상한 초과로 뺌", still_present=False))
     slide_idx = [i for i, s in enumerate(secs) if s.slide]
     for i in slide_idx[w.slides_max:]:
         secs[i] = secs[i].model_copy(update={"slide": None, "slide_caption": ""})
         check_locs.add(f"sections[{i}]")
+        res.records.append(cr.record(f"sections[{i}]", "limit", None, "페이지 슬라이드 상한 초과로 뺌", still_present=False))
     n_excess = max(0, len(visual_idx) - w.visuals_max) + max(0, len(slide_idx) - w.slides_max)
     if n_excess:
         res.attention.append(f"페이지 상한 초과로 시각 요소 {n_excess}개 뺌")
     tiles = [t for i, t in enumerate(final.head_tiles) if i not in bad_tiles]
     if bad_tiles:
         res.attention.append(f"근거와 다른 머리 타일 {len(bad_tiles)}개 뺌")
+        res.records += [cr.record(f"head_tiles[{i}]", "visual_dropped", None, "머리 타일 뺌", still_present=False) for i in sorted(bad_tiles)]
     return final.model_copy(update={"sections": secs, "head_tiles": tiles}), bad_secs
 
 
@@ -339,6 +361,8 @@ def _finalize_page(res: TopicResult, final: TopicPage, pack: dict[str, list[Evid
     final = slides.place_unassigned(final, slide_candidates, timeline_secs, cfg.write.slides_max, exclude=bad_secs)
     final = slides.render_frames(final, {m.key: m for m in ms}, res.attention)
     final, scrubbed_locs, remap = _scrub_pack_refs(res, final, pack)
+    res.records = cr.remap(res.records, remap) + [cr.record(loc, "scrub", None, "pack 밖 근거 id를 지움", still_present=False)
+                                                  for loc in sorted(scrubbed_locs)]
     # 006-A3-10: 절이 통째로 빠지면 뒤 절의 번호가 당겨진다. sections[old] 위치를 새 번호로 옮기고, 빠진 절을 가리키던 위치는 버린다(그 절 자체가 더는 없음)
     remapped = set()
     for loc in check_locs:
@@ -396,7 +420,7 @@ def write_topic(ctx: Ctx, topic: Applied, members: dict[str, Member], table: Ali
     slide_candidates, timeline_secs = topic_slide_info(ms, used_members, cfg)
     slide_candidates = [c for c in slide_candidates if c in pack][: cfg.write.slides_max]  # 006-A2-9·006-C1-21: 필터 먼저, 자르기는 그 뒤
     winp = WriterInput(plan=PlanBrief(rank=topic.rank, angle=topic.angle, relation=Relation(type=topic.relation_type, topic_id=topic.relation_topic_id)),
-                       evidence=evidence_docs(pack), previous=previous_topic(ctx.db, topic.relation_topic_id), aliases=alias_lines(table, ms),
+                       evidence=evidence_docs(pack), previous=previous_topic(ctx.db, topic.relation_topic_id), aliases=alias_lines(table, ms, cfg.aliases.transliteration),
                        limits=writer_limits(cfg, n_sources), slide_candidates=slide_candidates, no_visuals=False)
     page, err, sid, winp = _initial_page(ctx, winp, res, draft)
     if page is None or not page.sections:
@@ -410,21 +434,39 @@ def write_topic(ctx: Ctx, topic: Applied, members: dict[str, Member], table: Ali
     final = res.page or page
     if review and not any(lg.checker == "critic" for lg in res.rounds) and res.status != "passed":
         _critic_unseen_pages(ctx, res, topic, winp, pack, final, check_locs, cfg)
+    _settle_critic(res, final)
     final, check_locs = _finalize_page(res, final, pack, cfg, last_issue, check_locs, ms, slide_candidates, timeline_secs)
     if not final.sections:  # 근거 정리로 절이 모두 비면 격리(토픽 단위, export C-2 전체 중단 방지)
         res.status, res.page, res.attention = "failed", None, res.attention + ["근거 정리 뒤 남은 절 없음, 작성 실패"]
         return res
-    secs = [s.model_copy(update={"check": f"sections[{i}]" in check_locs}) for i, s in enumerate(final.sections)]
+    res.checks = _settle_code(res.records, checks.check(final, pack, res.n_sources, cfg), final)
+    marks, _failed = cr.public_marks(res.checks, final)  # 절 check = 그 절에 공개 표시가 있음(2026-11-30 (b))
+    secs = [s.model_copy(update={"check": any(m.startswith(f"sections[{i}].") for m in marks)}) for i, s in enumerate(final.sections)]
     final = final.model_copy(update={"sections": secs})
-    if check_locs:
-        res.checks = sorted(check_locs)
+    if check_locs or any(r["still_present"] for r in res.checks) or res.status != "passed":
         res.status = "checked"
-    elif res.status != "passed":
-        res.status = "checked"
+    res.checks += term_check.records(final, term_check.evidence_text(pack), cfg)  # 관리 화면 '표기 확인'만(상태·공개 배지와 무관)
     res.page = final
     if res.pages and res.pages[-1][1] != final:
         res.pages.append((res.final_round, final, None, None))
     return res
+
+
+def _settle_critic(res: TopicResult, page: TopicPage) -> None:
+    """검수자 기록의 still_present: 마지막 검수 판정이 같은 위치·유형을 다시 지적했는가(검수 통과 뒤면 모두 해소)."""
+    last = next((lg for lg in reversed(res.rounds) if lg.checker == "critic"), None)
+    left = [i | {"loc": normalize_loc(page, i["loc"])} for i in last.issues] if last and last.status == "reject" else []
+    res.records = [r | {"still_present": cr.same_issue(r, left)} if r["origin"] == "critic" else r for r in res.records]
+
+
+def _settle_code(records: list[dict[str, Any]], final_issues: list[Any], page: TopicPage) -> list[dict[str, Any]]:
+    """코드 기록의 still_present = 최종판 코드 재검사에 남았는가. 같은 (위치, 유형, 사유)는 하나로, 지운 대상은 해제."""
+    out = {}
+    for r in records:
+        if r["origin"] == "code":
+            r = r | {"still_present": cr.same_issue(r, final_issues)}
+        out[(r["loc"], r.get("sub_loc"), r["origin"], r.get("type"), r.get("comment"))] = r
+    return cr.settle(list(out.values()), page)
 
 
 # ---------- 저장 ----------
@@ -452,4 +494,4 @@ def save(db: DB, res: TopicResult, run_id: str) -> None:
                 [(run_id, t.topic_id, eid, res.member_by_id[eid], slot.field, 0) for slot in checks.page_refs(page) for eid in slot.refs if eid in res.member_by_id])
         db.conn.execute("UPDATE topics SET status=?, final_round=?, title=?, summary=?, checks_json=? WHERE run_id=? AND topic_id=?",
                         (res.status, res.final_round, page.title if page else None, page.summary if page else None,
-                         json.dumps(res.checks, ensure_ascii=False), run_id, t.topic_id))
+                         cr.dump(res.checks), run_id, t.topic_id))

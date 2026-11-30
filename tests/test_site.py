@@ -149,20 +149,20 @@ class ChkWalk(HTMLParser):
 @pytest.mark.parametrize("tid,total", [("w41-long", 1), ("w41-one", 0), ("w41-mid", 0), ("w40-base", 0)])
 def test_a4_check_marks(site, tid, total):
     w = ChkWalk((site / "topic" / tid / "index.html").read_text(encoding="utf-8"))
-    assert w.chk == total  # C-9: 절 하나(sections[0])만 확인 필요. '빠진 시각 요소'는 표시 안 함
+    assert w.chk == total  # C-9: 공개 위치 하나(sections[0].paragraphs[0])만 표시
 
 
-def test_a4_check_mark_target_matches_meta_link(site):
+def test_a4_check_mark_is_at_flagged_paragraph_and_links_to_its_source(site):
+    """2026-11-30 (b): 지적된 단락 끝에 '원문과 다를 수 있음', 누르면 그 단락의 첫 출처로. 개수 배지·모음·'확인 필요' 낱말 없음."""
     html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
-    assert '<a class="fu" href="#chk-1">확인 필요</a>' in html and 'id="chk-1"' in html
+    first_para = html.split('<section class="dsec" id="sec-0">')[1].split("</p>")[0]
+    assert re.search(r'<a class="chk" href="#src-[\w-]+">원문과 다를 수 있음</a>', first_para)
+    assert "chk-list" not in html and "확인할 것" not in html and "확인 필요" not in html and "검수" not in html
 
 
-def test_a4_home_meta_has_check(site):
+def test_a4_home_has_no_check_badge(site):
     html = (site / "index.html").read_text(encoding="utf-8")
-    items = html.split('<li class="it">')[1:]
-    assert ["확인 필요" in re.search(r'<p class="tmeta.*?</p>', i).group(0) for i in items] == [True, False, False]
-    assert 'class="chk"' not in html  # 홈 메타의 표기는 .chk가 아니라 글자만
-    assert '<a class="fu" href="#chk-1">' not in html  # 홈에서는 그 토픽 페이지 안의 앵커로 가지 않음(링크 없는 글자)
+    assert "확인 필요" not in html and 'class="chk"' not in html and "#chk-" not in html and "읽기 약" not in html
 
 
 # ---------- A5~A7: 정적 검사가 실제로 잡아내는가 ----------
@@ -284,7 +284,7 @@ def load_build():
 
 
 @pytest.mark.parametrize("raw,expect", [
-    ("AAII 벤치마크 43점", '<span class="nb">AAII</span> 벤치마크 <span class="nb-end"><span class="nb">43</span>점&nbsp;T</span>'),
+    ("AAII 벤치마크 43점", '<span class="nb">AAII</span> 벤치마크 <span class="nb-end"><span class="nb">43점</span>&nbsp;T</span>'),
     ("설치는 `uv`로", '설치는 <span class="nb-end"><code class="ic">uv</code>로&nbsp;T</span>'),
     ("처리량이 ==2배 늘어==됨", '처리량이 <span class="nb-end"><mark class="hl">2배 늘어</mark>됨&nbsp;T</span>'),
     ("정확도 ==93.5%==가", '정확도 <span class="nb-end"><mark class="hl"><span class="nb">93.5%</span></mark>가&nbsp;T</span>'),
@@ -300,7 +300,7 @@ def test_f01_no_broken_markup_in_real_shaped_points(site):
     html = (site / "topic/w41-mid/index.html").read_text(encoding="utf-8")
     assert not re.search(r"<\w+ <", html) and 'class="nb">' not in re.sub(r"<[^>]+>", "", html)
     assert ChkWalk(html).stack == []  # 태그가 어긋나면 스택이 비지 않음
-    assert '<span class="nb-end"><span class="nb">43</span>점.&nbsp;' in html
+    assert '<span class="nb-end"><span class="nb">43점</span>.&nbsp;' in html  # 숫자 뒤 한 글자 단위도 같은 묶음
 
 
 def test_f01_checker_catches_broken_markup(site, tmp_path):
@@ -314,7 +314,7 @@ def test_f01_checker_catches_broken_markup(site, tmp_path):
     bad = tmp_path / "site"
     shutil.copytree(site, bad)
     f = bad / "topic/w41-mid/index.html"
-    f.write_text(f.read_text(encoding="utf-8").replace('<span class="nb-end"><span class="nb">43</span>', '<span <span class="nb-end">class="nb">43</span>'), encoding="utf-8")  # 옛 with_end가 만들던 깨진 모양
+    f.write_text(f.read_text(encoding="utf-8").replace('<span class="nb-end"><span class="nb">43점</span>', '<span <span class="nb-end">class="nb">43점</span>'), encoding="utf-8")  # 옛 with_end가 만들던 깨진 모양
     check.results.clear()
     pages = {p: check.parse(p) for p in sorted(bad.rglob("*.html"))}
     with contextlib.redirect_stdout(io.StringIO()):
@@ -478,10 +478,10 @@ def test_f39_only_http_urls_become_links(tmp_path):
     assert 'href="https://' in (out / "topic/w41-mid/index.html").read_text(encoding="utf-8")
 
 
-# ---------- F29 실행 1건: 레일 묶음 + 단계 목록(접힘 0) ----------
+# ---------- F29 실행 1건: 수치 한 줄 글 + 단계 목록(긴 표만 접힘, B2) ----------
 def test_f29_run_page_rails_and_steps_list(site):
     d = dom(site, "runs/2026-w41/r41")
-    assert len(d.find("div", "rail-g")) == 2 and len(d.find("li", "st")) == 6  # 픽스처 r41: 레일 2묶음, 단계 6
+    assert len(d.find("p", "flow")) == 2 and len(d.find("li", "st")) == 6  # 픽스처 r41: 수치 글 2줄(흐름·검수), 단계 6
     html = (site / "runs/2026-w41/r41/index.html").read_text(encoding="utf-8")
-    assert "<details" not in html and html.count('class="check">attention') == 2 and "<h2>steps 6 " in html
-    assert '<span class="k">clusters</span><span class="v">143</span>' in html and '<span class="k">published</span><span class="v">3</span>' in html
+    assert html.count("<details") == html.count("<summary>") and html.count('<span class="check">확인 필요</span>') == 2 and "<h2>단계 6 " in html
+    assert "묶음 <b>143</b>" in html and "발행 <b>3</b>" in html
