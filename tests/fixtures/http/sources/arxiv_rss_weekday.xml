@@ -1,0 +1,70 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- 형식은 https://info.arxiv.org/help/rss_specifications.html 의 item 예시(2026-11-30 확인)를 따른 합성 픽스처.
+     녹화한 11/29(일) 피드는 주말이라 비어 있어(arxiv_rss_weekend_empty.xml) 평일 응답을 만들어 둔다. -->
+<rss xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title>cs.CL, cs.AI updates on arXiv.org</title>
+    <link>http://rss.arxiv.org/rss/cs.CL+cs.AI</link>
+    <description>cs.CL, cs.AI updates on the arXiv.org e-print archive.</description>
+    <language>en-us</language>
+    <pubDate>Thu, 26 Nov 2026 00:00:00 -0500</pubDate>
+    <item>
+      <title>Simplicity is Enough: ReAct Agents for Prompt Optimization</title>
+      <link>https://arxiv.org/abs/2611.30001</link>
+      <description>arXiv:2611.30001v1 Announce Type: new
+Abstract: We study LLM agents that use tool calling to optimize prompts. A plain ReAct agent with a small tool set matches more complex optimizers across six benchmarks while using fewer tokens. We analyze where the agent spends its budget, show that most gains come from reading failure cases, and release code and evaluation data so others can reproduce the results on open-weight models.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2611.30001v1</guid>
+      <category>cs.CL</category>
+      <category>cs.AI</category>
+      <pubDate>Thu, 26 Nov 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+      <dc:creator>A. Kim, B. Lee</dc:creator>
+    </item>
+    <item>
+      <title>A Survey of Retrieval-Augmented Generation Benchmarks</title>
+      <link>https://arxiv.org/abs/2611.30002</link>
+      <description>arXiv:2611.30002v1 Announce Type: new
+Abstract: Retrieval-augmented generation (RAG) systems are evaluated with a growing set of benchmark suites. We survey forty benchmarks, group them by the retrieval setting they assume, and point out where leaderboard numbers are not comparable because the embedding model, the reranker or the corpus differs. We close with a checklist for reporting RAG evaluation results so that numbers can be compared across papers.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2611.30002v1</guid>
+      <category>cs.CL</category>
+      <pubDate>Thu, 26 Nov 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:creator>C. Park</dc:creator>
+    </item>
+    <item>
+      <title>Morphological Analysis of Old Norse Verb Forms</title>
+      <link>https://arxiv.org/abs/2611.30003</link>
+      <description>arXiv:2611.30003v1 Announce Type: new
+Abstract: We present a rule-based morphological analyzer for Old Norse verb forms built from a digitized grammar. The analyzer covers strong and weak conjugations and is tested on a hand-annotated corpus of saga texts, where it reaches high coverage. We discuss the remaining errors, most of which come from irregular forms and spelling variation in the manuscripts, and release the rules.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2611.30003v1</guid>
+      <category>cs.CL</category>
+      <pubDate>Thu, 26 Nov 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:creator>D. Choi</dc:creator>
+    </item>
+    <item>
+      <title>Prompt Injection Defenses for Coding Agents</title>
+      <link>https://arxiv.org/abs/2611.30004</link>
+      <description>arXiv:2611.30004v1 Announce Type: cross
+Abstract: Coding agents read untrusted text from issues and web pages. We measure prompt injection success against four coding agent harnesses and propose a guardrail that separates instructions from data, which lowers attack success while keeping task completion nearly unchanged across the evaluated repositories and tasks in our benchmark suite.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2611.30004v1</guid>
+      <category>cs.CR</category>
+      <category>cs.AI</category>
+      <pubDate>Thu, 26 Nov 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>cross</arxiv:announce_type>
+      <dc:creator>E. Jung</dc:creator>
+    </item>
+    <item>
+      <title>Scaling Laws for Multilingual Speech Models</title>
+      <link>https://arxiv.org/abs/2511.20005</link>
+      <description>arXiv:2511.20005v3 Announce Type: replace
+Abstract: We revisit scaling laws for multilingual speech recognition models with an updated set of training runs and correct an error in the compute accounting of the earlier version of this paper.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.20005v3</guid>
+      <category>cs.CL</category>
+      <pubDate>Thu, 26 Nov 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>replace</arxiv:announce_type>
+      <dc:creator>F. Han</dc:creator>
+    </item>
+  </channel>
+</rss>
