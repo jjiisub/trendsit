@@ -32,8 +32,8 @@ class ClusterStage:
     video_relevance: dict[str, float] = field(default_factory=dict)
 
 
-def make_decider(ctx: Ctx) -> cl.Decider:
-    role = load_role("decide", ctx.models)
+def make_decider(ctx: Ctx, role_name: str = "decide") -> cl.Decider:
+    role = load_role(role_name, ctx.models)
 
     def decide(inp: DecideInput) -> tuple[DecideAnswer, int | None] | None:
         """None = 예산 초과로 멈춤: 이미 받은 판정은 두고, 이 쌍과 이후 쌍은 판정하지 않는다(묶지 않음)."""
@@ -119,7 +119,12 @@ def stage_cluster(week: str, ctx: Ctx, cfg: BriefConfig | None = None, embedder:
         tr.step(kind="code", role="evidence",
                 text=f"영상 관련성 점수: high {sum(v >= cfg.evidence.video_relevance_high for v in vrel.values())}, "
                      f"mid {sum(v < cfg.evidence.video_relevance_high for v in vrel.values())}", detail=vrel)
-    res = cl.cluster_week(db, ev, table, cfg, embedder, decider, alias_decide_calls=len(alias_dec))
+    # 묶기 쌍 판정 역할(brief.yaml cluster.decide.role·auto_role). 별칭 판정은 decide 그대로
+    dc = cfg.cluster.decide
+    pair_decider = make_decider(ctx, dc.role) if use_llm and dc.role != "decide" else decider
+    auto_decider = make_decider(ctx, dc.auto_role) if use_llm and dc.auto_role and dc.auto_role != dc.role else None
+    res = cl.cluster_week(db, ev, table, cfg, embedder, pair_decider, alias_decide_calls=len(alias_dec),
+                          auto_decider=auto_decider)
     cl.save(db, res, run_id)
     cands = res.candidates()
     multi = [x for x in cands if len(x.channels) >= 2]

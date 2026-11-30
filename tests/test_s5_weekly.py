@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from tests.conftest import FakeTransport, make_ctx, response
+from tests.conftest import FakeTransport, brief_cfg_before_lane_c, make_ctx, response
 from trendsit import export
 from trendsit.brief import briefing, pipeline, report
 from trendsit.brief.weekly import stage_cluster
@@ -571,14 +571,15 @@ def test_budget_stop_select(week, monkeypatch, tmp_path, capsys, exc):
     assert ctx.db.conn.execute("SELECT COUNT(*) FROM topics WHERE run_id=?", (ctx.tracer.run_id,)).fetchone()[0] == 0
 
 
-def test_budget_stop_cluster(week, monkeypatch, tmp_path, capsys):
-    """decide 두 번째 호출에서 초과: 이미 받은 첫 판정은 저장, 이후 쌍은 판정 없음, 선별은 시작하지 않음."""
+def _budget_stop_cluster(week, monkeypatch, tmp_path, capsys, base) -> list[str]:
+    """decide 두 번째 호출에서 초과: 이미 받은 첫 판정은 저장, 이후 쌍은 판정 없음, 선별은 시작하지 않음.
+    부른 역할 이름 목록을 돌려준다(설정에 따라 decide / decide_event_v2)."""
     from trendsit.brief import weekly
     from trendsit.core.budget import BudgetExceeded
 
     ctx, _ = week
     before = tuple(ctx.db.conn.execute("SELECT status, current_run_id FROM weeks").fetchone())
-    tuned = CFG.model_copy(deep=True)
+    tuned = base.model_copy(deep=True)
     tuned.cluster.thresholds.auto, tuned.cluster.thresholds.border = 2.0, -1.0  # 같은 채널 쌍이 모두 decide로
     answer = json.dumps({"reason": "다른 글", "same": False, "confidence": 0.9, "log": "다름", "attention": False})
     ctx.llm.transport.responses = [response(answer)]
@@ -586,10 +587,23 @@ def test_budget_stop_cluster(week, monkeypatch, tmp_path, capsys):
     assert run_cmd(ctx, monkeypatch, tmp_path, from_step="cluster", cfg=tuned) == 1
     assert_stopped(ctx, tmp_path, capsys, before, "BudgetExceeded: 상한")
     run_id = ctx.tracer.run_id
-    assert calls == ["decide", "decide"] and ctx.llm.transport.calls == 1
+    assert ctx.llm.transport.calls == 1
     assert ctx.db.conn.execute("SELECT COUNT(*) FROM cluster_pairs WHERE run_id=? AND decided=1", (run_id,)).fetchone()[0] == 1
     assert ctx.db.conn.execute("SELECT COUNT(*) FROM topics WHERE run_id=?", (run_id,)).fetchone()[0] == 0
     assert not (tmp_path / "labels").exists()  # 멈춘 run은 라벨 시트를 쓰지 않음
+    return calls
+
+
+def test_budget_stop_cluster(week, monkeypatch, tmp_path, capsys):
+    """이전 동작(레인 C 전 설정): 모든 쌍을 decide 역할로 판정."""
+    assert _budget_stop_cluster(week, monkeypatch, tmp_path, capsys, brief_cfg_before_lane_c(CFG)) == ["decide", "decide"]
+
+
+def test_budget_stop_cluster_lane_c_settings(week, monkeypatch, tmp_path, capsys):
+    """저장소 설정(레인 C 채택): 같은 형식(채널·언어 같음) border 쌍은 decide_event_v2. 예산 초과 처리는 같다."""
+    assert CFG.cluster.decide.auto_role == "decide_event_v2" and CFG.cluster.decide.auto_role_border == "same_form"
+    calls = _budget_stop_cluster(week, monkeypatch, tmp_path, capsys, CFG)
+    assert calls == ["decide_event_v2", "decide_event_v2"]
 
 
 def _status_of(ctx, cids, monkeypatch, fail) -> dict:

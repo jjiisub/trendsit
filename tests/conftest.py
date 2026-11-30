@@ -84,3 +84,18 @@ def make_ctx(tmp_path: Path, transport: FakeTransport, *, key: FakeKey | None = 
     budget.refresh()
     return Ctx(llm=llm, tracer=Tracer(db, "test", "S0"), budget=budget, db=db, models=models, spec="S0",
                model=model)
+
+
+# 기말 레인 C(2026-11-30)가 config/brief.yaml에서 켠 묶기 설정의 이전 값. 이전 동작(0.80 이상 자동 병합, 주 60 상한,
+# 모든 쌍 decide)을 검증하는 테스트는 저장소 설정 대신 이 값으로 고정한다
+BRIEF_CLUSTER_BEFORE_LANE_C = {"auto_route": "auto",
+                               "decide": {"max_calls_per_week": 60, "auto_role": None, "auto_role_border": "none",
+                                          "auto_role_name": False}}
+
+
+def brief_cfg_before_lane_c(cfg: Any) -> Any:
+    """BriefConfig 사본: 레인 C 설정만 이전 값으로(나머지는 저장소 설정 그대로)."""
+    over = BRIEF_CLUSTER_BEFORE_LANE_C
+    dec = cfg.cluster.decide.model_copy(update=over["decide"])
+    c = cfg.cluster.model_copy(update={"auto_route": over["auto_route"], "decide": dec})
+    return cfg.model_copy(update={"cluster": c}, deep=True)
