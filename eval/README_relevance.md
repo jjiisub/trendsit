@@ -30,3 +30,21 @@ uv run python -m eval.pair_sample --weeks 2026-W47,2026-W48 -n 80 --name same_ev
   run 뒤 덮어쓴 레포·영상 벡터로만 계산되는 쌍은 뺀다. 임베딩을 새로 계산하지 않는다
 - 제외: 레포끼리 쌍, `item_same_as`, 기준 문서 경계 사례 쌍. 한 구성원은 최대 `--cap 4`쌍. 층이 모자라면 멈춘다(`--spill`이면 인접 층으로)
 - 스냅숏 `pairs.jsonl`에만 `sim`·`cluster_same_v0`·`decide_v0`(판정 안 한 쌍은 null)·`route_v0`. todo에는 없다
+
+## 모델 라벨 확인 화면 (기획 120 3.4, `eval/label_web.py`)
+
+```
+uv run python -m eval.label_web [--port 8789] [--data eval] [--labels …] [--pair-labels …]
+```
+
+- 홈 = 묶음 목록: (관련성 / 묶기) × (dev / test) × (갈린 것 확인 `adjudicate` / 가린 채 확인 `audit`) + 관련성 dev 처음부터 직접 라벨.
+  묶음마다 남은 수/전체. 합의 CSV(`<mode>_v1_<split>.consensus.csv`)나 스냅숏이 없으면 "준비 중"
+- 파일은 요청 때마다 있는지 보고, 바뀌었으면 다시 읽는다. 합의·todo·스냅숏이 새로 생겨도 서버를 다시 띄우지 않는다
+- 갈린 것 확인: 글(또는 글 쌍) 아래 세 모델 답(판정·키워드 또는 유형·이유)을 판정별로 묶어 보인다. 카드를 누르면 그 답이 채워지고 "저장하고 다음"(두 번 누르면 끝). 고치거나 직접 입력도 된다. 이유 필수
+- 가린 채 확인: 모델 답은 화면·API 응답 어디에도 없다(저장 뒤에도). 이유는 선택
+- 어느 묶음도 점수·필터 결정·카드 relevance·유사도·판정기 답·층·합의 표(votes 등)를 응답에 넣지 않는다(`tests/test_label_web.py`)
+- 기록: 관련성은 `relevance_v1.csv`(CLI와 같은 파일, 끝 열 `review_kind` = adjudicate/audit/빈칸). 옛 파일은 첫 저장 때 열을 붙이고 기존 줄은 빈칸.
+  묶기는 `same_event_v1.csv`(`pair_id,week,a,b,label,why,tags,labeler,criteria,labeled_at,split,review_kind`).
+  한 (글, split)에 사람 줄 하나: 이미 직접 단 글은 확인 묶음에서 끝난 것으로 세고, 고치면 그 줄을 바꾼다.
+  모델 답을 본 라벨(adjudicate)은 다른 묶음에서 고쳐도 adjudicate로 남는다
+- 시험: `--data /tmp/x`(그 안에 `labels/`·`snapshots/`, 환경 변수 `LABEL_WEB_DATA`도 된다)로 실제 라벨 파일을 건드리지 않는다

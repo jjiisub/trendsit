@@ -21,10 +21,11 @@ KEYWORDS = ROOT / "config" / "keywords.yaml"
 LABELS_DIR = ROOT / "eval" / "labels"
 SNAPSHOTS_DIR = ROOT / "eval" / "snapshots"
 
-# 113 3장 열 + stratum. labeler는 사람 라벨이면 쓰지 않는다(심판 LLM 라벨만 끝에 붙임)
+# 113 3장 열 + stratum + review_kind(120 3.4: adjudicate/audit/빈칸=처음부터 사람 라벨).
+# labeler는 사람 라벨이면 쓰지 않는다(심판 LLM 라벨만 끝에 붙임)
 LABEL_COLUMNS = ["item_id", "source", "lang", "title", "url", "score_v0", "decision_v0", "reason_v0", "label",
                  "keyword_ids", "why", "tag", "reason_grounded", "criteria_version", "labeled_at", "split",
-                 "relabel_of", "stratum"]
+                 "relabel_of", "stratum", "review_kind"]
 TODO_COLUMNS = ["order", "item_id", "source", "lang", "title", "url", "stratum"]
 
 

@@ -87,9 +87,13 @@ def _is_done_row(r: dict[str, str], split: str) -> bool:
 
 def append_label(path: Path, row: dict[str, Any]) -> None:
     new = not path.exists() or path.stat().st_size == 0
+    fields = LABEL_COLUMNS
+    if not new:  # 이미 있는 파일은 그 머리 줄 열 순서대로 붙인다(열이 늘거나 줄어든 옛 파일도 어긋나지 않게)
+        with path.open(encoding="utf-8", newline="") as f:
+            fields = next(csv.reader(f), None) or LABEL_COLUMNS
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=LABEL_COLUMNS, extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         if new:
             w.writeheader()
         w.writerow(row)
