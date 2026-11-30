@@ -22,3 +22,7 @@ __pycache__/
 /reports/*/shots/
 /reports/S4_video/thumbs/
 /mockups/
+
+# 평가셋 LLM 라벨(본문·모델 답 포함)과 스냅숏: 로컬 보관(기획 120 3장)
+/eval/labels/llm/
+/eval/snapshots/
