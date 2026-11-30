@@ -1,0 +1,81 @@
+id,label,keyword_ids,tag,why,source,split
+2026-W47__it:3454__it:3740,d,,한영교차,1: 토큰 사기 영상(ChatPRD) 대 AI 시대 게임 개발자 에세이· 서로 무관한 글,llm_unanimous,test
+2026-W47__it:3619__it:3699,d,,,2: GIST 체험 콘텐츠 공개와 몬드리안AI 서울대 공급은 주체·대상이 다른 무관한 사건,llm_unanimous,test
+2026-W48__it:3882__it:3982,d,,후속;같은배경,3: NYT의 앨리스 황 중국 접촉 보도와 캘리포니아 법무장관 조사는 같은 의혹의 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3655__it:3725,s,,재게재·번역;한영교차,4: 같은 OpenAI 칩 설계 글을 긱뉴스가 한국어 제목으로 재게재함,llm_unanimous,test
+2026-W48__it:3993__it:4068,d,,,2: 글1은 오픈AI·앤트로픽 내부 개발 중단론 보도· 글2는 클로드 리만 가설 증명 기고로 서로 다른 사건,llm_unanimous,test
+2026-W48__it:3982__it:4200,d,,후속;같은배경,3: 글1은 정보당국 의회 비밀 브리핑· 글2는 NYT 새 접촉 사실 보도로 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3597__it:3637,s,,같은행사,4: 둘 다 MS의 MAI 코드 2·플래시 출시(이그나이트 2026)를 다룸· 매체 차이뿐,llm_unanimous,test
+2026-W47__it:3626__it:3813,d,,같은배경,2: 앤트로픽 IPO 공모가 인상 검토와 엔비디아 SEC 조사·주가 폭락은 주체가 다른 별개 사건,llm_unanimous,test
+2026-W48__it:3981__it:4052,d,,후속;같은배경,3: 글1은 젠슨 황 복귀에 대한 의회 반발· 글2는 앨리스 황 관련 기업 금융거래라는 새 사실 보도로 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3673__it:3725,s,,한영교차,4: 둘 다 OpenAI의 11/18 블로그 'OpenAI 모델로 칩 설계 개선' 발표를 다룬 같은 사건,llm_unanimous,test
+2026-W47__it:3507__it:3842,d,,한영교차,2: 연구자용 ChatGPT 프로그램 확대 발표 대 AI 시대 컴퓨터공학 가치 에세이로 서로 무관,llm_unanimous,test
+2026-W48__it:3971__it:3994,d,,후속;같은배경,3: 둘 다 황 복귀의 후속 시장반응이나 엔비디아 주가 급등 대 앤트로픽 주가 하락으로 대상이 다름,llm_unanimous,test
+2026-W48__it:3928__it:4143,d,,,1: 글1은 예측 AI 책 소개· 글2는 크리스티아노의 AI 위험 경고로 서로 무관,llm_unanimous,test
+2026-W48__it:3882__it:4127,d,,같은배경,1: 캘리포니아 법무장관의 엔비디아 조사와 중국 AI 기업 개발 포기 검토 보도는 서로 다른 사건,llm_unanimous,test
+2026-W47__it:3470__it:3807,d,,같은배경,1: 글1은 NYT의 황 폭언 보도· 글2는 WSJ의 동남아 AI 컴퓨팅 사업 보도로 서로 다른 사건,llm_unanimous,test
+2026-W47__it:3765__it:3771,d,,후속;같은배경,3: 글1은 상장에 따른 직원·투자자 평가이익 추산· 글2는 XM의 거래 지원 준비로 서로 다른 후속,llm_unanimous,test
+2026-W48__it:3887__it:3982,d,,후속;같은배경,3: NYT의 앨리스 황 접촉 새 보도와 재무장관 발언은 같은 국면의 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3489__it:3625,d,,후속;같은배경,3: 메가스피드 성명(11/15)과 FT의 매디슨 황 대응 관여 보도(11/17)는 같은 의혹 국면의 다른 후속,llm_unanimous,test
+2026-W48__it:3982__it:4235,d,,후속;같은배경,3: NYT의 MSS 접촉 보도와 블룸버그의 블랙웰 설치 문서 보도는 같은 의혹의 서로 다른 새 사실 보도,llm_unanimous,test
+2026-W47__it:3520__it:3876,d,,,1: 글1은 AI 슬롭 글쓰기 품질 에세이· 글2는 DreamCoder 출시로 서로 무관한 사건,llm_unanimous,test
+2026-W47__it:3692__vd:hIo10QPrYko,s,,시험·평가;글-영상-레포,4: 두 글 모두 GPT-6.2 아스트라·솔 출시 직후 사전 사용자 혹평을 다룸· 형식만 다름(기사-영상),llm_unanimous,test
+2026-W48__it:4041__it:4215,s,,재게재·번역;한영교차,4: GeekNews가 Simon Willison의 같은 키노트 글을 한국어로 옮긴 것,llm_unanimous,test
+2026-W48__it:3887__it:3981,d,,후속;같은배경,3: 재무장관 발언과 의회 초당적 반발은 젠슨 황 복귀 뒤 다른 주체의 서로 다른 후속 조치·발언,llm_unanimous,test
+2026-W47__it:3523__rp:openai/codex,d,,한영교차;글-영상-레포,1: OpenAI Codex CLI 레포와 AVA 데이터 시각화 프레임워크 소개로 서로 무관한 별개 대상,llm_unanimous,test
+2026-W47__it:3533__it:3724,d,,,2: 텐센트 Hy4 플래시 출시와 RadixArk의 DaisyRose-27B 출시는 주체가 다른 무관한 사건,llm_unanimous,test
+2026-W47__it:3661__rp:anthropics/claude-code,d,,글-영상-레포;한영교차,2: Claude Code 레포와 별개 도구 Reticle 소개 글· 주체·대상이 다름,llm_unanimous,test
+2026-W47__it:3685__it:3758,d,,같은배경,2: 엔비디아의 알리바바 임대 연결 보도와 문샷AI의 임대 계약 취소는 주체·행위가 다른 사건· 해외 GPU 임대 흐름은 같음,llm_unanimous,test
+2026-W47__it:3623__it:3866,d,,,2: 노타의 풀스택 최적화 기술 공개와 LGU+ 조직개편은 주체가 다른 무관한 사건,llm_unanimous,test
+2026-W47__it:3494__it:3636,d,,후속;같은배경,3: 글1은 측근의 복귀 논의 보도(15일)· 글2는 황의 17일 공식 성명으로 별개 후속 행위,llm_unanimous,test
+2026-W48__it:3970__it:4114,d,,,2: 오픈AI 프라이빗 추론 테스트와 전 엔지니어 녹음 혐의 증거 공개는 무관한 사건,llm_unanimous,test
+2026-W48__it:4179__vd:L8_-Oyn7kic,d,,,2: 스티브 예기의 AI Engineer 발표와 브이엠에스 모차르트 전시 참가는 주체·대상이 다른 무관한 사건,llm_unanimous,test
+2026-W48__it:3991__it:4118,d,,후속;같은배경,3: 글1은 복귀 첫 출근일 머스크의 본사 방문(24일)이라는 후속 행위· 글2는 황 복귀 직후 환영 반응 보도 ?,llm_unanimous,test
+2026-W48__it:4068__it:4180,d,,,1: 스탠퍼드 물리학자의 GPT-6 활용 양자중력 논문 대 오픈AI·앤트로픽 내부 개발중단론 보도· 무관,llm_unanimous,test
+2026-W47__it:3752__rp:NousResearch/hermes-agent,d,,한영교차;글-영상-레포,2: 애플의 범용 AI 에이전트 개발 보도와 NousResearch Hermes Agent 레포는 주체가 다른 무관한 일,llm_unanimous,test
+2026-W47__it:3552__it:3748,d,,같은회사_다른제품,2: 같은 오픈AI의 서로 다른 발표(코덱스 기반 성능 관리 시스템 vs 외부 안전성 검증 개방),llm_unanimous,test
+2026-W48__it:3923__vd:Fx1Dau02v0U,d,,,2: 머스크의 AI 자금난 경고와 OpenAI Jason Liu의 컨퍼런스 강연은 주체·내용이 무관한 별개 사건,llm_unanimous,test
+2026-W47__it:3628__it:3862,d,,후속;같은배경,3: 글1은 중국 상무부의 반발 성명· 글2는 중국 기업 타격 보도로· 같은 규제에 대한 서로 다른 후속이다,llm_unanimous,test
+2026-W47__it:3658__it:3702,s,,한영교차,4: 구글 지니 4 일반 제공 발표를 한국어 기사와 딥마인드 공식 글이 각각 다룸,llm_unanimous,test
+2026-W48__it:3971__it:4068,d,,,1: 글1은 오픈AI·앤트로픽 내부 개발 중단론 보도· 글2는 황 CEO 복귀에 따른 앤트로픽 주가 하락으로 서로 다른 사건,llm_unanimous,test
+2026-W47__it:3635__it:3708,d,,,2: 구글 제미나이 4 네온 출시와 오픈AI GPT-6.2 출시는 주체가 다른 별개 사건,llm_unanimous,test
+2026-W48__it:3902__rp:anthropics/claude-code,d,,글-영상-레포,1: 글1은 pierre/words 마크다운 렌더러 소개· 글2는 Claude Code 레포로 서로 무관,llm_unanimous,test
+2026-W48__it:4068__vd:jMzmFrwfYHk,d,,같은배경,2: 글1은 악시오스의 오픈AI·앤트로픽 내부 개발 중단론 보도· 글2는 앤트로픽 창업자 회고로 서로 다른 사건,llm_unanimous,test
+2026-W47__it:3688__it:3811,d,,같은배경,2: 트럼프 행정부 공개 의무화 검토와 커서의 중국 모델 퇴출 검토는 다른 주체의 다른 사건,llm_unanimous,test
+2026-W47__it:3539__it:3688,d,,같은배경,2: 미 행정부의 중국산 AI 공개 의무화 검토와 중국의 증류 산업화 보도는 서로 다른 사건이다,llm_unanimous,test
+2026-W48__it:3994__it:4142,d,,같은배경,3: 글1은 25일 기술주 하락·앤트로픽 공모가 하회· 글2는 23일 젠슨 황 복귀 급등으로 다른 장세 사건,llm_unanimous,test
+2026-W47__it:3566__it:3809,d,,후속;같은배경,3: 트럼프의 11/16 복귀 지지 발언과 11/20 기자회견 재촉구는 서로 다른 날의 별개 발언,llm_unanimous,test
+2026-W47__it:3526__it:3842,d,,,1: 둘 다 AI 시대 진로·전공 가치에 관한 서로 다른 필자의 에세이로· 특정 사건이 없고 서로 무관함,llm_unanimous,test
+2026-W48__it:3856__vd:Fx1Dau02v0U,d,,,1: 글1은 Jason Liu의 AI Engineer 강연· 글2는 네이션에이 대표 인터뷰로 서로 무관,llm_unanimous,test
+2026-W48__it:3949__it:4107,d,,같은제품_다른버전,2: 같은 플러그인 datasette-charts의 다른 버전(0.2a0 에이전트 연동 대 0.3a0 주석 기능),llm_unanimous,test
+2026-W48__it:4111__it:4172,d,,,1: EU 기술주권펀드 추진과 아마존·메타 뮤즈 협상은 무관한 별개 사건,llm_unanimous,test
+2026-W47__it:3627__it:3746,d,,후속;같은배경,3: 캘리포니아 법무부 소환장과 SEC 민사조사는 황 사임 뒤 서로 다른 주체의 별개 후속 조치,llm_unanimous,test
+2026-W48__it:3898__it:3934,d,,한영교차,1: OpenAI·Cisco의 Shirudo 런타임 출시와 Fast-Anything 도구 소개는 서로 무관한 사건,llm_unanimous,test
+2026-W47__it:3660__it:3805,d,,한영교차,1: METR의 모델 장시간 작업 평가 보고서와 하버드의 코딩 에이전트 생산성 연구는 서로 다른 사건,llm_unanimous,test
+2026-W47__it:3626__it:3820,d,,후속;같은배경,3: 공모가 인상 검토 보도와 상장 이틀째 주가 급락(시장 반응)은 다른 사건,llm_unanimous,test
+2026-W48__it:3981__it:4202,d,,같은배경,2: 중국 AI사 모델 출시 지연 보도와 젠슨 황 복귀에 대한 의회 반발은 서로 다른 사건· 수출규제라는 배경만 같음,llm_unanimous,test
+2026-W48__it:4181__vd:3vgJQxYQBAg,s,,글-영상-레포;시험·평가,4: 같은 앤트로픽 MCP 스킬 등 업그레이드 출시를 기사와 영상 해설·데모로 다룸,human_confirmed_majority,test
+2026-W48__it:4182__it:4243,d,,종합·가이드;같은배경,1: 글2는 여러 사이버 공격을 모은 종합 보도· 글1은 BoE 총재 발언으로 서로 다른 사건,llm_unanimous,test
+2026-W48__it:3913__it:4212,d,,,1: 개인의 AI 지시 2·939건 분석 글과 마크 첸의 AGI 진전 팟캐스트 발언은 무관한 사건,llm_unanimous,test
+2026-W47__it:3746__it:3762,d,,후속;같은배경,3: 캘리포니아 법무부의 엔비디아 소환장 대 알리바바 주주소송· 같은 스캔들의 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3626__it:3774,d,,같은배경,3: 앤트로픽 공모가 인상 검토 대 오픈AI 창업진 딜북 서밋 발언· IPO 배경만 공유하는 다른 사건,llm_unanimous,test
+2026-W47__it:3468__it:3616,d,,,2: 엔비디아 공급망 협력 확대 발표와 해상 데이터센터 동향 보도는 무관한 사건,llm_unanimous,test
+2026-W48__it:3882__it:3887,d,,후속;같은배경,3: 같은 엔비디아 중국 칩 의혹 아래 캘리포니아 법무장관 조사와 재무장관 발언· 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3567__it:3628,d,,후속,3: 글1은 미 BIS 규제 발표 뒤 중국 상무부의 반발 성명으로· 다른 주체의 후속 발언,llm_unanimous,test
+2026-W48__it:4176__vd:pFu9NGWZeIE,d,,,1: 클로드 아티팩트 데스크톱 앱 설치 기능 대 중국계 미국 법인의 엔비디아 칩 구매 보도로· 서로 무관한 사건,llm_unanimous,test
+2026-W48__it:4258__it:4276,d,,,1: 1인 개발 게임 슬롯바운드 매출 사례와 앤트로픽 클로드 연구 방해 의혹 부인은 서로 무관한 사건,llm_unanimous,test
+2026-W47__it:3583__it:3605,s,,재게재·번역,4: 같은 GPT-6.2 Astra·Sol 출시를 OpenAI 발표와 simonw 링크 블로그가 다룸· 형식 차이뿐,llm_unanimous,test
+2026-W48__it:4123__it:4138,d,,,1: 인천공항·시타 AI 에이전트 PoC 완료와 공무원 바이브 코딩 챌린지는 서로 무관한 사건,llm_unanimous,test
+2026-W47__it:3463__it:3470,d,,,1: 영상 생성 모델 순위 평가와 엔비디아 동남아 컴퓨팅 사업 보도는 무관한 사건,llm_unanimous,test
+2026-W47__it:3543__it:3800,d,,,1: 오픈AI의 굿파이어 인수 검토 보도와 GRH 증명안 공개는 서로 무관한 사건,llm_unanimous,test
+2026-W47__it:3439__it:3440,d,,종합·가이드;같은회사_다른제품,1: 글2는 컴퓨터 사용 에이전트·임상 답변·플러그인을 묶은 종합 발표· 글1은 에이전트 하나만 다룸 ?,llm_unanimous,test
+2026-W48__it:4145__it:4276,d,,같은회사_다른제품,2: 앤트로픽의 아티팩트 데스크톱 앱 출시와 클로드 연구 방해 의혹 해명은 서로 다른 사건,llm_unanimous,test
+2026-W47__it:3477__it:3675,d,,,1: 구글 AI 모드 임시 대화 추가와 뉴엔AI 퀘타아이 MCP 출시는 주체가 다른 무관한 사건,llm_unanimous,test
+2026-W47__it:3663__it:3708,s,,한영교차,4: 두 글 모두 구글의 제미나이 4 네온 출시(11/18)를 다룸· 한국 기사와 공식 발표 영문 인용,llm_unanimous,test
+2026-W48__it:3911__it:4066,d,,,1: 젠슨 황 복귀 배경 보도와 광주 상무역 AI 열차 도착 안내는 서로 무관한 사건,llm_unanimous,test
+2026-W47__it:3627__it:3807,d,,후속;같은배경,3: SEC 조사 착수 대 NYT의 폭언 증언 보도· 황 사임 뒤 서로 다른 후속,llm_unanimous,test
+2026-W47__it:3765__it:3776,d,,후속;같은배경,3: 글1은 상장 첫날 거래· 글2는 상장에 따른 직원·투자자 평가이익 추산 분석이라 후속 보도 ?,llm_unanimous,test
+2026-W48__it:3983__it:4203,d,,후속;같은배경,3: 글1은 BIS의 메가스피드 블랙리스트 등재· 글2는 규제에 따른 엔비디아의 동남아 출하 중단으로 다른 주체의 뒤이은 조치,llm_unanimous,test
+2026-W48__it:3928__it:3981,d,,,2: 엔비디아 CEO 복귀 관련 의회 반발과 오픈AI 이사의 AI 위험 경고는 주체·사건이 무관,llm_unanimous,test
+2026-W48__it:3950__it:4225,d,,같은회사_다른제품,2: 같은 Datasette 생태계의 다른 플러그인(agent vs charts) 릴리스로 별개 제품,llm_unanimous,test
+2026-W47__it:3457__it:3530,d,,같은제품_다른버전,2: Datasette Lite 재작성과 Datasette 1.0a43 릴리스는 같은 계열의 서로 다른 제품·릴리스,llm_unanimous,test

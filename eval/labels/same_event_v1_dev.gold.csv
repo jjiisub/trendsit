@@ -1,0 +1,151 @@
+id,label,keyword_ids,tag,why,source,split
+2026-W46__it:3145__it:3386,d,,한영교차,2: Anthropic IPO 로드쇼 영상과 MS 서비스 장애 복구는 주체·사건이 무관,llm_unanimous,dev
+2026-W46__it:3370__it:3420,d,,후속;같은배경,3: 둘 다 황 사임 뒤 보도. 중국 데이터센터 사업 위기와 크레스 임시 CEO·내부 갈등 보도로 서로 다른 후속,llm_unanimous,dev
+2026-W45__it:2634__it:2795,d,,종합·가이드;같은배경,1: 글2는 LLM 영상 제작 흐름 종합 해설· 글1은 페이블 5.5 애니 주장 단일 사건,llm_unanimous,dev
+2026-W45__it:2882__rp:anthropics/claude-code,d,,글-영상-레포,2: Craft Anything(Rust 재구현 도구)와 Claude Code 레포는 서로 다른 주체·제품,llm_unanimous,dev
+2026-W46__it:3370__it:3387,d,,후속,3: 글1은 황 퇴임 뒤 WSJ·로이터가 밝힌 황-크레스 충돌이라는 새 사실 보도· 글2는 퇴임 자체,llm_unanimous,dev
+2026-W45__it:2589__it:2744,d,,후속,3: 글1은 가중치 직접 편집 연구 발표· 글2는 다른 저자가 그 논문을 반박한 후속 글,human_confirmed_majority,dev
+2026-W45__it:2490__it:2771,d,,같은배경,2: 오픈AI의 피에르 인수와 딥시크의 슈퍼 에이전트 공개는 주체·행위가 모두 다른 사건,llm_unanimous,dev
+2026-W46__it:3204__rp:vercel-labs/agent-desktop,d,,글-영상-레포,2: Vercel Labs의 agent-desktop 레포와 Google Gemini Decisions API 출시는 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3380__vd:P8cP0PDll2Q,d,,후속;글-영상-레포;종합·가이드,3: 글1은 사임 직전 과정에 대한 새 증언 보도· 글2는 사임 발표와 14일 경과를 정리한 영상 글이라 후속 관계 ?,llm_unanimous,dev
+2026-W46__it:3176__it:3430,d,,후속;같은배경,3: 글1은 투자자들의 황 복귀 요구 서한· 글2는 PR업체 고용이라는 새 사실 보도로 서로 다른 후속,llm_unanimous,dev
+2026-W46__it:2992__it:3252,d,,후속;같은배경,3: 글1은 AI 데이 서울 행사 침묵·정부 공급 전망· 글2는 이사회 해임 논의 착수로 서로 다른 후속,llm_unanimous,dev
+2026-W46__it:3153__it:3173,d,,종합·가이드,1: 글1은 여러 단신 모음· 글2는 KT의 KAIST 메일보안 제공으로 단신 목록에 없음,llm_unanimous,dev
+2026-W45__rp:nightly-labs/openbot__vd:hRhjL6BsxTU,d,,한영교차;글-영상-레포,1: 글1은 OpenBot 데스크톱 워크스페이스 레포· 글2는 EXACT 코딩 방법론 인터뷰 소개로 서로 무관,llm_unanimous,dev
+2026-W45__it:2589__it:2603,d,,후속,3: 글2는 논문 발표 뒤 다른 사람이 소형 모델로 재현한 별개 실험으로· 논문 자체 평가가 아닌 새 결과 ?,human_confirmed_majority,dev
+2026-W45__it:2546__it:2912,d,,같은배경,2: 오픈AI CFO 투자 지속 발언과 삼성SDS 구미 데이터센터 착공은 주체·행위가 다른 별개 사건,llm_unanimous,dev
+2026-W46__it:3182__it:3420,d,,후속;같은배경,3: 글1은 황 사임·규제 뒤 중국 데이터센터 사업 위기(로이터 분석)· 글2는 스캔들·첩보 의혹 해설로 서로 다른 사건,llm_unanimous,dev
+2026-W45__it:2861__it:2912,d,,후속;같은배경,3: 글2는 주민투표 결과· 글1은 그 뒤 오픈AI CFO의 별도 발언으로 후속,llm_unanimous,dev
+2026-W46__it:3273__it:3274,d,,같은회사_다른제품,2: 글1은 Antigravity의 Orchestrator 기능 추가· 글2는 Gemini 4 Hydrogen 모델 출시로 같은 날 함께 나온 다른 발표 ?,llm_unanimous,dev
+2026-W46__it:3284__rp:openai/codex,d,,글-영상-레포,1: 글1은 Anthropic 서비스 오류 장애· 글2는 OpenAI Codex CLI 레포로 서로 무관한 사건,llm_unanimous,dev
+2026-W45__it:2676__rp:multica-ai/andrej-karpathy-skills,d,,한영교차;글-영상-레포,2: 카파시 기반 CLAUDE.md 레포와 DeepSeek 자율 개발 에이전트 실험은 주체·대상이 다른 무관한 것,llm_unanimous,dev
+2026-W46__it:3252__it:3319,d,,후속,3: 글1은 이사회의 해임 논의· 글2는 사임 뒤 크레스 임시 CEO 선임으로 뒤이은 다른 조치,llm_unanimous,dev
+2026-W46__it:3206__rp:google/elephant-goldfish-model,d,,한영교차;글-영상-레포,2: 구글 에이전트 설계·리뷰 플러그인 레포와 OpenMAIC AI 교사 플랫폼은 주체·대상 모두 다름,llm_unanimous,dev
+2026-W46__it:3013__vd:AYCGbCxXHMU,d,,,1: OpenAI Codex 6주 사내 실험 발표 정리 대 딥브레인AI AI스튜디오 5.0 출시· 서로 무관,llm_unanimous,dev
+2026-W45__it:2912__vd:UIMTEGqP3ys,d,,,2: 게리 탄의 AI 에이전트 인터뷰 영상과 오픈AI CFO의 데이터센터 투자 발언은 서로 무관하다,llm_unanimous,dev
+2026-W46__it:3013__it:3422,d,,,1: 젠슨 황 딥페이크 밈 확산과 딥브레인AI 스튜디오 5.0 출시는 서로 무관한 사건,llm_unanimous,dev
+2026-W45__it:2696__it:2711,d,,,2: 구글의 K-12 학생 계정 AI 기본 차단과 오픈AI의 챗GPT 검색량 발표는 주체·행위가 다른 무관한 사건,llm_unanimous,dev
+2026-W45__it:2748__it:2771,s,,한영교차,4: 같은 OpenAI의 피에르 인수 발표· 글1은 영문 원문을 옮긴 것이고 글2는 한국어 기사,llm_unanimous,dev
+2026-W46__it:3267__it:3286,s,,,4: 두 글 모두 Google의 Gemini 4 Hydrogen 출시를 다루며 관점·형식만 다르다,human_confirmed_majority,dev
+2026-W46__it:3021__it:3059,d,,한영교차,1: 글1은 MCP·A2A 책 소개· 글2는 Claude로 비프음 출처 찾기 경험담으로 무관,llm_unanimous,dev
+2026-W46__it:3094__it:3374,d,,,2: 앤트로픽 IPO 중국 투자자 배정 제한과 아리아스튜디오 CES 혁신상 수상은 주체·사건이 무관,llm_unanimous,dev
+2026-W46__it:3061__it:3066,d,,같은배경,1: 글1은 디자이너 닐의 로봇팔 수채화 사례(6일)· 글2는 앤트로픽의 하드웨어 설계 보고서(9일)로 서로 다른 사건,llm_unanimous,dev
+2026-W46__it:3022__it:3376,d,,종합·가이드;후속,1: 글2는 주간 이슈 종합(퇴진·트럼프·앤트로픽 등)· 글1은 황 사과 단일 사건,llm_unanimous,dev
+2026-W46__it:3022__vd:P8cP0PDll2Q,d,,종합·가이드;글-영상-레포,1: 글1은 첫 보도부터 사임까지 14일을 정리한 종합 글이고· 글2는 그 가운데 11/8 사과·CEO 유지 발표만 다룸,llm_unanimous,dev
+2026-W46__it:3347__vd:cju5CR-2ZvA,d,,같은배경;글-영상-레포,2: 글1은 AIE Code Summit 참가자들의 No AI Slop 선언문· 글2는 Theo의 테스트 삭제 PR과 정원사론 영상 정리로 주체·대상이 다름,llm_unanimous,dev
+2026-W46__it:3224__vd:AYCGbCxXHMU,d,,,2: OpenAI DevDay Codex 6주 실험 대 CAIS·Scale AI 원격노동지수 결과· 무관한 사건,llm_unanimous,dev
+2026-W46__it:3284__rp:anthropics/claude-code,d,,같은회사_다른제품;글-영상-레포,2: 글1은 claude.ai 등 오류 증가 장애· 글2는 Claude Code 레포 소개로 다른 사건,llm_unanimous,dev
+2026-W46__it:3286__it:3316,s,,한영교차;시험·평가,4: 둘 다 구글 제미나이 4 하이드로젠 출시(11/12)· 글1은 플러그인 릴리스 겸 가격 평가 ?,human_confirmed_majority,dev
+2026-W46__it:3058__rp:google/skills,d,,글-영상-레포,1: 글1은 llm-anthropic 0.31의 Fable 5.2 지원· 글2는 구글 Agent Skills 레포로 무관,llm_unanimous,dev
+2026-W45__it:2539__vd:6slamFlG96Q,d,,,2: 글1은 Greptile 창업자의 코드리뷰 에이전트 구축 강연· 글2는 MS·UC버클리 비용절감 도구 공개로 주체 다름,llm_unanimous,dev
+2026-W45__it:2748__rp:openai/codex,d,,같은회사_다른제품;글-영상-레포,2: Pierre 인수 발표와 Codex CLI 레포는 서로 다른 사건·대상임,llm_unanimous,dev
+2026-W46__it:3284__rp:google/skills,d,,글-영상-레포;한영교차,1: 구글 Agent Skills 레포와 Claude 서비스 오류 장애는 무관한 별개 사건,llm_unanimous,dev
+2026-W46__it:3175__it:3240,d,,,1: 글1은 유나이티드항공의 AI 에이전트 차단· 글2는 엔비디아 주가 급락으로 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3007__it:3061,d,,,2: 앤트로픽 클로드 하드웨어 설계 보고서와 오픈AI 생명과학 벤치마크 공개는 서로 다른 주체의 별개 사건,llm_unanimous,dev
+2026-W45__it:2557__it:2846,d,,,2: 제미나이 4 카본 새 체크포인트 테스트와 학생 자살 관련 구글 피소는 서로 무관한 별개 사건,llm_unanimous,dev
+2026-W45__it:2685__it:2776,d,,,2: 캔바 감원 발표와 ECJ 법무관의 제미나이 저작권 의견은 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3099__it:3321,d,,같은배경,3: 글1은 11/12 황 CEO 사임 발표· 글2는 그 전 스캔들 관련 주가 급락·투자자 지지로 별개 사건,llm_unanimous,dev
+2026-W45__it:2678__it:2680,d,,같은배경,1: 오스마니 X 글의 감독 역설 경고와 앤트로픽 S-1/A의 RSI 위험 기재는 다른 사건,llm_unanimous,dev
+2026-W45__it:2674__it:2886,d,,,1: 글1은 OpenAI 버그 바운티 보상 인상· 글2는 AI 사기 광고 에세이로 서로 무관,llm_unanimous,dev
+2026-W46__it:3099__it:3430,d,,후속;같은배경,3: 글1은 주가 급락·투자자 잔류 지지· 글2는 퇴진 후 투자자 복귀 촉구 서한으로 다른 후속 조치,llm_unanimous,dev
+2026-W45__it:2678__it:2833,d,,같은배경,2: 글1은 METR의 앤트로픽 R&D 가속 평가 보고서· 글2는 앤트로픽 S-1/A의 RSI 위험 공시로 주체·행위가 다른 사건,llm_unanimous,dev
+2026-W45__it:2851__it:2912,d,,같은배경,2: 오픈AI CFO 발언과 메타 사장 발언은 주체가 다른 별개 발언· 중간선거 배경만 공유,llm_unanimous,dev
+2026-W45__it:2672__it:2935,d,,,1: 글1은 OpenStick 4G 동글로 홈 서버 운영· 글2는 Revolut의 자체 호스팅 GLM 제공으로 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3037__it:3045,d,,한영교차,2: Anthropic Claude 5.2 업그레이드와 구글 Gemini 4 Carbon 출시는 주체가 다른 별개 사건,llm_unanimous,dev
+2026-W46__it:3315__it:3376,d,,종합·가이드;같은배경,1: 글1은 주간 이슈 종합· 글2는 트럼프의 후임 추천이라는 단일 후속 사건,llm_unanimous,dev
+2026-W45__it:2559__it:2577,d,,한영교차,1: 글1은 앤트로픽·오픈AI 신모델명 포착 보도· 글2는 Heimstaden의 OpenAI 활용 사례로 무관,llm_unanimous,dev
+2026-W45__it:2704__it:2902,d,,,1: AMD·퓨리오사·망고부스트 MOU와 삼성 AI 안경 예약판매는 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3006__it:3096,d,,,1: 글1은 중국 AI 모델 성능 경쟁 동향 종합· 글2는 LG K-엑사원 2.5 API 무료 개방으로 서로 무관,llm_unanimous,dev
+2026-W46__it:3370__it:3380,d,,후속;같은배경,3: 글1은 사임 직전 과정 폭로· 글2는 CFO 충돌·후임 관련 새 사실로 다른 후속 보도,llm_unanimous,dev
+2026-W46__it:3147__it:3278,d,,,1: 구글 제미나이 메모리 요약 기능 도입과 닌텐도 DMCA 삭제 요청은 무관한 사건,llm_unanimous,dev
+2026-W46__it:3080__it:3183,d,,후속;같은배경,3: 글1은 IPO 계획 전달 후 철회(9일)· 글2는 수정 공모조건 제시·투자자 모집 착수(10일)로 뒤이은 다른 조치 ?,llm_unanimous,dev
+2026-W46__it:3068__it:3287,d,,,2: BMW 챗GPT 차량쇼핑 플러그인 출시와 MS 365 장애는 주체·사건이 무관,llm_unanimous,dev
+2026-W46__it:3118__it:3166,d,,같은회사_다른제품;한영교차,2: 글1은 길버트+토빈 CEO 인터뷰(고객 사례)· 글2는 오픈AI 비즈니스 허브 출시로 서로 다른 일,llm_unanimous,dev
+2026-W45__it:2706__it:2708,d,,같은배경,2: LGU+ 3분기 실적과 SKT 3분기 실적은 주체가 다른 별개 발표다,llm_unanimous,dev
+2026-W45__it:2536__it:2640,d,,,2: 오픈AI 챗GPT·코덱스 사용량 통합과 앤트로픽 내부 토큰 비용 보도는 주체가 다른 무관한 사건,llm_unanimous,dev
+2026-W46__it:3287__it:3429,d,,후속,3: MS 365 장애 발생 보도와 이후 완전 복구 발표·반응은 다른 시점의 후속 행위다.,human_confirmed_majority,dev
+2026-W45__it:2680__it:2746,d,,같은배경,1: 글1은 개인 개발자의 AI 개발 1년 회고· 글2는 앤트로픽 엔지니어의 X 글 경고로 서로 다른 사건,llm_unanimous,dev
+2026-W45__it:2635__it:2904,d,,,2: NC AI 배키 비전 3B 공개와 바이두 어니 5.5 공개는 주체·제품이 다른 무관한 사건,llm_unanimous,dev
+2026-W46__it:2949__it:3166,d,,,2: 앤트그룹 링 3.2 플래시 출시와 오픈AI 챗GPT 비즈니스 허브 출시는 무관한 사건,llm_unanimous,dev
+2026-W46__it:3252__it:3370,d,,후속;같은배경,3: 글1은 이사회의 해임 논의 착수· 글2는 해임 뒤 CFO 임시 CEO 선임과 갈등 사실을 새로 보도한 후속,llm_unanimous,dev
+2026-W45__it:2539__it:2647,d,,,2: 앤트로픽의 AI 판단 영향 연구와 MS·UC버클리의 코딩 비용 절감 도구는 주체가 다른 무관한 사건,llm_unanimous,dev
+2026-W45__it:2520__rp:The-PR-Agent/pr-agent,d,,글-영상-레포,2: OpenQodex 도구 소개와 PR-Agent 레포는 서로 다른 제품(PR-Agent는 Qodo 무료판 아님 명시),llm_unanimous,dev
+2026-W46__it:3273__it:3286,s,,한영교차,4: 둘 다 Google의 Gemini 4 Hydrogen 출시를 다루며 언어와 관점만 다름,human_confirmed_majority,dev
+2026-W46__it:3045__it:3284,d,,같은회사_다른제품,2: 글1은 11/13 Claude 서비스 오류 장애· 글2는 11/10 Fable·Mythos 5.2 모델 출시로 다른 사건,llm_unanimous,dev
+2026-W45__it:2796__it:2861,d,,후속;같은배경,3: 글1은 주민투표 결과· 글2는 선거 뒤 빅테크 주가 반응(시장 반응)으로 후속,llm_unanimous,dev
+2026-W46__it:3273__rp:NousResearch/hermes-agent,d,,글-영상-레포;한영교차,2: 구글 Gemini 4 Hydrogen 출시와 NousResearch Hermes Agent 레포는 주체·대상이 다름,llm_unanimous,dev
+2026-W46__it:3153__it:3430,d,,종합·가이드,1: 글1은 여러 단신 모음(해커톤 우승 등)· 글2는 젠슨 황 복귀 요구로 무관한 사건,llm_unanimous,dev
+2026-W46__it:2988__it:3044,d,,한영교차,1: 글1은 Paul Ford 글 관련 Three.js 실험 블로그· 글2는 raea 렌더링 엔진 소개로 서로 다른 사건,llm_unanimous,dev
+2026-W46__it:3153__it:3181,d,,종합·가이드,1: 글2는 여러 단신을 모은 게시판 기사이고· 글1은 IMD 디지털·AI 경쟁력 평가 결과 발표로 서로 무관함,llm_unanimous,dev
+2026-W46__it:3064__it:3307,d,,후속;같은배경,3: 글2는 텍사스 공청회 공고 보도(9일)· 글1은 12일 스페이스X 공식 발표와 애리조나 추가 투자 ?,llm_unanimous,dev
+2026-W46__it:3204__it:3215,s,,한영교차,4: 둘 다 구글 Gemini Decisions API(Gemini Decision 1) 출시를 다룸· 영문 블로그와 국내 소개글,llm_unanimous,dev
+2026-W46__it:2948__it:3060,d,,,2: 그래파이트의 챗봇 점유율 보고서와 앤트로픽의 과학자 AI 활용 보고서는 주체와 대상이 서로 다른 별개 사건,llm_unanimous,dev
+2026-W46__it:3148__rp:openai/codex,d,,한영교차;글-영상-레포,1: 앤트로픽 페이블 5.2 프롬프트 가이드 공개와 OpenAI Codex CLI 레포는 무관한 사건,llm_unanimous,dev
+2026-W46__it:2992__it:3315,d,,후속;같은배경,3: 글1은 트럼프의 후임 추천· 글2는 논란 뒤 엔비디아 침묵·정부 전망으로 서로 다른 후속 사건,llm_unanimous,dev
+2026-W46__it:2996__it:3004,d,,종합·가이드,1: 글1은 업스테이지 투자 등 단신 모음· 글2는 엔비디아 V플래시 공개로 서로 다른 사건,llm_unanimous,dev
+2026-W46__it:3229__it:3380,d,,,2: 엔비디아 CEO 사임 경위 보도와 바이트댄스 AI 에이전트 계획 보도는 주체가 서로 다른 무관한 사건,llm_unanimous,dev
+2026-W46__it:3153__it:3296,d,,종합·가이드,1: 글2는 여러 단신 모음이며 엘리스 B300 베타 개시는 앞부분에 보이지 않음· 서로 다른 사건,llm_unanimous,dev
+2026-W46__vd:LUKuCe3rcis__vd:k-hBhaO46v8,d,,종합·가이드,1: 글1은 Fable과 Opus 중 무엇을 고를지 다룬 모델 선택 가이드· 글2는 Fable 5.2 출시 발표 정리라 다름 ?,llm_unanimous,dev
+2026-W45__it:2853__it:2905,d,,후속;같은배경,3: 중간선거 뒤 기술주 폭락(시장 반응)과 민주당의 빅테크 조사·규제 추진은 서로 다른 후속 사건,llm_unanimous,dev
+2026-W45__it:2558__it:2700,d,,같은회사_다른제품,2: LG AI연구원 엑사원 넥서스 수상과 LG CNS 인도네시아 데이터센터 구축은 다른 계열사의 다른 사건,llm_unanimous,dev
+2026-W46__it:3273__it:3316,s,,한영교차,4: 구글의 제미나이 4 하이드로젠 출시를 다룬 같은 사건이며· 한국어 기사와 영문 공식 발표 인용이라는 차이뿐,llm_unanimous,dev
+2026-W45__it:2640__it:2771,d,,같은회사_다른제품,2: 오픈AI의 피에르 인수와 챗GPT·코덱스 사용량 통합은 서로 다른 발표,llm_unanimous,dev
+2026-W46__it:3084__it:3099,d,,후속;같은배경,3: 같은 스캔들의 다른 후속(주가 급락·투자자 지지 vs 주주 집단소송),llm_unanimous,dev
+2026-W46__it:3049__it:3221,d,,,2: 글1은 NYU·캘거리대의 가중치 삭제 연구· 글2는 노타의 터너리 양자화 모델 공개로 주체가 다른 별개 사건,llm_unanimous,dev
+2026-W45__it:2639__it:2698,d,,같은배경,2: 수정 S-1 3분기 실적 공개와 호주 개인 공모 추진은 IPO 흐름 속 다른 사건,llm_unanimous,dev
+2026-W46__it:3149__it:3316,d,,같은회사_다른제품,2: 구글의 서로 다른 제품(제미나이 4 하이드로젠 vs 제미나이 로보틱스 2.5) 발표,llm_unanimous,dev
+2026-W46__it:3099__it:3380,d,,후속;같은배경,3: 글1은 사임 과정 새 증언 보도· 글2는 불륜 인정 뒤 주가 급락·투자자 반응으로 서로 다른 후속,llm_unanimous,dev
+2026-W46__it:3132__it:3134,d,,,2: Val Town 서비스 종료와 Vercel agent-desktop 출시는 주체가 다른 무관한 사건,llm_unanimous,dev
+2026-W46__it:3318__it:3371,d,,같은배경,2: 말레이시아의 메가스피드 칩 재수출 조사와 미국 상무부의 해외 GPU 임대 규제 추진은 서로 다른 사건,llm_unanimous,dev
+2026-W46__it:3216__it:3274,d,,,2: 구글 Antigravity Orchestrator 추가와 AWS 공식 에뮬레이터 공개는 주체·대상이 다른 무관한 사건,llm_unanimous,dev
+2026-W46__it:3175__it:3182,d,,후속,3: 글1은 스캔들·스파이 의혹 해설· 글2는 그 뒤 주가 급락이라는 시장 반응이 중심인 후속 보도,llm_unanimous,dev
+2026-W45__it:2520__rp:anthropics/claude-code,d,,글-영상-레포,2: OpenQodex 코드리뷰 도구 소개와 Claude Code 레포는 서로 다른 제품,llm_unanimous,dev
+2026-W46__it:3366__it:3371,d,,후속;같은배경,3: 메가스피드 의혹 뒤 재무장관 비판과 말레이시아 조사· 서로 다른 주체의 후속 조치,llm_unanimous,dev
+2026-W45__it:2811__it:2888,s,,재게재·번역;한영교차,4: 같은 Gemini Omni 1.2 Flash 출시 발표· geeknews가 deepmind 원문을 재게재,llm_unanimous,dev
+2026-W46__it:3377__rp:openai/codex,d,,글-영상-레포,2: 스페이스X 그록 이매진팀 해고와 오픈AI Codex CLI 레포는 주체·대상이 다름,llm_unanimous,dev
+2026-W46__it:2992__it:3321,d,,같은배경,3: 글1은 11/12 황 CEO 사임 발표· 글2는 그 전 논란 속 행사 침묵·정부 입장으로 다른 사건,llm_unanimous,dev
+2026-W46__it:3078__it:3314,d,,,1: 글1은 크라우드웍스·인핸스 제조 AI 협력· 글2는 AI 컴플라이언스 도서 소개로 서로 무관,llm_unanimous,dev
+2026-W45__it:2577__it:2913,d,,한영교차,1: 하임스타덴의 OpenAI 활용 사례와 AI 카툰 연재물로 서로 무관한 글,llm_unanimous,dev
+2026-W46__it:3176__it:3367,d,,후속;같은배경,3: 글1은 황의 PR업체 고용이라는 새 사실 보도· 글2는 사임 뒤 직원들의 복귀 요구로 서로 다른 후속이다,llm_unanimous,dev
+2026-W46__it:3096__it:3246,d,,종합·가이드;같은배경,1: 글2는 중국 AI 여러 모델을 다룬 종합 글이고· 글1은 알리바바 큐원4 맥스 프리뷰 출시 단일 사건이다,llm_unanimous,dev
+2026-W46__it:3183__it:3255,s,,같은배경,4: 둘 다 앤트로픽이 10일 로드쇼·공모 착수한 일· 한쪽은 설명 영상· 한쪽은 공모 조건 중심 ?,human_confirmed_majority,dev
+2026-W46__it:3175__it:3321,d,,후속;같은배경,3: 글1은 의혹 속 이틀간 주가 급락이고· 글2는 이후 황 CEO의 사임 발표로 별개의 후속 사건이다,llm_unanimous,dev
+2026-W46__it:3022__it:3176,d,,후속;같은배경,3: 글1은 와이어드의 PR업체 고용 새 사실 보도· 글2는 황의 불륜 인정·사과로 후속 관계,llm_unanimous,dev
+2026-W46__it:3061__it:3097,d,,같은회사_다른제품,2: 모델 출시 발표와 같은 날 별도 기술 보고서(전자기기 설계 사례)는 서로 다른 발표 ?,human_confirmed_majority,dev
+2026-W46__it:3159__it:3381,d,,같은배경,2: 엔스케일 IPO 연기 검토와 아모데이 컴퓨팅 수요 발언은 주체가 다른 별개 사건· 같은 AI 인프라 투자 흐름,llm_unanimous,dev
+2026-W46__it:3166__it:3400,s,,재게재·번역,4: 둘 다 OpenAI의 ChatGPT 비즈니스 허브·에이전트 베타 출시· 공식글 번역 대 기사,llm_unanimous,dev
+2026-W45__it:2762__it:2936,d,,한영교차,1: MaxxBench 벤치마크 공개와 브록먼의 WSJ 콘퍼런스 발언은 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3080__it:3239,d,,같은배경,1: 글1은 IPO 초과청약·지수편입 수요 전망· 글2는 IPO 계획 자료 전달 후 철회로 서로 다른 사건,llm_unanimous,dev
+2026-W45__it:2609__it:2862,d,,,2: 오픈AI GPT-6 사이버 출시와 카르파시 해커튜브 개발은 주체·대상이 다른 무관한 사건,llm_unanimous,dev
+2026-W46__it:3321__it:3376,d,,종합·가이드,1: 글2는 주간 이슈트렌드 종합 기사· 글1은 젠슨 황 사임 단일 사건,llm_unanimous,dev
+2026-W46__it:2996__vd:k-hBhaO46v8,d,,,1: 엔비디아 V플래시 공개와 Anthropic Claude Fable 5.2 공개는 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3071__it:3315,d,,,1: 소프트뱅크 미국 데이터센터 사업 재검토와 엔비디아 후임 CEO 추천은 서로 무관한 사건,llm_unanimous,dev
+2026-W45__it:2551__vd:6slamFlG96Q,d,,글-영상-레포,1: 글1은 Greptile 공동창업자의 코드 리뷰 에이전트 제작 강연 영상· 글2는 코그니션의 FrontierCode 2.0 벤치마크 공개로 서로 다른 사건,llm_unanimous,dev
+2026-W45__it:2618__it:2832,d,,같은배경,2: 오픈AI 데이터센터 명칭 변경과 엔비디아 전화국 전환은 주체가 다른 별개 사건,llm_unanimous,dev
+2026-W46__it:3097__vd:k-hBhaO46v8,s,,글-영상-레포,4: 둘 다 Anthropic의 Fable 5.2·Mythos 5.2 공개를 다루며· 영상 정리와 기사라는 형식 차이뿐,llm_unanimous,dev
+2026-W46__it:3071__it:3182,d,,,1: 글1은 젠슨 황 스캔들·AI 첩보전 해설· 글2는 소프트뱅크 미국 데이터센터 재검토로 무관,llm_unanimous,dev
+2026-W46__it:3022__it:3387,d,,후속;같은배경,3: 글2는 11/8 황 사과·CEO 유지 발표· 글1은 이후 퇴임과 그 영향을 다룬 다른 사건,llm_unanimous,dev
+2026-W45__it:2899__vd:hRhjL6BsxTU,d,,,1: 글1은 codecentric EXACT 코딩 인터뷰 소개· 글2는 Google의 낡은 TODO가 에이전트 비용 늘린다는 글로 무관,llm_unanimous,dev
+2026-W46__it:3096__vd:k-hBhaO46v8,d,,종합·가이드;글-영상-레포,1: 글1은 중국 AI 모델들의 성능 주장 종합· 글2는 Anthropic Fable 5.2 출시 영상으로 서로 다른 사건,llm_unanimous,dev
+2026-W45__it:2844__it:2916,d,,,1: 챗GPT 독살 계획 소송과 MS-오라클 서버 계약 종료는 서로 무관한 사건,llm_unanimous,dev
+2026-W45__it:2490__it:2610,d,,같은회사_다른제품,2: 딥시크 크리에이터 모드(플러그인 제작) 대 슈퍼 에이전트 기술문서· 같은 회사 다른 발표,llm_unanimous,dev
+2026-W46__it:3176__it:3315,d,,후속;같은배경,3: 글1은 트럼프의 후임 추천·후임 물색· 글2는 PR업체 고용이라는 새 사실 보도로 서로 다른 후속,llm_unanimous,dev
+2026-W46__it:3253__it:3264,d,,한영교차,1: 글1은 OpenAI의 ChatGPT Wallet 출시· 글2는 AI 도입 관련 서평으로 서로 무관,llm_unanimous,dev
+2026-W45__it:2551__vd:IGTdL4IPLq8,d,,글-영상-레포,2: 코그니션 프론티어코드 2.0 벤치마크 공개 대 Claude Code 검토 워크플로 영상· 주체·대상 다름,llm_unanimous,dev
+2026-W46__it:3288__it:3316,s,,,4: 12일 구글 하이드로젠 출시와 검색 적용은 같은 날 같은 출시· 검색 측면 강조 차이 ?,llm_unanimous,dev
+2026-W45__it:2494__it:2554,d,,,2: SETI·브레이크스루 리슨의 망원경 AI 에이전트 도입과 MIT의 스웜 텔레파시 개발로 주체·대상이 다른 무관한 사건,llm_unanimous,dev
+2026-W45__it:2683__it:2841,d,,같은배경,1: 중국 H200 수입 제한 보도 vs 오픈AI의 수출규제 발언 자제 보도· 다른 사건,llm_unanimous,dev
+2026-W45__it:2685__it:2768,d,,,2: 애플 직원 AI 예산 삭감과 ECJ 법무관의 제미나이 저작권 의견은 무관한 사건,llm_unanimous,dev
+2026-W46__it:3182__it:3366,d,,같은배경,2: 글1은 베선트의 메가스피드 제재 지연 비판· 글2는 젠슨 황 스캔들과 첩보전 해설로 서로 다른 사건,llm_unanimous,dev
+2026-W46__it:3204__rp:The-PR-Agent/pr-agent,d,,글-영상-레포,1: PR Agent 오픈소스 레포와 Google Gemini Decisions API 출시는 서로 무관한 사건,llm_unanimous,dev
+2026-W45__it:2700__it:2717,d,,,2: LG 엑사원 넥서스 수상과 세미애널리시스 GDPx 벤치마크 공개는 주체·대상이 다른 무관한 사건,llm_unanimous,dev
+2026-W45__it:2674__it:2862,d,,같은회사_다른제품,2: OpenAI 버그 바운티 보상금 인상과 GPT-6 사이버 모델 출시는 같은 회사의 다른 발표,llm_unanimous,dev
+2026-W46__it:3148__vd:LUKuCe3rcis,d,,종합·가이드;같은회사_다른제품,1: 글1은 Theo 영상과 공식 모델선택 가이드(11.09)를 엮은 정리· 글2는 10일 프롬프트 가이드 공개로 사건이 다름 ?,llm_unanimous,dev
+2026-W45__it:2610__vd:ra5WyQ-hKN4,d,,글-영상-레포,2: 딥시크 크리에이터 모드 공개 대 Grok Bot·Claude Code 활용 영상· 주체·대상 무관,llm_unanimous,dev
+2026-W46__it:3008__vd:fq8GI-7bjgc,d,,,1: 엔비디아 긴 문맥 연구 발표와 Matt Pocock 홈 레포 패턴 영상은 서로 무관한 사건,llm_unanimous,dev
+2026-W46__it:3375__vd:AYCGbCxXHMU,d,,같은회사_다른제품,2: 같은 OpenAI의 서로 다른 발표(Codex 6주 사내 실험 대 챗GPT 월렛 출시),llm_unanimous,dev
+2026-W45__it:2749__it:2831,s,,한영교차,4: 리커시브 인텔리전스의 Ripple-65B Preview 공개라는 같은 출시를 매체만 달리해 다룬 글,llm_unanimous,dev
+2026-W46__it:3174__it:3420,d,,후속;같은배경,3: 글1은 앨리스 황 칩 공급 의혹 보도· 글2는 사임·규제 뒤 중국 데이터센터 사업 위기 분석으로 다른 사건,llm_unanimous,dev
+2026-W45__it:2843__it:2955,d,,같은배경,2: 엔비디아의 동남아 칩 추적 강화와 문샷AI의 유럽 GPU 임대 추진은 주체가 다른 별개 사건· 수출규제 우회라는 배경만 같음,llm_unanimous,dev
+2026-W46__it:3206__rp:vercel-labs/agent-browser,d,,글-영상-레포,2: OpenMAIC 교육 플랫폼과 Vercel agent-browser는 서로 무관한 다른 제품,llm_unanimous,dev
+2026-W46__it:3061__it:3148,d,,같은회사_다른제품,2: 같은 앤트로픽 페이블 5.2 관련이나 프롬프트 가이드 공개(10일)와 하드웨어 설계 보고서(9일)는 다른 발표,llm_unanimous,dev
