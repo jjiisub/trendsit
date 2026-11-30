@@ -80,11 +80,11 @@ done
 # A9 줄 수·함수 길이(verify_s5 B4 방식)·grep(C-11, 3.4)
 a9() {
   local n bad=""
-  n=$(wc -l <site_src/build.py); [ "$n" -le 700 ] || bad="$bad build.py $n줄"
-  n=$(wc -l <site_src/build_runs.py); [ "$n" -le 500 ] || bad="$bad build_runs.py $n줄"
-  n=$(wc -l <trendsit/export.py); [ "$n" -le 350 ] || bad="$bad export.py $n줄"
-  n=$(wc -l <trendsit/export_runs.py); [ "$n" -le 500 ] || bad="$bad export_runs.py $n줄"
-  n=$(wc -l <site_src/check.py); [ "$n" -le 480 ] || bad="$bad check.py $n줄"
+  n=$(wc -l <site_src/build.py); [ "$n" -le 700 ] || bad="$bad build.py ${n}줄"
+  n=$(wc -l <site_src/build_runs.py); [ "$n" -le 500 ] || bad="$bad build_runs.py ${n}줄"
+  n=$(wc -l <trendsit/export.py); [ "$n" -le 350 ] || bad="$bad export.py ${n}줄"
+  n=$(wc -l <trendsit/export_runs.py); [ "$n" -le 500 ] || bad="$bad export_runs.py ${n}줄"
+  n=$(wc -l <site_src/check.py); [ "$n" -le 480 ] || bad="$bad check.py ${n}줄"
   local longfn
   longfn=$(uv run --quiet python - <<'PY'
 import ast

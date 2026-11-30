@@ -373,8 +373,7 @@ def check_count(t):
 
 def check_badge(t, href):
     """확인 필요는 개수 있는 배지 하나로(홈·토픽·레포 같은 .check 표기, U1-F4). 위치가 있으면 모음(#chk-list)으로 링크."""
-    n = check_count(t)
-    if n:
+    if n := check_count(t):
         return f'<a class="check" href="{href}">확인 필요 {n}곳</a>'
     return '<span class="check">확인 필요</span>' if t.get("has_check") else ""
 
