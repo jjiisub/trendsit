@@ -135,3 +135,65 @@ def test_bench_score_and_metrics(tmp_path):
     assert cb.weighted_prf(sc["rows"], {"auto": 3.0, "judge": 1.0})[0] == 0.25
     lo, hi = cb.wilson(9, 10)
     assert 0.55 < lo < 0.6 and 0.98 < hi < 0.99
+
+
+# ---------- 후속 2: border 쌍의 같은 사건 지시문 범위(K6·K7), 장부 키 고르기 ----------
+def test_uses_auto_role_scopes():
+    from trendsit.brief.cluster import uses_auto_role
+
+    ko1, ko2, en, vid = m("it:1"), m("it:2", "geeknews"), m("it:3", "simonw"), m("vd:A", "techbridge", "video")
+    en.title = "Introducing X"
+    ko1.title, ko2.title, vid.title = "엑스 공개", "엑스 출시", "엑스 영상"
+
+    def p(a, b, via):
+        return Pair(a.key, b.key, 0.7, a.channel != b.channel, route="decide", via=via)
+
+    assert uses_auto_role(p(ko1, ko2, "auto"), ko1, ko2)  # auto 구간은 항상
+    assert not uses_auto_role(p(ko1, ko2, "border"), ko1, ko2)  # 기본 none
+    assert not uses_auto_role(p(ko1, ko2, "border"), ko1, ko2, "same_source")  # 매체 다름
+    assert uses_auto_role(p(ko1, ko2, "border"), ko1, ko2, "same_form")
+    assert not uses_auto_role(p(ko1, en, "border"), ko1, en, "same_form")  # 한영 교차는 기존 지시문
+    assert not uses_auto_role(p(ko1, vid, "border"), ko1, vid, "same_form")  # 글↔영상 교차
+    assert uses_auto_role(p(ko1, en, "border"), ko1, en, "all")
+    assert not uses_auto_role(p(ko1, ko2, "name"), ko1, ko2, "same_form")
+    assert uses_auto_role(p(ko1, ko2, "name"), ko1, ko2, "same_form", with_name=True)
+
+
+def test_run_decides_border_scope_routes_to_auto_decider():
+    a, b = m("it:1"), m("it:2")
+    a.title, b.title = "가", "나"
+    ms = {a.key: a, b.key: b}
+    pr = Pair(a.key, b.key, 0.7, False, route="decide", via="border")
+    used = []
+
+    def mk(name):
+        def f(inp):
+            used.append((name, inp.a.text.startswith("날짜")))
+            return DecideAnswer(reason="r", same=False, confidence=0.9, log="l"), None
+        return f
+
+    run_decides([pr], ms, mk("main"), 60, auto_decider=mk("auto"), auto_with_date=True, border_scope="same_form")
+    assert used == [("auto", True)]
+
+
+def test_decide_event_v2_role_loads_and_config_accepts_it():
+    from trendsit.core.role import lint_body, load_role
+
+    role = load_role("decide_event_v2", config.load("models.yaml"))
+    assert not lint_body("roles/decide_event_v2.md", role.body)
+    c = cfg_with(decide={"auto_role": "decide_event_v2", "auto_role_border": "same_form", "auto_role_name": True})
+    assert c.cluster.decide.auto_role == "decide_event_v2"
+    assert CFG.cluster.decide.auto_role_border == "none" and CFG.cluster.decide.auto_role_name is False
+
+
+def test_pick_key_weighted_policy():
+    from eval.cluster_bench import pick_key
+
+    pol = {"mode": "weighted", "weights": {"main": 1, "temp": 4}, "caps": {"main": 5.0, "temp": 8.0},
+           "since": {"main_usd": 3.0, "temp_usd": 0.0}}
+    assert pick_key({"main_usd": 3.0, "temp_usd": 0.0, "policy": pol}) == "temp"  # 동률이면 임시 키
+    assert pick_key({"main_usd": 3.0, "temp_usd": 0.5, "policy": pol}) == "main"  # 0/1 < 0.5/4
+    assert pick_key({"main_usd": 3.2, "temp_usd": 0.5, "policy": pol}) == "temp"  # 0.2/1 > 0.5/4
+    assert pick_key({"main_usd": 5.0, "temp_usd": 0.5, "policy": pol}) == "temp"  # 주 키 상한
+    assert pick_key({"main_usd": 5.0, "temp_usd": 8.0, "policy": pol}) is None
+    assert pick_key({"main_usd": 1.0, "temp_usd": 0.0}) == "main"  # policy 없음: 주 키 먼저

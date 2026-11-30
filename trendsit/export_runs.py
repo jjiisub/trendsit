@@ -178,7 +178,7 @@ def _s_normalize(db: DB, by: dict[str, list[Any]], rid: str) -> dict[str, Any] |
 
 
 def _s_cluster(db: DB, by: dict[str, list[Any]], rid: str, dur: dict[str, Any], cost: dict[str, Any]) -> dict[str, Any] | None:
-    cl, dec = by["cluster"], sorted(by.get("decide", []) + by.get("decide_event", []), key=lambda s: s["seq"])
+    cl, dec = by["cluster"], sorted(by.get("decide", []) + by.get("decide_event", []) + by.get("decide_event_v2", []), key=lambda s: s["seq"])
     llm = [s for s in dec if s["kind"] == "llm"]
     att = sum(bool(s["attention"]) for s in dec)
     pairs = [[_title(db, p["a"]), _title(db, p["b"]), "같음" if p["answer"] else "다름", p["reason"] or "", f"{p['confidence'] or 0:.2f}"]

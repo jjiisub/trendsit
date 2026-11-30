@@ -176,6 +176,8 @@ class Variant:
     name: str
     decider: str = "run"  # run / <모델>:<역할>
     decider_auto: str | None = None  # auto 구간에서 decide로 보낸 쌍(via=auto)만 다른 판정 출처로
+    border_event: str = "none"  # border 쌍(via=border)도 decider_auto로: none / same_source / same_form(교차 제외) / all
+    event_name: bool = False  # 이름 공유 경로(via=name) 쌍에도 border_event 규칙
     cap: int | None = 60  # 주당 decide 상한(별칭 decide 몫을 뺀다). None = 상한 없음
     order: str = "sim"  # sim / name_first / near_date
     routing: str = "v0"  # v0 / k2(이름 충돌 분리 + 날짜 조건 + 이름 공유 경로 넓힘)
@@ -224,6 +226,18 @@ VARIANTS: dict[str, Variant] = {v.name: v for v in [
             note="K5 구조를 Claude Haiku 판정으로"),
     Variant("K5k2", decider="qwen:decide", decider_auto="qwen:decide_event", cap=None, auto_route="all",
             routing="k2", note="K5 + K2 이름 충돌·날짜 조건(호출 7% 감소)"),
+    Variant("K6", decider="qwen:decide", decider_auto="qwen:decide_event", cap=300, auto_route="all",
+            border_event="same_source", note="K5 + border 구간 같은 매체 쌍도 같은 사건 지시문"),
+    Variant("K7", decider="qwen:decide", decider_auto="qwen:decide_event", cap=300, auto_route="all",
+            border_event="same_form", note="K5 + border 구간에서 교차(채널·언어가 다른) 쌍만 기존 지시문"),
+    Variant("K7all", decider="qwen:decide", decider_auto="qwen:decide_event", cap=300, auto_route="all",
+            border_event="all", note="K5 + border 구간 전부 같은 사건 지시문"),
+    Variant("K6n", decider="qwen:decide", decider_auto="qwen:decide_event", cap=300, auto_route="all",
+            border_event="same_source", event_name=True, note="K6 + 이름 공유 경로도"),
+    Variant("K7n", decider="qwen:decide", decider_auto="qwen:decide_event", cap=300, auto_route="all",
+            border_event="same_form", event_name=True, note="K7 + 이름 공유 경로도"),
+    Variant("K7n_v2", decider="qwen:decide", decider_auto="qwen:decide_event_v2", cap=300, auto_route="all",
+            border_event="same_form", event_name=True, note="최종 권고(후속 2): K7n + 지시문 v2"),
     Variant("K4", republish=True, note="K4 재게재 근접 중복 선제 병합 + 기준선"),
 ]}
 
@@ -332,6 +346,13 @@ def append_answer(decider: str, rec: dict[str, Any], root: Path = DECIDE_DIR) ->
 
 
 # ---------- 한 주 묶기 ----------
+def use_auto_decider(p: Any, v: Variant, wd: WeekData) -> bool:
+    """이 쌍을 decider_auto(같은 사건 지시문)로 판정하나. 운영 코드 trendsit.brief.cluster.uses_auto_role과 같은 규칙."""
+    from trendsit.brief.cluster import uses_auto_role
+
+    return uses_auto_role(p, wd.members[p.a], wd.members[p.b], v.border_event, v.event_name)
+
+
 def variant_cfg(cfg: Any, v: Variant) -> Any:
     """변형의 문턱·확신 덮기를 반영한 BriefConfig 사본(agglomerate가 읽는 값)."""
     cl_ = cfg.cluster
@@ -375,7 +396,7 @@ def run_week(wd: WeekData, v: Variant, cfg: Any, answers: dict[tuple[str, str, s
                 continue
             p.decided, p.same, p.confidence, p.reason = True, ans[0], ans[1], ans[2]
         else:
-            src = answers_auto if (answers_auto is not None and p.via == "auto") else answers
+            src = answers_auto if (answers_auto is not None and use_auto_decider(p, v, wd)) else answers
             r = (src or {}).get((wd.week, *k))
             if r is None:
                 missing += 1
@@ -537,6 +558,21 @@ class SpendCap(Exception):
     pass
 
 
+def pick_key(d: dict[str, Any]) -> str | None:
+    """장부 policy를 따른 키: weighted면 (since 이후 사용액 / 가중치)가 작은 키, 상한에 닿은 키는 뺀다.
+    policy가 없으면 주 키를 먼저 쓰고 상한이면 임시 키(121 0장 원안). 둘 다 상한이면 None."""
+    pol = d.get("policy") or {}
+    caps = pol.get("caps") or SPEND_CAP
+    open_ = [k for k in ("main", "temp") if d.get(f"{k}_usd", 0.0) < caps.get(k, SPEND_CAP[k])]
+    if not open_:
+        return None
+    if pol.get("mode") != "weighted":
+        return open_[0]
+    w, since = pol.get("weights") or {}, pol.get("since") or {}
+    used = {k: d.get(f"{k}_usd", 0.0) - since.get(f"{k}_usd", 0.0) for k in open_}
+    return min(open_, key=lambda k: (used[k] / max(w.get(k, 1), 1e-9), k != "temp"))
+
+
 def make_caller(decider: str) -> Callable[[str, str], tuple[dict[str, Any], float, int, int]]:
     """(system, user) → (답 dict, 비용, 입력 토큰, 출력 토큰). 키 값은 다루기만 하고 남기지 않는다."""
     from trendsit.core.artifacts_brief import DecideAnswer
@@ -578,11 +614,10 @@ def make_caller(decider: str) -> Callable[[str, str], tuple[dict[str, Any], floa
         client = Qwen(spec.id, temperature=0.0, api_key=key)
 
         def call(system: str, user: str) -> tuple[dict[str, Any], float, int, int]:
-            d = _spend_read()
-            if state["key"] == "main" and d.get("main_usd", 0) >= SPEND_CAP["main"]:
-                state["key"] = "temp"
-            if state["key"] == "temp" and d.get("temp_usd", 0) >= SPEND_CAP["temp"]:
-                raise SpendCap("OpenRouter 상한 도달(주 5, 임시 8달러)")
+            with _LOCK:  # 키 고르기와 호출 전 상한 확인(장부 policy)
+                state["key"] = pick_key(_spend_read())
+            if state["key"] is None:
+                raise SpendCap("OpenRouter 상한 도달(장부 policy.caps)")
             try:
                 rep = client.call(system, user, schema)
             except lc.ClientError as e:
@@ -631,7 +666,7 @@ def fill(weeks: dict[str, WeekData], decider: str, variants: list[Variant], cfg:
             return
         wk, p = item
         wd = weeks[wk]
-        inp = cl.decide_input(p, wd.members, with_date=role_name == "decide_event")
+        inp = cl.decide_input(p, wd.members, with_date=role_name.startswith("decide_event"))
         system, user, role = role_messages(role_name, inp)
         t0 = time.time()
         rec = {"week": wk, "a": min(p.a, p.b), "b": max(p.a, p.b), "sim": p.sim, "decider": decider,
@@ -753,7 +788,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--snapshot", type=Path, default=None, help="기본: <data-root>/eval/snapshots/same_event_v1_dev/pairs.jsonl")
     ap.add_argument("--data-root", type=Path, default=DATA_ROOT, help="DB·스냅숏이 있는 저장소(읽기만)")
     ap.add_argument("--db", type=Path, default=None)
-    ap.add_argument("--variants", default="K0,K1,K3,K2s,K2a3,K4,K5,K5+cap=300,K5k2",
+    ap.add_argument("--variants", default="K0,K1,K3,K2s,K2a3,K4,K5,K5+cap=300,K5k2,K6,K7,K7n,K7n_v2",
                     help="쉼표로 나눈 변형. 변형 안의 덮기는 +키=값(예: K5+cap=300+cannot_conf=0.7)")
     ap.add_argument("--decider", default="haiku:decide")
     ap.add_argument("--workers", type=int, default=8)

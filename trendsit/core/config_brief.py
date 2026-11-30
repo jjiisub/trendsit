@@ -41,8 +41,11 @@ class DecideCfg(_Strict):
     min_confidence: float = Field(ge=0, le=1)
     # 기말 레인 C(묶기 고도화). 기본값은 이전 동작 그대로
     cannot_min_confidence: float | None = Field(default=None, ge=0, le=1)  # 다르다(cannot-link)의 확신 문턱. None = min_confidence
-    role: Literal["decide", "decide_event"] = "decide"  # decide_event: 같은 사건 기준 지시문 + 날짜·매체 입력
-    auto_role: Literal["decide", "decide_event"] | None = None  # auto 구간에서 넘어온 쌍(auto_route)의 역할. None = role
+    role: Literal["decide", "decide_event", "decide_event_v2"] = "decide"  # decide_event: 같은 사건 기준 지시문 + 날짜·매체 입력
+    auto_role: Literal["decide", "decide_event", "decide_event_v2"] | None = None  # auto 구간에서 넘어온 쌍(auto_route)의 역할. None = role
+    # border 구간(border~auto) 쌍 중 auto_role로 판정할 범위: none / same_source(같은 매체) / same_form(채널·언어 같음) / all
+    auto_role_border: Literal["none", "same_source", "same_form", "all"] = "none"
+    auto_role_name: bool = False  # 이름 공유 경로(name_border~border) 쌍에도 같은 범위 규칙을 쓴다
 
 
 class PastCfg(_Strict):

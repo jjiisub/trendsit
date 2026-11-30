@@ -190,6 +190,26 @@ def assign_route(p: Pair, ma: Member, mb: Member, cfg: BriefConfig) -> None:
         p.route, p.via = "decide", "name"
 
 
+def _lang(m: Member) -> str:
+    return "ko" if any("\uac00" <= ch <= "\ud7a3" for ch in (m.title or "")) else "en"
+
+
+def uses_auto_role(p: Pair, ma: Member, mb: Member, border_scope: str = "none", with_name: bool = False) -> bool:
+    """auto_role(같은 사건 지시문)로 판정할 쌍. via=auto는 항상, via=border(with_name이면 via=name도)는 border_scope에 따라:
+    same_source = 같은 매체 쌍, same_form = 채널·언어가 같은 쌍(한영·글↔영상·레포 교차는 기존 지시문), all = 전부."""
+    if p.via == "auto":
+        return True
+    if p.via not in (("border", "name") if with_name else ("border",)) or border_scope == "none":
+        return False
+    if border_scope == "all":
+        return True
+    if border_scope == "same_source":
+        return _site(ma) == _site(mb)
+    if border_scope == "same_form":
+        return ma.channel == mb.channel and _lang(ma) == _lang(mb)
+    raise ValueError(border_scope)
+
+
 def _doc(m: Member, with_date: bool = False) -> Document:
     lines = [f"요약: {m.summary or m.line}", f"등장 이름: {', '.join(m.entities[:12])}", f"키워드: {', '.join(m.keywords)}"]
     if with_date:  # decide_event 지시문(같은 사건 기준)은 날짜·매체를 판정 근거로 쓴다
@@ -204,15 +224,16 @@ def decide_input(pair: Pair, members: dict[str, Member], with_date: bool = False
 
 
 def run_decides(pairs: list[Pair], members: dict[str, Member], decider: Decider | None, cap: int,
-                with_date: bool = False, auto_decider: Decider | None = None, auto_with_date: bool = False
-                ) -> tuple[int, int]:
+                with_date: bool = False, auto_decider: Decider | None = None, auto_with_date: bool = False,
+                border_scope: str = "none", with_name: bool = False) -> tuple[int, int]:
     """decide 후보를 유사도 높은 순으로 cap개까지. 못 부른 것은 묶지 않는다(실패 대체와 같음).
     with_date: 입력 문서에 날짜·매체 줄을 넣는다(decide_event 역할). auto_decider: auto 구간에서 넘어온 쌍(via=auto)에만
-    쓰는 판정(brief.yaml cluster.decide.auto_role)."""
+    쓰는 판정(brief.yaml cluster.decide.auto_role). border_scope: border 쌍 중 auto_decider로 보낼 범위(uses_auto_role)."""
     todo = sorted([p for p in pairs if p.route == "decide"], key=lambda p: -p.sim)
     calls = 0
     for p in todo[:cap]:
-        dec, wd = (auto_decider, auto_with_date) if (auto_decider is not None and p.via == "auto") else (decider, with_date)
+        use_auto = auto_decider is not None and uses_auto_role(p, members[p.a], members[p.b], border_scope, with_name)
+        dec, wd = (auto_decider, auto_with_date) if use_auto else (decider, with_date)
         if dec is None:
             break
         res = dec(decide_input(p, members, wd))
@@ -334,8 +355,9 @@ def cluster_week(db: DB, ev: WeekEvidence, aliases: AliasTable, cfg: BriefConfig
     pairs, sims = build_pairs(members, vecs, aliases, cfg)
     cap = max(0, cfg.cluster.decide.max_calls_per_week - alias_decide_calls)
     dc = cfg.cluster.decide
-    calls, capped = run_decides(pairs, members, decider, cap, with_date=dc.role == "decide_event",
-                                auto_decider=auto_decider, auto_with_date=(dc.auto_role or dc.role) == "decide_event")
+    calls, capped = run_decides(pairs, members, decider, cap, with_date=dc.role.startswith("decide_event"),
+                                auto_decider=auto_decider, auto_with_date=(dc.auto_role or dc.role).startswith("decide_event"),
+                                border_scope=dc.auto_role_border, with_name=dc.auto_role_name)
     clusters, blocked = agglomerate(members, pairs, sims, cfg)
     clusters = finalize(clusters, members, aliases, set(cfg.cluster.broad_keywords))
     match_past(clusters, members, vecs, past_topics(db, ev.week, cfg.cluster.past.weeks_back, embedder.model_id),
