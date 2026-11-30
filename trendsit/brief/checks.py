@@ -13,7 +13,7 @@ from typing import Any
 from ..core.artifacts_brief import Issue, TopicPage
 from ..core.artifacts_text import figures
 from ..core.config_brief import BriefConfig
-from ..core.numbers import number_values, same
+from ..core.numbers import extra_values, number_tokens, number_values, same
 from ..core.style import EVAL_ENDINGS, EVAL_WORDS, ends_as_sentence, is_haeyo
 from .evidence import EvidenceItem
 
@@ -22,8 +22,10 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 REF = re.compile(r"(?:it|og|vd|rp|sl):[\w./#@:-]+")
 _SENT = re.compile(r"(?<!\b[A-Za-z]\.)(?<!\b[A-Za-z]{2}\.)(?<!\b[A-Za-z]{3}\.)(?<=[.!?])\s+")  # 006-A3-2: "보다 "·"위한다 "에서 안 쪼개짐(fulltext.sentences와 맞춤). 007-A2-3: 1~3자 라틴 약어(vs.·U.S.·Inc. 등) 뒤에서도 안 쪼갬
 UNIT_WORDS = ("%", "퍼센트", "포인트", "밀리초", "초", "달러", "원", "배", "분기", "시간", "개월", "분", "개", "명", "회", "건")
-_ASCII_UNIT = re.compile(r"(?<![\d.,A-Za-z])(\d+(?:\.\d+)?)(ms|[KMBT])(?![A-Za-z])")
-_CURRENCY = re.compile(r"[$₩€£]\s?(\d+(?:\.\d+)?)")
+_ASCII_UNIT = re.compile(r"(?<![\d.,A-Za-z_-])(\d+(?:\.\d+)?)(ms|[KMBT])(?![A-Za-z])")  # 'Qwen3.5-0.8B' 같은 모델명 속 nB는 뺌
+_CURRENCY = re.compile(r"[$₩€£]\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")  # '$5,000'은 5가 아니라 5,000
+_KO_FRACTION = re.compile(r"(?<![\d.])(\d+)\s?분의\s?(\d+)(?![\d.])")  # '5분의 1' = 0.2(one-fifth)
+_DATE_YM = re.compile(r"(?:19|20)\d\d\.(?:0?[1-9]|1[0-2])")  # '2026.9' 같은 연.월 표기는 소수가 아님
 _KO_UNIT = re.compile(r"(?<![\d.,])(\d+)\s?([가-힣%]+)")
 
 
@@ -241,37 +243,48 @@ def _ev_text(ids: list[str], pack: dict[str, list[EvidenceItem]]) -> str:
     return " ".join(out)
 
 
+def _near(v: float, toks: list[tuple[float, str]]) -> str:
+    """근거의 가까운 값 3개를 근거 표기 그대로(지수 표기 1.8e+09를 힌트로 주면 수정자가 그대로 옮긴다, 표본 B33)."""
+    return ", ".join(list(dict.fromkeys(raw for _w, raw in sorted(toks, key=lambda t: abs(t[0] - v))))[:3])
+
+
 def _numbers_ok(text: str, ids: list[str], pack: dict[str, list[EvidenceItem]],
                 with_units: bool = False) -> list[tuple[str, str]]:
-    """본문 수치 중 근거에 같은 값이 없는 것과 근거의 비슷한 값(힌트). 값으로 비교(부분 문자열 아님)."""
+    """본문 수치 중 근거에 같은 값이 없는 것과 근거의 비슷한 값(힌트). 값으로 비교(부분 문자열 아님). 근거 쪽은 글로 쓴
+    배수·분수·고유어 수사도 값으로(extra_values), 본문 쪽은 'N분의 M'을 분수로, 바로 뒤 크기 단위(7.97M·1.8B)까지 읽는다."""
     src = _ev_text(ids, pack)
-    vals = number_values(src)
+    vals, toks = number_values(src) + extra_values(src), number_tokens(src)
     out = []
     body = plain(text)
+    for m in _KO_FRACTION.finditer(body):
+        v = int(m[2]) / int(m[1]) if int(m[1]) else 0.0  # 분수 값(one-fifth) 또는 분모 수(17x·'17분의 1')가 근거에 있으면 통과
+        if not any(same(v, w) or same(float(m[1]), w) for w in vals):
+            out.append((m.group(), _near(v, toks)))
+    body = _KO_FRACTION.sub(" ", body)
     found = figures(body) + (_unit_figures(body) if with_units else [])
     for f in dict.fromkeys(found):
-        if re.search(rf"[A-Za-z]\s{re.escape(f)}(?![\d.]|\s?(%|배|x|×|점|달러|초|ms))", body):
+        if re.search(rf"[A-Za-z]\s{re.escape(f)}(?![\d.]|\s?(%|배|x|×|점|달러|초|ms))", body) or _DATE_YM.fullmatch(f):
             continue
-        fvals = number_values(f)  # figures()는 순수 숫자, _unit_figures()는 K·M 등 접미사 포함(값으로 환산)
-        if not fvals:
+        # figures()는 순수 숫자, _unit_figures()는 K·M 등 접미사 포함. 본문에서 바로 뒤 크기 단위가 붙은 값도 후보로
+        cands = number_values(f) + [v for m in re.finditer(rf"(?<![\d.,]){re.escape(f)}\S*", body) for v in number_values(m.group())[:1]]
+        if not cands or any(same(v, w) for v in cands for w in vals):
             continue
-        v = fvals[0]
-        if any(same(v, w) for w in vals):
-            continue
-        near = sorted(set(vals), key=lambda w: abs(w - v))[:3]
-        out.append((f, ", ".join(f"{x:g}" for x in near)))
+        out.append((f, _near(cands[0], toks)))
     return out
 
 
-def _value_mismatch(value: str, ids: list[str], pack: dict[str, list[EvidenceItem]]) -> bool:
+def _value_mismatch(value: str, ids: list[str], pack: dict[str, list[EvidenceItem]], unit: str = "") -> bool:
     """타일 value·표 셀처럼 수치 그 자체인 칸: number_values 전체를 근거 값과 대조(막대와 같은 방식, 006-C1-2).
     존재하지 않는 근거 id는 빼고 본다(그쪽은 wrong_ref가 이미 반려한다, 006-A1-2 재발 방지)."""
     known = [i for i in ids if i in pack]
     cell_vals = number_values(value)
     if not cell_vals or not known:
         return False
-    vals = number_values(_ev_text(known, pack))
-    return any(not any(same(v, w) for w in vals) for v in cell_vals)  # v1.2: 수치마다 대조(하나만 맞아도 통과하면 안 됨)
+    src = _ev_text(known, pack)
+    vals = number_values(src) + extra_values(src)
+    scaled = number_values(f"{value}{unit.strip()}") if unit.strip() else []  # 막대 단위가 크기 단위(억달러·M)면 곱한 값도(표본 B17·B49)
+    return any(not any(same(v, w) for w in vals) and not (k < len(scaled) and any(same(scaled[k], w) for w in vals))
+               for k, v in enumerate(cell_vals))  # v1.2: 수치마다 대조(하나만 맞아도 통과하면 안 됨)
 
 
 def _check_counts(page: TopicPage, cfg: BriefConfig, n_sources: int) -> list[Issue]:
@@ -283,7 +296,7 @@ def _check_counts(page: TopicPage, cfg: BriefConfig, n_sources: int) -> list[Iss
     ns = len(sentences(plain(page.summary)))
     if not w.summary.sentences[0] <= ns <= w.summary.sentences[1]:
         issues.append(_issue("summary", "format", f"summary {ns}문장({w.summary.sentences[0]}~{w.summary.sentences[1]})",
-                             "사건+쟁점 2문장 안팎"))
+                             "사건 + 원문에 있는 쟁점(없으면 사건만)"))
     if len(plain(page.summary)) > w.summary.chars_max:
         issues.append(_issue("summary", "format", f"summary {len(plain(page.summary))}자(최대 {w.summary.chars_max})", "짧게"))
     lo, hi = w.sections_for(n_sources)
@@ -372,7 +385,7 @@ def _check_numbers(page: TopicPage, pack: dict[str, list[EvidenceItem]]) -> list
     issues = []
     all_ids = list(pack)
     text_slots: list[tuple[str, str, list[str] | None]] = [("title", page.title, None), ("summary", page.summary, None)]
-    value_slots: list[tuple[str, str, list[str]]] = [(f"head_tiles[{i}]", t.value, t.refs) for i, t in enumerate(page.head_tiles)]
+    value_slots: list[tuple[str, str, list[str], str]] = [(f"head_tiles[{i}]", t.value, t.refs, "") for i, t in enumerate(page.head_tiles)]
     for i, s in enumerate(page.sections):
         for j, p in enumerate(s.paragraphs):
             for f, near in _numbers_ok(p.text, p.refs, pack, with_units=True):
@@ -386,31 +399,40 @@ def _check_numbers(page: TopicPage, pack: dict[str, list[EvidenceItem]]) -> list
         if s.bars is not None:
             ids = [it.ref for it in s.bars.items] + REF.findall(s.bars.context)
             text_slots.append((f"sections[{i}].bars", s.bars.title, ids))
-            value_slots += [(f"sections[{i}].bars.items[{k}]", it.value, [it.ref]) for k, it in enumerate(s.bars.items)]
+            value_slots += [(f"sections[{i}].bars.items[{k}]", it.value, [it.ref], s.bars.unit) for k, it in enumerate(s.bars.items)]
         if s.table is not None:
             text_slots.append((f"sections[{i}].table", s.table.title, s.table.refs))
-            value_slots += [(f"sections[{i}].table.rows[{k}]", cell, s.table.refs)
+            value_slots += [(f"sections[{i}].table.rows[{k}]", cell, s.table.refs, "")
                            for k, row in enumerate(s.table.rows) for ci, cell in enumerate(row) if ci > 0]
         if s.events is not None:
             ids = [it.ref for it in s.events.items if it.ref] + REF.findall(s.events.context)
             text_slots.append((f"sections[{i}].events", s.events.title, ids))
         if s.visual == "tiles":
-            value_slots += [(f"sections[{i}].tiles[{k}]", t.value, t.refs) for k, t in enumerate(s.tiles)]
+            value_slots += [(f"sections[{i}].tiles[{k}]", t.value, t.refs, "") for k, t in enumerate(s.tiles)]
     for loc, text, ids in text_slots:
         ids = all_ids if ids is None else ids
         for f, near in _numbers_ok(text, ids, pack, with_units=True):
             issues.append(_issue(loc, "number_mismatch", f"{loc}의 '{f}'가 {'이 토픽 근거' if ids is all_ids else ', '.join(ids)}에 없음"
                                  + (f". 근거의 가까운 값은 {near}" if near else ""),
                                  "근거 표기 그대로(근거 값끼리 빼거나 나눈 값을 새로 만들지 않음)"))
-    for loc, value, ids in value_slots:
-        if ids and _value_mismatch(value, ids, pack):
+    for loc, value, ids, unit in value_slots:
+        if ids and _value_mismatch(value, ids, pack, unit):
             issues.append(_issue(loc, "number_mismatch", f"{loc} 값 '{value}'가 {', '.join(ids)}에 없음",
                                  "근거 표기 그대로", evidence_id=ids[0]))
     return issues
 
 
-def _check_style(page: TopicPage) -> list[Issue]:
-    """문체: 명사형 칸(heading)이 문장으로 끝남, summary는 '~다', 해요체·평가어."""
+def _ends_da(sent: str) -> bool:
+    """'~다'로 끝나는가. 끝 괄호 보충('…잡았다(예: robot 0.923).')은 떼고 본다(근거 id가 든 괄호는 떼지 않음, 표본 B23·B50·B51)."""
+    s = sent.strip().rstrip(".")
+    if s.endswith(")") and (m := re.search(r"\s*\([^()]*\)$", s)) and not REF.search(m.group()):
+        s = s[:m.start()].rstrip()
+    return s.endswith("다")
+
+
+def _check_style(page: TopicPage, pack: dict[str, list[EvidenceItem]] | None = None) -> list[Issue]:
+    """문체: 명사형 칸(heading)이 문장으로 끝남, summary는 '~다', 해요체·평가어. 단락의 평가어가 그 단락 근거 원문에
+    그대로 있으면(인용·번역 아닌 같은 낱말) 반려하지 않는다(표본 B00·B01: '획기적'이 원문 표현)."""
     issues: list[Issue] = []
     for i, s in enumerate(page.sections):
         if ends_as_sentence(plain(s.heading)):
@@ -418,7 +440,7 @@ def _check_style(page: TopicPage) -> list[Issue]:
                                  "명사형 끝(~함, ~임, 명사)"))
     for loc2, text2 in _text_slots(page):
         for sent in sentences(plain(text2)):
-            if not sent.strip().rstrip(".").endswith("다"):
+            if not _ends_da(sent):
                 issues.append(_issue(loc2, "format", f"{loc2}의 문장이 '~다'로 끝나지 않음('…{sent.strip()[-12:]}')",
                                      "문장마다 평서체 '~다'"))
     for loc, text in _canon_slots(page):
@@ -426,7 +448,9 @@ def _check_style(page: TopicPage) -> list[Issue]:
         bad = ["해요체"] if any(is_haeyo(s) for s in sentences(t)) else []
         bad += [e for e in EVAL_ENDINGS if e in t]
         if loc.startswith("sections") and "paragraphs" in loc:
-            bad += [e for e in EVAL_WORDS if e in t]
+            m = re.match(r"^sections\[(\d+)\]\.paragraphs\[(\d+)\]$", loc)
+            src = _ev_text(page.sections[int(m[1])].paragraphs[int(m[2])].refs, pack) if pack and m else ""
+            bad += [e for e in EVAL_WORDS if e in t and e not in src]
         if bad:
             issues.append(_issue(loc, "format", f"{loc} 금지 표현: {', '.join(bad)}",
                                  "평가어·해요체를 빼고 사실로 끝맺음. 그 문장만 고친 새 값을 낸다"))
@@ -435,7 +459,7 @@ def _check_style(page: TopicPage) -> list[Issue]:
 
 def check(page: TopicPage, pack: dict[str, list[EvidenceItem]], n_sources: int, cfg: BriefConfig) -> list[Issue]:
     return [*_check_counts(page, cfg, n_sources), *_check_refs(page, pack), *_check_numbers(page, pack),
-            *_check_visual_structure(page, cfg), *_check_style(page)]
+            *_check_visual_structure(page, cfg), *_check_style(page, pack)]
 
 
 # ---------- 경고 ----------

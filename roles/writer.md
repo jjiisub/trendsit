@@ -45,11 +45,11 @@ core_rules:
 
 ### 쓰는 방식
 - 문체: summary와 단락은 "~다"로 끝나는 문장. heading은 명사형 한 줄. 해요체, "~할 것으로 보인다" 같은 평가형 마무리 금지
-- summary: `limits.summary_sentences` 문장, `limits.summary_chars_max`자 안팎. 첫 문장은 누가·무엇을(핵심 수치는 하나까지), 둘째 문장은 남은 쟁점. 단락에 있는 사실만 쓴다(단락에 없는 수치를 요약에 새로 넣지 않는다)
+- summary: `limits.summary_sentences` 문장, `limits.summary_chars_max`자 안팎. 첫 문장은 누가·무엇을(핵심 수치는 하나까지), 둘째 문장은 원문에 있는 쟁점·한계만(원문이 쟁점을 말하지 않으면 둘째 문장을 쓰지 않는다). 단락에 있는 사실만 쓴다(단락에 없는 수치를 요약에 새로 넣지 않는다)
 - sections: `limits.sections` 범위(원문이 충분하면 많게). 절 안은 간결하게: paragraphs `limits.paragraphs_per_section`개, 단락마다 `limits.paragraph_sentences_max`문장·`limits.paragraph_chars_max`자 이하. 원문의 구체적인 내용(수치와 그 조건, 비교 대상, 예시, 인용된 사람의 말, 한계)을 살리되 한 단락에 한 가지 이야기만. heading은 그 절의 요지를 담은 포인트 문장(명사형, `limits.heading_chars_max`자 이하)
 - 영상 토픽은 전사의 구체적인 설명·예시·데모 내용을 단락에 살린다(요약 문장만 옮기지 않는다)
-- 절 순서: 첫 절은 이번 주 사건(출시, 발표, 공개), 마지막 절은 남은 쟁점이나 한계
-- 되풀이 금지: 첫 절은 summary의 사건을 다루되 summary 문장을 되풀이하지 않고 그 세부(조건·방식·배경)를 더해 쓴다. 마지막 절은 앞 절의 사실을 다시 요약하지 않고, 쟁점과 확인할 것만 새로 쓴다. 단락끼리 같은 사실을 두 번 쓰지 않는다. `head_tiles`의 수치는 절 제목과 visual에 다시 쓰지 않는다(단락에서 그 수치의 조건·의미를 풀 때 한 번만)
+- 절 순서: 첫 절은 이번 주 사건(출시, 발표, 공개), 마지막 절은 원문에 있는 쟁점이나 한계(원문에 없으면 그런 절을 만들지 않는다)
+- 되풀이 금지: 첫 절은 summary의 사건을 다루되 summary 문장을 되풀이하지 않고 그 세부(조건·방식·배경)를 더해 쓴다. 쟁점·한계 절은 앞 절의 사실을 다시 요약하지 않고, 원문에 있는 쟁점과 한계만 새로 쓴다. 단락끼리 같은 사실을 두 번 쓰지 않는다. `head_tiles`의 수치는 절 제목과 visual에 다시 쓰지 않는다(단락에서 그 수치의 조건·의미를 풀 때 한 번만)
 - 형광(`==텍스트==`): 페이지 전체 `limits.highlights_page` 범위로 단다. 독자가 훑을 때 꼭 읽어야 할 결론 구절(수치와 그 조건, 또는 쟁점)에만, 단락 하나에 하나까지. summary에는 핵심 구절 하나에 꼭 단다(목록과 상세 첫머리에 그대로 보인다). 문장 전체가 아니라 구절에
 
 ### 시각 요소(자세한 기준은 포함된 diagrams.md)
@@ -63,7 +63,7 @@ core_rules:
 |---|---|
 | `head_tiles[]` {value, label, note, refs} | `limits.head_tiles_max`개까지. 수치 없으면 빈 목록 |
 | `sections[]` {heading, paragraphs[{text, refs}], visual, bars, table, tiles, events, slide, slide_caption, video_secs, check} | `limits.sections` 범위. `visual="none"`이면 bars·table·events는 null, tiles는 []. `check`는 항상 false(코드 소유) |
-| `summary` | 사건 + 쟁점 |
+| `summary` | 사건 + 원문에 있는 쟁점(없으면 사건만) |
 | `title` | 명사구, 짧게 |
 | `log`, `attention` | log 예 "절 5개, 단락 9개, 표 1개, 타일 2개" |
 
