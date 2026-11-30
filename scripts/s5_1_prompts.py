@@ -36,6 +36,8 @@ def snapshot() -> dict[str, Any]:
         for fx in sorted((ROOT / "eval" / "fixtures" / path.stem).glob("*.json")):
             try:
                 inp = role.input_cls.model_validate(json.loads(fx.read_text(encoding="utf-8"))["input"])
+            except KeyError:  # 판정 입력이 아닌 보조 픽스처(예: relevance_judge/defs_*.json)
+                continue
             except ValidationError:
                 fixtures[fx.name] = "invalid"
                 continue
