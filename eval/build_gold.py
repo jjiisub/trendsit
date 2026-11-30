@@ -69,7 +69,8 @@ def _majority_slug(c: dict[str, str], slugs: list[str]) -> str | None:
 
 
 def build(mode: str, split: str, cons_path: Path | None = None, human: Path | None = None,
-          accept_majority: bool = False) -> tuple[list[dict[str, str]], dict[str, Any]]:
+          accept_majority: bool = False, majority_source: str = "llm_majority"
+          ) -> tuple[list[dict[str, str]], dict[str, Any]]:
     cons = read_rows(cons_path or consensus_path(mode, split))
     slugs = slugs_of(cons)
     hum = human_rows(human or human_path(mode), mode, split)
@@ -91,7 +92,7 @@ def build(mode: str, split: str, cons_path: Path | None = None, human: Path | No
             # 사용자 결정(2026-11-30): 사람이 아직 안 본 건은 과반(2표 이상) 답을 정답으로 받아들인다
             gold.append({"id": c["id"], "label": c["majority"], "keyword_ids": c.get(f"kw_{m}", ""),
                          "tag": c.get(f"tag_{m}", ""), "why": c.get(f"why_{m}", ""),
-                         "source": "llm_majority", "split": split})
+                         "source": majority_source, "split": split})
             continue
         if c["unanimous"] == "1":
             pending_audit += c["review_kind"] == "audit"
@@ -180,8 +181,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", type=Path, default=None)
     ap.add_argument("--accept-majority", action="store_true",
                     help="사람이 안 본 갈린 건도 과반(2표 이상) 답을 정답으로(source=llm_majority)")
+    ap.add_argument("--majority-source", default="llm_majority",
+                    help="과반으로 받아들인 건의 출처 이름. 사용자가 과반 답을 직접 확인했다고 한 경우 human_confirmed_majority")
     a = ap.parse_args(argv)
-    gold, st = build(a.mode, a.split, a.consensus, a.human, accept_majority=a.accept_majority)
+    gold, st = build(a.mode, a.split, a.consensus, a.human, accept_majority=a.accept_majority,
+                     majority_source=a.majority_source)
     out = a.out or gold_path(a.mode, a.split)
     with out.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=GOLD_COLUMNS)
