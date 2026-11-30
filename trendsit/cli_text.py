@@ -52,7 +52,14 @@ def cmd_filter(args: argparse.Namespace) -> int:
     status = "failed"
     try:
         embedder = make_embedder(args.embedder, cfg, args.device)
-        res = run_filter(db, cfg, embedder, tracer.run_id, parse_date(args.since), parse_date(args.until))
+        ctx = None
+        if cfg.relevance_v2.enabled and cfg.relevance_v2.judge:  # 기획 121 R: 그물을 지난 글만 LLM 판정(꺼져 있으면 지금 그대로)
+            from .core.context import open_ctx
+
+            ctx = open_ctx(None, spec=config.current_spec(args.spec, "S2"))
+            ctx.db, ctx.tracer = db, tracer
+        res = run_filter(db, cfg, embedder, tracer.run_id, parse_date(args.since), parse_date(args.until),
+                         keywords=config.load("keywords.yaml"), ctx=ctx)
         dropped = res.decisions.get("low_similarity", 0)
         tracer.step(kind="code", role="filter", text=res.summary(),
                     detail={k: v for k, v in res.__dict__.items() if k != "rows"},

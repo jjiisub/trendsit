@@ -1,0 +1,251 @@
+{
+ "model": "claude-opus-5-5",
+ "system": "너는 기술 동향 브리핑 시스템의 키워드 설정 도우미다. 사용자는 관심 키워드의 이름만 입력했다.\n이 이름으로 수집한 글이 그 키워드에 해당하는지 판정할 때 쓸 내부 설정을 만든다.\n\n만들 것:\n- definition: 이 키워드가 다루는 주제를 한 문장(80자 안팎)으로. 주제의 범위를 구체적인 하위 주제로 적는다\n- include: 해당하는 글의 예 2~4개(짧은 구, 쉼표로)\n- exclude: 이름은 비슷하지만 해당하지 않는 글의 예 2~4개(키워드 낱말이 언급만 되는 글, 홍보·고객 사례 등 경계)\n- aliases: 글에서 이 주제를 가리키는 표기. 한국어 표기와 영어 표기를 모두, 대표 제품·기술 이름 포함, 5~15개.\n  흔한 일반 낱말(기술, 데이터, 서비스 등)은 넣지 않는다. 다른 키워드의 주제를 가리키는 낱말은 넣지 않는다\n\n다른 키워드 이름이 함께 주어진다. 범위가 겹치면 이 키워드에 고유한 쪽으로 좁힌다.",
+ "keywords": {
+  "agent": {
+   "definition": "자율적으로 계획·실행하는 범용 AI 에이전트의 설계, 프레임워크, 멀티에이전트 협업, 메모리·계획, 브라우저·컴퓨터 사용 에이전트 동향",
+   "include": "멀티에이전트 오케스트레이션 프레임워크 비교, 컴퓨터 사용 에이전트 출시와 동작 방식, 에이전트 메모리·장기 계획 설계 기법, LangGraph로 에이전트 워크플로 구축",
+   "exclude": "코드 작성·리뷰 전용 코딩 에이전트 소개, MCP 서버·도구 호출 규격 해설, '에이전트' 낱말만 언급한 기업 홍보·고객 도입 사례, 챗봇 상담 서비스 마케팅 기사",
+   "aliases": [
+    "AI 에이전트",
+    "AI agent",
+    "에이전틱 AI",
+    "agentic AI",
+    "자율 에이전트",
+    "autonomous agent",
+    "멀티에이전트",
+    "multi-agent",
+    "컴퓨터 사용 에이전트",
+    "computer use",
+    "브라우저 에이전트",
+    "LangGraph",
+    "CrewAI",
+    "AutoGen",
+    "OpenAI Operator"
+   ],
+   "_cost_usd": 0.012447
+  },
+  "coding-agent": {
+   "definition": "코드 작성·수정·리뷰·디버깅을 자율 수행하는 AI 코딩 에이전트와 IDE·CLI 도구의 기능, 작동 방식, 활용법을 다루는 주제",
+   "include": "Claude Code·Codex CLI 새 기능 소개, Cursor 에이전트 모드 사용 후기, 코딩 에이전트로 리팩터링·PR 자동화 워크플로, SWE 에이전트 구조 분석",
+   "exclude": "범용 AI 에이전트 프레임워크 소개, MCP 서버 구현 일반, 코딩 에이전트를 언급만 하는 개발 문화 칼럼, 코딩 도구 기업 투자·고객 사례 홍보",
+   "aliases": [
+    "코딩 에이전트",
+    "coding agent",
+    "AI 코딩 어시스턴트",
+    "AI coding assistant",
+    "Claude Code",
+    "Codex CLI",
+    "GitHub Copilot",
+    "Copilot agent",
+    "Cursor",
+    "Windsurf",
+    "Devin",
+    "Aider",
+    "Cline",
+    "Gemini CLI",
+    "바이브 코딩"
+   ],
+   "_cost_usd": 0.00822
+  },
+  "mcp-tools": {
+   "definition": "LLM이 외부 도구·API를 호출하는 방식과 MCP 등 연결 프로토콜의 사양, 서버·클라이언트 구현, 함수 호출 기능을 다루는 주제",
+   "include": "MCP 서버 구현 방법, 함수 호출(function calling) API 업데이트, MCP 사양 변경·인증 방식, 도구 호출 스키마 설계",
+   "exclude": "에이전트 제품 출시 소식에서 MCP 지원만 언급, 코딩 에이전트 사용 후기, MCP 연동을 내세운 기업 홍보·고객 사례, 일반 AI 보안 취약점 뉴스",
+   "aliases": [
+    "MCP",
+    "Model Context Protocol",
+    "모델 컨텍스트 프로토콜",
+    "도구 호출",
+    "툴 호출",
+    "tool calling",
+    "tool use",
+    "function calling",
+    "함수 호출",
+    "MCP 서버",
+    "MCP server",
+    "MCP 클라이언트",
+    "structured outputs",
+    "A2A",
+    "OpenAPI 도구"
+   ],
+   "_cost_usd": 0.00768
+  },
+  "open-weight": {
+   "definition": "가중치가 공개된 오픈웨이트 언어모델의 공개·라이선스와 양자화·추론 엔진을 활용한 로컬·온디바이스 구동, 파인튜닝·자체 호스팅을 다루는 주제",
+   "include": "Llama·Qwen 등 오픈웨이트 모델 공개, GGUF 양자화로 노트북에서 LLM 실행, llama.cpp·Ollama·vLLM 셋업과 성능 비교, LoRA로 오픈 모델 파인튜닝",
+   "exclude": "GPT·Claude 등 폐쇄형 API 모델 신규 출시, 오픈소스 언급만 있는 AI 산업 투자 기사, 로컬 모델을 단순 언급하는 에이전트 활용 사례, 클라우드 GPU 업체 홍보 글",
+   "aliases": [
+    "오픈웨이트",
+    "open-weight",
+    "오픈 모델",
+    "로컬 LLM",
+    "local LLM",
+    "온디바이스 LLM",
+    "on-device LLM",
+    "llama.cpp",
+    "Ollama",
+    "LM Studio",
+    "GGUF",
+    "양자화",
+    "quantization",
+    "Llama",
+    "Qwen",
+    "Mistral",
+    "Gemma",
+    "vLLM"
+   ],
+   "_cost_usd": 0.00896
+  },
+  "rag-search": {
+   "definition": "검색 증강 생성(RAG)과 벡터 검색·임베딩·청킹·리랭킹·하이브리드 검색 등 LLM에 외부 지식을 연결하는 검색 파이프라인 기술",
+   "include": "RAG 파이프라인 설계와 청킹 전략, 벡터 데이터베이스 비교와 인덱싱 성능, 임베딩 모델·리랭커 개선, GraphRAG·하이브리드 검색 기법",
+   "exclude": "에이전트가 웹 검색 도구를 호출하는 MCP 연동 글, 검색엔진 시장 점유율·광고 등 산업 뉴스, RAG를 언급만 하는 기업 도입 홍보 사례, 일반 SEO·검색 마케팅 글",
+   "aliases": [
+    "RAG",
+    "검색 증강 생성",
+    "Retrieval-Augmented Generation",
+    "벡터 검색",
+    "vector search",
+    "벡터 데이터베이스",
+    "vector database",
+    "임베딩",
+    "embedding",
+    "리랭킹",
+    "reranker",
+    "하이브리드 검색",
+    "GraphRAG",
+    "Pinecone",
+    "청킹"
+   ],
+   "_cost_usd": 0.00836
+  },
+  "multimodal": {
+   "definition": "텍스트·이미지·음성·영상을 함께 이해하거나 생성하는 모델과 기술(비전-언어 모델, 음성 대화, 이미지·영상 생성, 문서 이해)을 다룬다",
+   "include": "비전-언어 모델 구조와 성능 분석, 실시간 음성 대화 모델 공개, 텍스트-영상 생성 모델 기술 소개, 이미지·차트·문서 이해 기법",
+   "exclude": "텍스트 전용 LLM 출시 소식에서 멀티모달 지원을 한 줄 언급한 글, 멀티모달 AI를 도입한 기업 홍보·고객 사례, 이미지 생성 도구 사용 후기 위주의 마케팅 글, 일반 AI 시장 전망 기사",
+   "aliases": [
+    "멀티모달",
+    "multimodal",
+    "비전-언어 모델",
+    "vision-language model",
+    "VLM",
+    "음성 AI",
+    "speech-to-speech",
+    "이미지 생성",
+    "text-to-image",
+    "영상 생성",
+    "text-to-video",
+    "Sora",
+    "Veo",
+    "GPT-4o",
+    "CLIP"
+   ],
+   "_cost_usd": 0.0083
+  },
+  "reasoning": {
+   "definition": "추론(reasoning) 특화 모델의 사고 과정, 테스트타임 컴퓨트, 강화학습 기반 추론 훈련, 사고 연쇄(CoT) 기법과 추론 성능·비용 특성을 다루는 주제",
+   "include": "추론 모델의 강화학습 훈련 기법 분석, 테스트타임 컴퓨트 스케일링 연구, 사고 연쇄(CoT) 신뢰성·충실도 연구, 추론 토큰 예산과 thinking 모드 활용법",
+   "exclude": "추론이 언급만 되는 일반 신모델 출시 소식, 추론 모델을 활용한 에이전트 제품 홍보, 추론 성능 순위표 위주의 벤치마크 기사, 인퍼런스(서빙) 인프라·GPU 비용 기사",
+   "aliases": [
+    "추론 모델",
+    "reasoning model",
+    "사고 연쇄",
+    "chain-of-thought",
+    "CoT",
+    "테스트타임 컴퓨트",
+    "test-time compute",
+    "thinking 모드",
+    "extended thinking",
+    "추론 토큰",
+    "reasoning tokens",
+    "o1",
+    "o3",
+    "DeepSeek-R1",
+    "GRPO"
+   ],
+   "_cost_usd": 0.00888
+  },
+  "eval": {
+   "definition": "AI 모델·시스템의 성능을 측정하는 벤치마크, 평가 방법론, 리더보드, LLM-as-judge, 평가 데이터셋 오염·신뢰성 문제를 다루는 주제",
+   "include": "새 LLM 벤치마크 데이터셋 공개, 리더보드 순위 산정 방식 분석, LLM-as-judge 평가 신뢰성 연구, 벤치마크 데이터 오염 문제",
+   "exclude": "신모델 출시 발표에서 벤치마크 점수만 나열한 글, 하드웨어·GPU 성능 벤치마크, 기업 홍보성 성능 비교 자료, 일반 소프트웨어 성능 테스트",
+   "aliases": [
+    "벤치마크",
+    "benchmark",
+    "평가 데이터셋",
+    "eval",
+    "evals",
+    "리더보드",
+    "leaderboard",
+    "LLM-as-a-judge",
+    "LMArena",
+    "Chatbot Arena",
+    "MMLU",
+    "SWE-bench",
+    "HumanEval",
+    "GPQA",
+    "데이터 오염"
+   ],
+   "_cost_usd": 0.00786
+  },
+  "ai-security": {
+   "definition": "AI 시스템을 겨냥한 공격과 방어: 프롬프트 인젝션, 탈옥, 데이터 오염, 모델 탈취·유출, 가드레일, 레드티밍, AI 공급망 보안",
+   "include": "프롬프트 인젝션 공격 기법 분석, LLM 탈옥 사례와 방어 연구, AI 레드티밍 결과 보고, 모델 가중치 유출·학습 데이터 오염 취약점",
+   "exclude": "AI를 활용한 일반 보안 제품 홍보, 보안 업체 고객 도입 사례, 보안이 언급만 되는 에이전트·MCP 기능 소개, 일반 해킹·랜섬웨어 뉴스",
+   "aliases": [
+    "AI 보안",
+    "AI Security",
+    "LLM 보안",
+    "LLM Security",
+    "프롬프트 인젝션",
+    "Prompt Injection",
+    "탈옥",
+    "Jailbreak",
+    "레드티밍",
+    "Red Teaming",
+    "가드레일",
+    "Guardrails",
+    "데이터 포이즈닝",
+    "Data Poisoning",
+    "OWASP LLM Top 10"
+   ],
+   "_cost_usd": 0.00832
+  },
+  "frontier-release": {
+   "definition": "OpenAI·Anthropic·Google 등 선도 연구소의 최상위 범용 모델(GPT·Claude·Gemini 등) 신규 출시·업데이트 발표와 그 사양·가격·제공 범위",
+   "include": "GPT-5 출시 발표, Claude 신규 모델 공개와 API 가격, Gemini 새 버전 출시 및 기능 요약, Grok 신규 모델 공개",
+   "exclude": "오픈웨이트 모델 공개나 로컬 실행 가이드, 벤치마크 점수만 비교하는 평가 글, 모델 이름만 언급하는 에이전트·코딩 도구 활용 사례, 기업 투자·시장 점유율 분석",
+   "aliases": [
+    "프런티어 모델",
+    "프론티어 모델",
+    "frontier model",
+    "GPT-5",
+    "GPT-4o",
+    "ChatGPT 신모델",
+    "Claude Opus",
+    "Claude Sonnet",
+    "Gemini Ultra",
+    "Gemini Pro",
+    "Grok",
+    "모델 출시",
+    "model release",
+    "새 모델 공개"
+   ],
+   "_cost_usd": 0.008
+  },
+  "ai-industry": {
+   "text": "AI 산업과 시장 경향, 투자 유치와 기업공개, 데이터센터와 GPU 같은 인프라, AI 칩, AI 회사들의 전략과 동향. 투자 유치·IPO, 데이터센터·GPU·칩, AI 회사 전략, AI 회사 경영진 개인 사건(사임 등)",
+   "not": "주가 등락·실적 수치만 다루는 글, 고객 사례"
+  },
+  "dev-practice": {
+   "text": "AI 때문에 바뀐 개발 실무와 경험, AI 코딩 도구와 함께 바뀐 코드 리뷰·커밋·풀 리퀘스트·협업·개발 생산성, 바이브 코딩 경험담",
+   "not": "AI와 무관한 개발 글(개발 방식·경험 글 포함), 특정 언어·도구의 기능 소개, 서비스 장애 소식"
+  },
+  "ai-general": {
+   "text": "인공지능과 대규모 언어 모델, 생성형 AI 서비스와 챗봇의 새 기능, 활용 방법. LLM·생성형 AI 서비스의 새 기능 발표, 활용 방법",
+   "not": "AI를 썼다는 한 줄, 다른 주제 기사 끝의 AI 언급, 요금제·프로모션·국가 확대·광고 상품 공지, 과학·연구용 AI 결과"
+  }
+ },
+ "note": "run1 + 사람 정의 3개(ai-industry, dev-practice, ai-general)"
+}

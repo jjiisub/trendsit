@@ -235,8 +235,10 @@ def _nightly_locked(db: DB, cfg: OpsConfig, day: date | None, now: datetime, run
             first, last = days[0], days[-1]
             shared = ["--spec", _tag(last)]
             log.step("collect", None, ["collect", "--since", str(first - timedelta(days=1)), "--until", str(today), *shared])
-            log.step("filter", None, ["filter", "--since", str(first), "--until", str(last), *shared])
-            log.step("summarize", None, ["summarize", "--since", str(first), "--until", str(last), *shared])
+            # 늦게 들어온 글(collect는 첫날 - 1일부터 받는다)도 판정·요약받게 filter_lookback_days만큼 앞으로 넓힌다
+            f_first = first - timedelta(days=cfg.filter_lookback_days)
+            log.step("filter", None, ["filter", "--since", str(f_first), "--until", str(last), *shared])
+            log.step("summarize", None, ["summarize", "--since", str(f_first), "--until", str(last), *shared])
         for d in days:
             tried.append(d)
             tag = ["--spec", _tag(d)]

@@ -119,11 +119,16 @@ def text_members(db: DB, week: str) -> tuple[list[Member], int]:
     rows = db.conn.execute(
         "SELECT i.id, i.title, i.url, i.day, s.name AS site, "
         "(SELECT card_json FROM item_cards c WHERE c.item_id=i.id AND c.version=1) AS v1, "
-        "(SELECT card_json FROM item_cards c WHERE c.item_id=i.id AND c.version=2) AS v2 "
+        "(SELECT card_json FROM item_cards c WHERE c.item_id=i.id AND c.version=2) AS v2, "
+        "(SELECT reason FROM item_relevance r WHERE r.item_id=i.id) AS rel_reason "
         "FROM items i LEFT JOIN sources s ON s.id=i.source_id "
         "WHERE i.week=? AND i.channel='text' AND i.id NOT IN (SELECT item_id FROM item_same_as WHERE canonical_id!=item_id) "
         "ORDER BY i.id", (week,)).fetchall()
     text_chars = config.load("brief.yaml").write.input.text_chars
+    v2cfg = config.load("filter.yaml").relevance_v2
+    # 기획 121 R 후속: 관련성 판정(relevance_judge)이 keep한 글은 묶음 점수의 관련성 등급을 high로(카드 relevance 대신).
+    # 카드 relevance는 '브리핑 가치' 판단이라 관련 글의 절반 넘게 mid·low로 두어 편집장 입력(상위 20묶음)에서 밀어낸다
+    from_judge = v2cfg.enabled and v2cfg.judge and v2cfg.rank_from_judge
     out, no_card = [], 0
     for r in rows:
         if not r["v1"]:
@@ -143,7 +148,8 @@ def text_members(db: DB, week: str) -> tuple[list[Member], int]:
             items = _card_items(r["id"], v2, "og", member, source | {"origin": v2["origin"]}) + items
         card = v2 if use_v2 else v1
         m = Member(member, "text", r["title"], _first_sentence(card.get("summary") or v1.get("summary") or ""),
-                   card.get("summary") or v1.get("summary") or "", v1.get("relevance") or "low",
+                   card.get("summary") or v1.get("summary") or "",
+                   "high" if from_judge and (r["rel_reason"] or "").startswith("judge_keep") else v1.get("relevance") or "low",
                    list(v1.get("entities") or []), list(v1.get("keywords") or []), source, items, r["id"])
         if no_text:
             m.corrections["_no_text"] = "1"  # write.py가 attention "원문 없음: it:{id}"을 내는 신호(필드 재사용, 새 칸 추가 없음)

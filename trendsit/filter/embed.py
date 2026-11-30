@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Protocol
 
-from ..core.config import FilterConfig
+from ..core.config import FilterConfig, KeywordsConfig
 from ..core.db import DB, now_kst
 
 
@@ -166,12 +166,16 @@ class FilterResult:
     decisions: dict[str, int] = field(default_factory=dict)  # reason → 건수
     same_as: int = 0
     rows: list[dict[str, Any]] = field(default_factory=list)  # 리포트용 판정 목록
+    judge: dict[str, Any] = field(default_factory=dict)  # relevance_v2 LLM 판정 요약(켰을 때만)
 
     def summary(self) -> str:
         keep = sum(1 for r in self.rows if r["decision"] == "keep")
         reasons = ", ".join(f"{k} {v}" for k, v in sorted(self.decisions.items()))
+        j = self.judge
+        judge = (f", LLM 판정 {j.get('called', 0)}건(재사용 {j.get('reused', 0)}, ${j.get('cost_usd', 0):.4f}"
+                 + (f", 중단: {j['stopped']}" if j.get("stopped") else "") + ")") if j else ""
         return (f"{self.n}건(새 임베딩 {self.computed}, {self.seconds:.1f}초, {self.model}@{self.device}): "
-                f"keep {keep}, drop {self.n - keep} [{reasons}], 같은 URL 연결 {self.same_as}")
+                f"keep {keep}, drop {self.n - keep} [{reasons}], 같은 URL 연결 {self.same_as}{judge}")
 
 
 def item_rows(db: DB, since: date | None, until: date | None) -> list[Any]:
@@ -208,19 +212,30 @@ def embeddings_for(db: DB, embedder: Embedder, rows: list[Any], cfg: FilterConfi
 
 
 def run_filter(db: DB, cfg: FilterConfig, embedder: Embedder, run_id: str, since: date | None = None,
-               until: date | None = None, origin_rank: dict[str, int] | None = None) -> FilterResult:
-    """기간의 글·영상 전부(키워드 판정과 무관)를 점수 매겨 item_relevance에 저장하고, 같은 URL을 연결한다."""
+               until: date | None = None, origin_rank: dict[str, int] | None = None, *,
+               keywords: KeywordsConfig | None = None, ctx: Any = None) -> FilterResult:
+    """기간의 글·영상 전부(키워드 판정과 무관)를 점수 매겨 item_relevance에 저장하고, 같은 URL을 연결한다.
+
+    filter.yaml relevance_v2.enabled면 판정만 relevance_v2 규칙(꼬리 문구 제거·보강 별칭·제외어 되살림·그물 → LLM 판정)으로.
+    임베딩 벡터(item_embeddings, 묶기도 씀)의 입력은 바꾸지 않는다."""
     from .dedupe import link_same_urls
 
     t0 = time.monotonic()
     res = FilterResult(run_id, embedder.model_id, embedder.device)
     rows = item_rows(db, since, until)
+    v2 = cfg.relevance_v2
     interests = embed_interests(embedder, cfg)
     vecs, res.computed = embeddings_for(db, embedder, rows, cfg)
+    v2_dec: dict[int, tuple[str, str]] = {}
+    if v2.enabled:
+        from . import relevance_v2 as rv2
+
+        v2_dec, res.judge = rv2.decide_rows(db, cfg, rows, {r["id"]: best_interest(vecs[r["id"]], interests)[0]
+                                                            for r in rows}, keywords, ctx)
     out = []
     for r in rows:
         score, kid = best_interest(vecs[r["id"]], interests)
-        decision, reason = decide(r["filter_status"], r["filter_reason"], score, cfg)
+        decision, reason = v2_dec.get(r["id"]) or decide(r["filter_status"], r["filter_reason"], score, cfg)
         res.decisions[reason] = res.decisions.get(reason, 0) + 1
         out.append((r["id"], embedder.model_id, score, kid, decision, reason, run_id))
         res.rows.append({"id": r["id"], "source": r["source_id"], "channel": r["channel"], "title": r["title"],

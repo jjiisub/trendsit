@@ -48,3 +48,15 @@ uv run python -m eval.label_web [--port 8789] [--data eval] [--labels …] [--pa
   한 (글, split)에 사람 줄 하나: 이미 직접 단 글은 확인 묶음에서 끝난 것으로 세고, 고치면 그 줄을 바꾼다.
   모델 답을 본 라벨(adjudicate)은 다른 묶음에서 고쳐도 adjudicate로 남는다
 - 시험: `--data /tmp/x`(그 안에 `labels/`·`snapshots/`, 환경 변수 `LABEL_WEB_DATA`도 된다)로 실제 라벨 파일을 건드리지 않는다
+
+## 판정 방식 재생 벤치 (기획 121 R, `eval/relevance_bench.py`)
+
+```
+uv run python -m eval.relevance_bench --gold ~/Claude/projects/trendsit/eval/labels/relevance_v1_dev.gold.csv --llm claude,qwen
+uv run python -m eval.relevance_bench_local        # 로컬 추론(리랭커)만 채움. 00:00~01:40·02:50~07:00에만, 이어 하기
+uv run python -m eval.relevance_prod_check --gold <gold.csv>     # 권고 구성을 운영 코드 그대로(run_filter + relevance_judge, qwen)
+uv run python -m eval.keyword_expand --run 1       # 이름만 → 정의·별칭 자동 확장(Claude, 추가 질문 b)
+```
+- 데이터는 `TRENDSIT_EVAL_DATA`(또는 `--data`)의 snapshots·labels·criteria를 읽기만 한다. 캐시 `/tmp/trendsit_relevance_bench`(임베딩·리랭커·LLM 답)
+- 벤치는 기본으로 로컬 추론을 새로 하지 않는다(캐시에 없으면 "자정 뒤 실행 대기"). OpenRouter 지출은 공용 장부 `~/.config/trendsit/bench_spend.json`(policy 따라 키 선택)
+- 결과: `reports/eval/relevance_bench_<날짜>.md`

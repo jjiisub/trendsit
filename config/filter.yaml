@@ -46,3 +46,68 @@ source_kind:
   simonw: blog  # sources.yaml에서는 curation이지만 개인 블로그 원글
 similar_pairs: 30
 batch_size: 16
+# 관련성 판정 고도화(기획 121 R, 2026-11-30). enabled false면 위 판정 그대로. 켜는 법과 근거는 reports/eval/relevance_bench_*.md
+relevance_v2:
+  enabled: false
+  # AI타임스 본문 꼬리(서명·자동 문구)가 ai-general 별칭 "AI"에 걸려 무관한 지역 기사가 통과한다(기준 문서 머리 허점)
+  strip_patterns:
+    - 'Powered by AItimes AI Solution'
+    - 'AI타임스\s+\S+@aitimes\.com.*'
+    - '저작권자\s*©\s*AI타임스.*'
+    - '[가-힣]{2,4}\s*기자\s+\S+@aitimes\.com'
+  # 한국어 표기·Copilot이 별칭에 없어 본문 제외어에 걸리거나 no_keyword가 된다(기준 문서 머리 허점)
+  extra_aliases:
+    frontier-release: [ChatGPT, 챗GPT, 챗지피티, 클로드, 제미나이, Grok, 그록, DeepSeek, 딥시크, Kimi, 키미, Llama, Mistral, 미스트랄]
+    ai-industry: [앤트로픽, 오픈AI, 오픈에이아이, 딥마인드, xAI]
+    coding-agent: [Copilot, 코파일럿, 코덱스, 클로드 코드, Windsurf, Gemini CLI, 제미나이 CLI]
+    open-weight: [큐원, 젬마, 오픈소스 LLM, open-source model, open source model]
+    multimodal: [이미지 생성, 영상 생성, 음성 인식, 음성 합성, text-to-speech, speech recognition]
+  rescue_excluded: true
+  # LLM 판정용 정의: 기준 문서(eval/criteria/relevance_v1.md) 2장 정의 + "해당하는 글" + 2.1 확정 해석. not = "해당 안 하는 글"
+  interests:
+    agent:
+      text: AI 에이전트가 도구를 호출하고 여러 단계를 스스로 계획해 작업을 수행하는 방식, 에이전트 프레임워크와 설계 사례. 에이전트 구조·프레임워크·설계, 에이전트 제품의 동작 방식
+      not: 에이전트 도입 효과만 말하는 고객 사례, 이름만 에이전트인 단순 챗봇
+    coding-agent:
+      text: 코딩 에이전트와 AI 개발 도구(Claude Code, Codex, Cursor, Copilot 등)의 기능, 사용법, 하네스 설계. 그 도구의 기능·사용법·하네스 설계
+      not: 그 도구로 만든 결과물 소개, 도입 고객 사례
+    mcp-tools:
+      text: MCP(Model Context Protocol)와 LLM의 도구 호출, 함수 호출 연동 방식. MCP 규격·서버, 함수 호출 연동 방식
+      not: MCP 지원을 한 줄 언급한 제품 소개
+    open-weight:
+      text: 오픈웨이트 모델과 로컬 LLM 실행(Ollama, llama.cpp, 양자화, GGUF), 공개 가중치 모델 출시. 공개 가중치 모델 출시, 로컬 실행·양자화
+      not: 모델이 아닌 오픈소스 소프트웨어, API로만 쓰는 모델
+    rag-search:
+      text: RAG와 검색, 임베딩, 벡터 데이터베이스, 재순위화로 LLM에 지식을 붙이는 방법. RAG, 임베딩, 벡터 DB, 리랭커
+      not: 검색 사업 뉴스, LLM과 무관한 DB 글
+    multimodal:
+      text: 영상, 음성, 이미지를 다루는 멀티모달 모델과 음성 인식, 음성 합성, 비전 모델. 영상·음성·이미지 모델, ASR·TTS, VLM. 로봇 데이터에 쓰여도 모델 자체가 중심이면 해당
+      not: 카메라·안경 같은 기기 하드웨어, 영상 콘텐츠 일반, 로봇 제어 모델
+    reasoning:
+      text: 추론 모델과 생각하는 시간을 늘려 답을 개선하는 방법, 추론 성능. 추론 모델, 생각 시간 늘리기, 추론 성능
+      not: 사람의 수학·논리 글, 판단이 들어간 일반 기사
+    eval:
+      text: AI 모델 평가와 벤치마크, 리더보드, 평가 방법론과 평가 데이터. 벤치마크·리더보드, 평가 방법·데이터, 측정 연구
+      not: 제품 사용 인상평, AI 모델이 아닌 것의 평가
+    ai-security:
+      text: AI 보안과 안전, 프롬프트 인젝션, 탈옥, 가드레일, 레드팀, 생성물 워터마크. 인젝션·탈옥·가드레일·레드팀·워터마크, AI 안전 정책
+      not: AI와 무관한 해킹·보안 사건
+    frontier-release:
+      text: GPT, Claude, Gemini 같은 프런티어 모델의 새 버전 출시와 성능, 기능 변화. 범용 대형 모델 계열의 새 버전 출시(국내·중국 등 회사 불문), 성능·기능 변화
+      not: 같은 모델의 도입·서비스 적용 사례, 요금제·출시 국가 공지, 특정 용도 모델
+    ai-industry:
+      text: AI 산업과 시장 경향, 투자 유치와 기업공개, 데이터센터와 GPU 같은 인프라, AI 칩, AI 회사들의 전략과 동향. 투자 유치·IPO, 데이터센터·GPU·칩, AI 회사 전략, AI 회사 경영진 개인 사건(사임 등)
+      not: 주가 등락·실적 수치만 다루는 글, 고객 사례
+    dev-practice:
+      text: AI 때문에 바뀐 개발 실무와 경험, AI 코딩 도구와 함께 바뀐 코드 리뷰·커밋·풀 리퀘스트·협업·개발 생산성, 바이브 코딩 경험담
+      not: AI와 무관한 개발 글(개발 방식·경험 글 포함), 특정 언어·도구의 기능 소개, 서비스 장애 소식
+    ai-general:
+      text: 인공지능과 대규모 언어 모델, 생성형 AI 서비스와 챗봇의 새 기능, 활용 방법. LLM·생성형 AI 서비스의 새 기능 발표, 활용 방법
+      not: AI를 썼다는 한 줄, 다른 주제 기사 끝의 AI 언급, 요금제·프로모션·국가 확대·광고 상품 공지, 과학·연구용 AI 결과
+  judge: false
+  gate_above: 0.40
+  # 판정 keep 글은 묶음 점수의 관련성 등급을 high로(카드 relevance 대신). 근거: reports/eval/relevance_bench_2026-11-30.md 후속 1·2
+  rank_from_judge: false
+  # 벤치 전용(리랭커 실험): 운영 판정에는 쓰지 않는다
+  rerank_model: Qwen/Qwen3-Reranker-0.6B
+  rerank_instruction: Judge whether the main subject of the Document matches the topic defined in the Query, not merely mentions it
