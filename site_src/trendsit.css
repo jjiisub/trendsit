@@ -181,7 +181,8 @@ a.check:hover{border-color:var(--c-title)}
 /* 글자 칸은 줄바꿈(모바일 넘침 0, U2-03), 숫자만인 칸은 한 줄·오른쪽 정렬. 그래도 넓으면 표만 가로 스크롤 */
 .cmpt th,.cmpt td{padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--c-line);text-align:left;vertical-align:top;overflow-wrap:normal}
 .cmpt td{min-width:6em}
-.cmpt tbody th{min-width:6.5em}
+.cmpt tbody th{min-width:5em}
+@media (max-width:639px){.cmpt th,.cmpt td{padding:var(--sp-2) var(--sp-2)}.cmpt td{min-width:4.5em}.cmpt tbody th{min-width:4em}}
 .cmpt thead th{min-width:4em}
 .cmpt td.num{white-space:nowrap;text-align:right;min-width:0}
 .cmpt th:first-child,.cmpt td:first-child{padding-left:0}
@@ -349,7 +350,8 @@ body{counter-reset:dsec}
 .rt .r-sub{display:inline-block;padding-left:var(--sp-2)}
 .rt .r-mark{color:var(--c-muted);margin-right:var(--sp-1)}
 .rt .r-tail{white-space:nowrap;text-align:right;padding-right:0}
-.rt col.c-t{width:4.5em}.rt col.c-m{width:5em}.rt col.c-run{width:36%}.rt col.c-x{width:7.5em}.rt col.c-s{width:5em}
+@media (min-width:1024px){.rt{table-layout:fixed}.rt .r-runc{overflow:hidden;text-overflow:ellipsis}.rt .r-sub{display:inline}} /* PC: 열 폭 고정, 긴 토픽 id는 말줄임 */
+.rt col.c-t{width:4.5em}.rt col.c-m{width:5em}.rt col.c-run{width:23%}.rt col.c-x{width:7.5em}.rt col.c-s{width:5em}
 .cur{font-size:var(--fs-xs);color:var(--c-title);border:1px solid var(--c-title);border-radius:var(--radius-s);padding:0 var(--sp-1);line-height:18px;white-space:nowrap}
 .state.ok{color:var(--c-muted)}
 /* 모바일: 표를 두 줄 grid로 접어 가로 넘침 0(thead 숨김). 1줄 = 시각 / 자동·수동 / run / 상태, 2줄 = 결과 / 시간·비용(오른쪽) */
@@ -428,7 +430,7 @@ body{counter-reset:dsec}
  .dtable.stack tr,.dtable.stack2 tr{display:block;padding:var(--sp-2) 0;border-bottom:1px solid var(--c-line)}
  .dtable.stack th,.dtable.stack td{display:block;padding:0;border:0;word-break:keep-all;overflow-wrap:break-word}
  .dtable.stack2 th{display:block;padding:0;border:0;min-width:0}
- .dtable.stack2 td{display:inline;padding:0 var(--sp-3) 0 0;border:0;color:var(--c-muted)}
+ .dtable.stack2 td{display:inline-block;max-width:100%;padding:0 var(--sp-3) 0 0;border:0;color:var(--c-muted);vertical-align:top}
  .dtable.stack td[data-k]::before,.dtable.stack2 td[data-k]::before{content:attr(data-k) " ";color:var(--c-muted)}
  .dtable.stack td.num,.dtable.stack2 td.num{text-align:left}
  .dtable.stack2 td .state{color:var(--c-text)}

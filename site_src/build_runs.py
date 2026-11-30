@@ -37,6 +37,8 @@ WORDS = ((r"\d{4}-W\d{2} weekly 끝", "주간 브리핑 끝"), (r"\battention (\
          (r"\brepos (\d+)", r"레포 \1"), (r"\bfallback\b", "대체 계획"), (r"\bdecide (\d+)", r"같은 사건 판정 \1"), (r"\bdecide\b", "같은 사건 판정"),
          (r"\bthin\b", "근거 부족"), (r"\blow_relevance\b", "관련성 낮음"), (r"\blow_similarity\b", "유사도 낮음"), (r"\bkeyword_pass\b", "키워드 통과"),
          (r"\bno_keyword\b", "키워드 없음"), (r"\bexcluded:", "제외어 "), (r"\bduplicate\b", "중복"), (r"\brescued\b", "되살림"),
+         (r"\bno_card\b", "카드 없음"), (r"\bno_digest\b", "요약 없음"), (r"\birrelevant_repo\b", "관련 없는 레포"), (r"\bdigest\b", "요약"),
+         (r"\btext (\d+)", r"글 \1"), (r"\bgithub (\d+)", r"레포 \1"), (r"\bhigh (\d+)", r"높음 \1"), (r"\bmid (\d+)", r"중간 \1"), (r"\blow (\d+)", r"낮음 \1"),
          (r"\bchecked\b", "확인 필요 표시"), (r"\bpassed\b", "통과"), (r"\bstopped\b", "중단"))
 CONFIG_RE = re.compile(r"\s*(?:/\s*)?\(?[\w.-]+\.ya?ml[^)/]*\)?\s*")  # 설정 파일명 꼬리("/ keywords.yaml 별칭", "(brief.yaml …)")
 
@@ -203,7 +205,7 @@ def result_text(b, r):
     if r["topic_id"]:
         return f'토픽 {res["topics"]} / 단계 {res["steps"]}'
     num = lambda k: "-" if res[k] is None else str(res[k])  # noqa: E731
-    chain = ARR.join(f"{lb} {num(k)}" for lb, k in (("묶음", "clusters"), ("후보", "candidates"), ("선정", "selected"), ("토픽", "topics")))
+    chain = ARR.join(f"{lb} {num(k)}" for lb, k in (("묶음", "clusters"), ("후보", "candidates"), ("토픽", "topics")))  # 선정 수는 run 쪽 수치 글에
     return f'{chain} / <span class="nb">코드 반려 {num("code_rejects")}</span> / <span class="nb">확인 필요 {num("check_topics")}</span>'
 
 
@@ -214,7 +216,7 @@ def run_cell(b, r):
     if r["kind"] == "nightly":
         name, note = KIND["nightly"], b.esc(r["label"].removeprefix("nightly ")) + "분"
     elif r["topic_id"]:
-        name, note = "토픽 다시 쓰기", topic_title(b, r["topic_id"])
+        name, note = "토픽 다시 쓰기", b.esc(r["topic_id"])  # 목록은 짧은 토픽 id(보조 글자), 제목은 run 쪽 머리에
     else:
         name, note = KIND["weekly"], b.esc(stage_text(r["label"]))
     label = f'<a class="r-run" href="{run_path(r)}">{name} <span class="r-note">{note}</span></a>{cur}'

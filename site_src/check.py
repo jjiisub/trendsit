@@ -254,7 +254,7 @@ def _check_s7a_runs(site, data, pages):
     ban = [f"{page_url(site, f)} {m[0]}" for f, t in raw.items() for m in [BANNED.search(t)] if m]
     check("C-4 생성 HTML 전체 금칙 문자열(Traceback·/Users/·data/·.py:·sk-키·Bearer·localhost) 0", not ban, "; ".join(ban[:3]))
     det = [page_url(site, f) for f, p in pages.items() if p.tags.get("details", 0) != p.tags.get("summary", 0) or (p.tags.get("details") and f not in admin)]
-    check("C-9 <details>는 관리 화면의 긴 표 접기에만, 모두 <summary> 머리(B2, S7a D-14 변경)", not det, "; ".join(det[:3]))
+    check("C-9 <details> 접기는 관리 화면의 긴 표에만, 모두 <summary> 머리(B2, S7a D-14 변경)", not det, "; ".join(det[:3]))
     long = []
     for f, t in raw.items():
         if f.relative_to(site).parts[0] != "runs" or f.parent.parent.name == "runs":
