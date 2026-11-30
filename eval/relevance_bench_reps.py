@@ -210,6 +210,8 @@ def rep_section(b: Any, gold: dict[int, bool], llm_names: list[str]) -> tuple[st
     gids = [i for i in ids if i in gold]
     allrecs = list(b.snap.values())
     full_texts = {r["id"]: rb.doc_of(r, False, b.flt.doc_chars) for r in allrecs}
+    # python -m eval.relevance_bench로 돌면 이 모듈이 보는 relevance_bench는 __main__과 다른 사본이라 꼬리 문구 패턴을 다시 채운다
+    rb.PATTERNS[:] = b.v2.strip_patterns
     docs200 = {r["id"]: rb.doc_of(r, True, b.flt.doc_chars) for r in b.items}
     judges = rb.make_judges(llm_names, rb.Ledger()) if llm_names else []
     reps = make_reps(b.kw0, b.v2, b.flt.interests)
