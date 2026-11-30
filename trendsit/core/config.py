@@ -273,6 +273,19 @@ class DeepConfig(Strict):
 PosInt = Annotated[int, Field(gt=0, strict=True)]  # bool·실수·문자열 거부
 
 
+class PushOps(Strict):  # 5단계 알림(trendsit/push). 기본 모두 꺼짐
+    on_publish: bool = False  # weekly publish 성공 직후 발송
+    on_nightly_failure: bool = False  # nightly가 ok가 아닐 때 발송
+    vapid_subject: str = "https://trendsit.jiseop.com"  # VAPID sub(mailto: 또는 https:)
+
+    @field_validator("vapid_subject")
+    @classmethod
+    def _subject(cls, v: str) -> str:
+        if not (v.startswith("mailto:") or v.startswith("https://")) or " " in v:
+            raise ValueError("mailto: 또는 https:로 시작, 공백 없음")
+        return v
+
+
 class OpsConfig(Strict):
     start_day: date  # 따라잡기의 가장 이른 날(날짜 또는 YYYY-MM-DD 문자열만)
     max_catchup_days: PosInt
@@ -280,6 +293,7 @@ class OpsConfig(Strict):
     step_timeout_min: PosInt  # 단계 하위 프로세스 상한(분). 넘기면 그 단계 실패로 기록하고 다음 단계로
     video_timeout_min: PosInt  # video run 단계(큐 전체)
     weekly_timeout_min: PosInt  # weekly 단계
+    push: PushOps = PushOps()  # 없으면 기본(꺼짐)
 
     @field_validator("start_day", mode="before")
     @classmethod

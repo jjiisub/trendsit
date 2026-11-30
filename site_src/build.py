@@ -133,6 +133,7 @@ def page(title, body, active, path, desc=DEFAULT_DESC):
         f"<title>{esc(title)}</title>\n"
         '<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
         '<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#ffffff">\n'
+        '<link rel="manifest" href="/manifest.webmanifest">\n'  # 5단계 알림: 홈 화면 앱(standalone). 서비스워커 등록은 /admin/push/ 화면만
         f'<meta name="description" content="{esc(desc)}">\n'
         '<meta property="og:type" content="website"><meta property="og:site_name" content="TrendsIT">\n'
         f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}">\n'
