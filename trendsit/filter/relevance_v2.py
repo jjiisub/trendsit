@@ -29,10 +29,12 @@ def strip_boilerplate(text: str | None, patterns: Sequence[str]) -> str:
     return text
 
 
-def keywords_with_aliases(kw: KeywordsConfig, extra: dict[str, list[str]]) -> KeywordsConfig:
-    """keywords.yaml 별칭에 extra를 덧붙인 사본(원본은 그대로). 없는 keyword_id는 무시하지 않고 오류."""
+def keywords_with_aliases(kw: KeywordsConfig, extra: dict[str, list[str]], off: Sequence[str] = ()) -> KeywordsConfig:
+    """keywords.yaml 별칭에 extra를 덧붙인 사본(원본은 그대로). 없는 keyword_id는 무시하지 않고 오류.
+
+    off: 저장소 기본 키워드인데 kw에 없는 id(관리 화면에서 끈 키워드). 그 보강 별칭은 오류 없이 건너뛴다."""
     ids = {k.id for k in kw.keywords}
-    unknown = sorted(set(extra) - ids)
+    unknown = sorted(set(extra) - ids - set(off))
     if unknown:
         raise ValueError(f"relevance_v2.extra_aliases에 없는 키워드: {', '.join(unknown)}")
     data = kw.model_dump()
@@ -159,7 +161,8 @@ def decide_rows(db: Any, cfg: FilterConfig, rows: list[Any], scores: dict[int, f
     from ..core import config as C
 
     v2 = cfg.relevance_v2
-    kw = keywords_with_aliases(keywords or C.load("keywords.yaml"), v2.extra_aliases)
+    base_ids = [k.id for k in C.load("keywords.yaml", overlay=False).keywords]  # 관리 화면에서 끈 키워드는 건너뜀
+    kw = keywords_with_aliases(keywords or C.load("keywords.yaml"), v2.extra_aliases, off=base_ids)
     db_, ra = thresholds(cfg)
     status = {r["id"]: keyword_status(r, kw, v2.strip_patterns) for r in rows}
     if not v2.judge:

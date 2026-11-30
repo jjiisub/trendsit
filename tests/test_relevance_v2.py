@@ -57,6 +57,12 @@ def test_strip_and_aliases():
     assert KW.keywords[2].aliases == ["Claude", "Gemini"]  # 원본은 그대로
     with pytest.raises(ValueError, match="없는 키워드"):
         rv2.keywords_with_aliases(KW, {"nope": ["x"]})
+    # 관리 화면에서 끈 기본 키워드(kw에 없음)의 보강 별칭은 건너뛴다. 기본에도 없는 id는 여전히 오류
+    kw = rv2.keywords_with_aliases(KW, {"multimodal": ["이미지 생성"], "agent": ["에이전틱"]}, off=["multimodal"])
+    assert [k.id for k in kw.keywords] == ["agent", "ai-general", "frontier-release"]
+    assert kw.keywords[0].aliases == ["agent", "에이전트", "에이전틱"]
+    with pytest.raises(ValueError, match="없는 키워드"):
+        rv2.keywords_with_aliases(KW, {"nope": ["x"]}, off=["multimodal"])
 
 
 @pytest.mark.parametrize("status, reason, score, excl, expect", [
