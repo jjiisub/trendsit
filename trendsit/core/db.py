@@ -191,8 +191,13 @@ class DB:
             self.conn.execute(
                 "INSERT INTO sources(id, channel, kind, name, feed, config_json) VALUES (?,?,?,?,?,?) "
                 "ON CONFLICT(id) DO UPDATE SET channel=excluded.channel, kind=excluded.kind, name=excluded.name, "
-                "feed=excluded.feed, config_json=excluded.config_json",
+                "feed=excluded.feed, config_json=excluded.config_json, enabled=1",
                 (sid, channel, kind, name, feed, _json(config_json)))
+
+    def set_source_enabled(self, sid: str, on: bool) -> None:
+        """이미 있는 소스 행의 enabled만 바꾼다(없으면 아무것도 안 함). 관리 화면에서 끈 소스."""
+        with self.conn:
+            self.conn.execute("UPDATE sources SET enabled=? WHERE id=?", (int(on), sid))
 
     def item_by_external(self, source_id: str, external_id: str) -> sqlite3.Row | None:
         return self.conn.execute(

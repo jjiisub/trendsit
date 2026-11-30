@@ -23,6 +23,7 @@ from typing import Any
 from .collect.text import iso_week
 from .core.config import ROOT, OpsConfig
 from .core.db import DB, KST, now_kst
+from .core.overlay import status as overlay_status
 from .core.trace import Tracer
 from .export import export as export_site
 from .push import hooks as push_hooks
@@ -231,6 +232,7 @@ def _nightly_locked(db: DB, cfg: OpsConfig, day: date | None, now: datetime, run
     log = StepLog(runner, data_dir / "logs" / "ops" / f"{today.isoformat()}-nightly.log", cfg)
     status = "failed"
     tried: list[date] = []  # 실제로 단계를 시작한 날. 중간에 끊기면 시작 못 한 날은 다음 밤 범위에 남는다
+    ov = _overlay_record(tr)
     try:
         if days:
             first, last = days[0], days[-1]
@@ -259,6 +261,8 @@ def _nightly_locked(db: DB, cfg: OpsConfig, day: date | None, now: datetime, run
         summary: dict[str, Any] = {"days": [d.isoformat() for d in tried], "steps": log.steps, "cost_usd": round(cost, 4)}
         if day:
             summary["manual"] = True
+        if ov:
+            summary["config_overlay"] = ov
         _close_run(db, tr, status, summary | _pull_summary())
     bad = [s for s in log.steps if s["exit"] != 0]
     print(f"nightly {status}: 날 {len(tried)}개, 단계 {len(log.steps)}개 중 실패 {len(bad)}개")
@@ -269,6 +273,20 @@ def _nightly_locked(db: DB, cfg: OpsConfig, day: date | None, now: datetime, run
     if rebuild and days:  # 범위 없는 nightly는 사이트가 바뀔 일이 없다. SIGTERM·예외로 나가는 경로(finally 뒤)에서는 부르지 않는다
         _rebuild_after(db, tr.run_id, log)
     return 0 if status == "ok" else 1
+
+
+def _overlay_record(tr: Tracer) -> dict[str, Any] | None:
+    """관리 화면 덮어쓰기(data/admin) 해시·오류. 단계들(하위 프로세스)이 읽기 전에 남긴다. 덮어쓰기가 없으면 None(기록 안 함).
+
+    관리 화면은 이 해시와 지금 파일 해시가 다르면 "적용 대기"로 보여 준다. 오류가 있으면 그 파일은 기본값으로 돈다."""
+    try:
+        ov = overlay_status()
+    except Exception as e:  # noqa: BLE001 - 덮어쓰기 확인이 무엇으로 실패해도 nightly는 돈다
+        ov = {"hash": None, "files": [], "errors": [f"확인 실패: {type(e).__name__}"]}
+    if ov["errors"]:
+        tr.step(kind="code", role="ops", text="관리 설정 덮어쓰기 오류: 그 파일은 기본값으로 진행", attention=True,
+                detail={"errors": ov["errors"]})
+    return ov if (ov["hash"] or ov["files"] or ov["errors"]) else None
 
 
 def _rebuild_after(db: DB, run_id: str, log: StepLog) -> None:

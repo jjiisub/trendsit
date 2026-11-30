@@ -66,6 +66,12 @@ class FakeKey:
         return {"usage": self.usage, "limit": 5.0, "limit_remaining": self.limit_remaining, "usage_daily": 0}
 
 
+@pytest.fixture(autouse=True)
+def _no_admin_overlay(tmp_path_factory, monkeypatch):
+    """관리 화면 덮어쓰기(data/admin)가 실제 폴더에서 읽히지 않게: 테스트마다 빈 임시 폴더."""
+    monkeypatch.setenv("TRENDSIT_ADMIN_DIR", str(tmp_path_factory.mktemp("admin_overlay")))
+
+
 @pytest.fixture
 def models() -> config.ModelsConfig:
     return config.load("models.yaml")
