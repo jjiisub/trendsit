@@ -485,3 +485,15 @@ def test_f29_run_page_rails_and_steps_list(site):
     html = (site / "runs/2026-w41/r41/index.html").read_text(encoding="utf-8")
     assert html.count("<details") == html.count("<summary>") and html.count('<span class="check">확인 필요</span>') == 2 and "<h2>단계 6 " in html
     assert "묶음 <b>143</b>" in html and "발행 <b>3</b>" in html
+
+
+def test_long_middle_dot_group_can_break_after_dot():
+    """긴 'A·B·C' 묶음을 통째로 nowrap으로 묶으면 390 머리 타일(약 150px)에서 칸 밖으로 넘친다(2026-12-01 사용자 보고).
+    16자 넘는 묶음은 낱말만 묶고 가운뎃점 뒤에 줄바꿈 자리를 둔다. 짧은 묶음은 그대로 한 덩어리."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "site_src"))
+    import build
+
+    long = build.nb_tokens("PDF·PowerPoint·Word·Excel에 잠긴 페이지 수")
+    assert '<span class="nb">PDF·PowerPoint' not in long
+    assert long.count("·<wbr>") == 3 and '<span class="nb">Excel에</span>' in long
+    assert build.nb_tokens("글·영상·레포 401건").startswith('<span class="nb">글·영상·레포</span>')

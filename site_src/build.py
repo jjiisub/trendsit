@@ -51,7 +51,7 @@ GROUP_RE = re.compile(r"[^\s()·]+(?:·[^\s()·]+)+|\([^\s()]{1,20}(?![^\s()])\)
 
 
 def nb_tokens(s):
-    """숫자·영문 토큰(20자 이하), 공백 없는 가운뎃점 묶음(32자 이하), 여는 괄호와 뒤 글자를 줄에서 쪼개지지 않게 묶는다.
+    """숫자·영문 토큰(20자 이하), 공백 없는 가운뎃점 묶음(16자 이하, 더 길면 가운뎃점 뒤에서만 갈림), 여는 괄호와 뒤 글자를 줄에서 쪼개지지 않게 묶는다.
     이미 이스케이프된 문자열에 적용, 태그 안과 엔티티(&#x27; &quot; &amp; 등)는 건드리지 않음."""
     def rep(m):
         t = m.group(0)
@@ -59,7 +59,9 @@ def nb_tokens(s):
 
     def grp(m):
         t = m.group(0)
-        return f'<span class="nb">{t}</span>' if len(t) <= 32 else TOKEN_RE.sub(rep, t)
+        if len(t) <= 16:  # 좁은 칸(390 머리 타일 약 150px)에 들어가는 길이만 통째로 묶는다
+            return f'<span class="nb">{t}</span>'
+        return "·<wbr>".join(TOKEN_RE.sub(rep, x) for x in t.split("·"))  # 긴 묶음은 가운뎃점 뒤에서만 줄이 갈리게
 
     def text(p):
         out, i = "", 0
