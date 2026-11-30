@@ -541,9 +541,9 @@ function renderHome() {
   if (!H) { $("#main").innerHTML = '<div class="loading">불러오는 중</div>'; return; }
   const card = (b) => {
     const left = b.total - b.done;
-    if (!b.ready) return `<button class="bcard off" disabled><span class="bn">${esc(b.split)} · ${esc(KIND_NAME[b.kind])}</span>` +
+    if (!b.ready) return `<button class="bcard off" disabled><span class="bn">${esc(SPLIT_NAME[b.split] || b.split)} · ${esc(KIND_NAME[b.kind])}</span>` +
       `<span class="bd">준비 중</span><span class="bc"><small>-</small></span></button>`;
-    return `<button class="bcard${left ? "" : " all"}" data-b="${esc(b.key)}"><span class="bn">${esc(b.split)} · ${esc(KIND_NAME[b.kind])}</span>` +
+    return `<button class="bcard${left ? "" : " all"}" data-b="${esc(b.key)}"><span class="bn">${esc(SPLIT_NAME[b.split] || b.split)} · ${esc(KIND_NAME[b.kind])}</span>` +
       `<span class="bd">${esc(KIND_DESC[b.kind])}${b.note ? " · " + esc(b.note) : ""}</span>` +
       `<span class="bc"><b>${left ? "남은 " + left : "끝"}</b><small>${b.done}/${b.total}</small></span>` +
       `<span class="bbar"><i style="width:${b.total ? 100 * b.done / b.total : 0}%"></i></span></button>`;
@@ -561,7 +561,8 @@ function renderHome() {
 }
 const KIND_NAME = {adjudicate: "갈린 것 확인", audit: "가린 채 확인", direct: "처음부터 직접 라벨"};
 const KIND_SHORT = {adjudicate: "갈린 것", audit: "가린 채", direct: "직접 라벨"};
-const btitle = () => `${S.mode === "relevance" ? "관련성" : "묶기"} ${S.split} · ${KIND_SHORT[S.kind]}`;
+const SPLIT_NAME = {dev: "개발용", test: "시험용"};
+const btitle = () => `${S.mode === "relevance" ? "관련성" : "묶기"} ${SPLIT_NAME[S.split] || S.split} · ${KIND_SHORT[S.kind]}`;
 async function loadHome() {
   try { const r = await fetch("/api/home", {cache: "no-store"}); H = await r.json(); }
   catch { if (!cur) $("#main").innerHTML = '<div class="loading">서버에 연결 안 됨. 잠시 뒤 다시 시도</div>'; setTimeout(() => { if (!cur) loadHome(); }, 4000); return; }
