@@ -185,7 +185,8 @@ def decide_rows(db: Any, cfg: FilterConfig, rows: list[Any], scores: dict[int, f
             info["gated_out"] += 1
             continue
         p = prev.get(i)
-        if p and (p[1] or "").startswith("judge_"):  # 같은 글은 다시 묻지 않는다(따라잡기·lookback으로 겹쳐도)
+        # 같은 글은 다시 묻지 않는다(따라잡기·lookback으로 겹쳐도). 실패·건너뜀(judge_failed/judge_skipped)은 다시 묻는다
+        if p and (p[1] == "judge_keep" or (p[1] or "").startswith("judge_drop:")):
             out[i] = p
             info["reused"] += 1
             continue

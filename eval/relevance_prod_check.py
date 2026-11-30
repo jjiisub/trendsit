@@ -45,9 +45,12 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
     ap.add_argument("--judge", default="on", choices=["on", "off"])
     ap.add_argument("--gate-above", type=float, default=None)
     ap.add_argument("--work", type=Path, default=None, help="임시 폴더(기본 새 /tmp 폴더)")
+    ap.add_argument("--limit", type=int, default=None, help="앞 n건만(재실행 일관성 확인용)")
+    ap.add_argument("--compare", type=Path, default=None, help="이전 작업 폴더의 trendsit.db와 판정 뒤집힘 비교")
     a = ap.parse_args(argv)
     items, _ = load_items(a.data)
-    gold = load_gold(a.gold)
+    items = items[:a.limit] if a.limit else items
+    gold = {i: g for i, g in load_gold(a.gold).items() if i in {r["id"] for r in items}}
     work = a.work or Path(tempfile.mkdtemp(prefix="relevance_prod_"))
     work.mkdir(parents=True, exist_ok=True)
     db = build_db(work / "trendsit.db", items)
@@ -63,7 +66,7 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
 
         env = ledger.key_env(reserve=0.2)
         os.environ["OPENROUTER_API_KEY"] = config.get_secret(env) or ""  # 운영 클라이언트는 이 이름만 읽는다
-        ctx = open_ctx(None, spec="S2", data_dir=work)
+        ctx = open_ctx(None, spec="S2", data_dir=work, no_cache=True)
         ctx.db = db
         from trendsit.core.trace import Tracer
 
@@ -85,6 +88,13 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
     recs = {r["id"]: r for r in items}
     for kind, i, why in sorted(errs):
         print(f"  {kind} {i} {recs[i]['source']} {why} | {recs[i]['title'][:70]}", file=out)
+    if a.compare:
+        import sqlite3
+
+        old = dict(sqlite3.connect(a.compare / "trendsit.db").execute("SELECT item_id, decision FROM item_relevance"))
+        both = [i for i in dec if i in old and dec[i][1] != "below_gate"]
+        flips = [i for i in both if old[i] != dec[i][0]]
+        print(f"재실행 뒤집힘: LLM 판정 {len(both)}건 중 {len(flips)}건 {flips}", file=out)
     print(f"작업 폴더: {work}", file=out)
     return 0
 

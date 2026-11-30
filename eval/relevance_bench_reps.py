@@ -22,6 +22,14 @@ from .score_relevance import metrics
 ROOT = Path(__file__).resolve().parents[1]
 EXPAND_DIR = ROOT / "eval" / "fixtures" / "keyword_expand"
 
+class LocalDeferred(Exception):  # noqa: N818 — 오류가 아니라 '나중에 실행'
+    """로컬 모델 추론이 필요한데 이번 실행은 캐시만 쓴다(자정 뒤 eval.relevance_bench_local로 채움)."""
+
+
+class OutsideWindow(Exception):  # noqa: N818
+    """로컬 추론 시간 창 밖: 새 묶음을 시작하지 않는다."""
+
+
 # 질문 2) 별칭을 줄인 구성: 키워드마다 이름 + 한영 표기 1~2개(이 벤치에서 정한 실험값)
 REDUCED_ALIASES: dict[str, list[str]] = {
     "agent": ["agent", "에이전트"], "coding-agent": ["coding agent", "코딩 에이전트"],
@@ -63,7 +71,7 @@ def _cell(s: str) -> str:
     return s.replace("|", "\\|").replace("\n", " ")
 
 
-def make_reps(kw0: KeywordsConfig, v2: Any) -> list[Rep]:
+def make_reps(kw0: KeywordsConfig, v2: Any, interests: list[Any]) -> list[Rep]:
     names = {k.id: k.canonical for k in kw0.keywords}
     human_q = rv2.criteria_interests(v2)
     kw_human = rv2.keywords_with_aliases(kw0, v2.extra_aliases)
@@ -73,6 +81,10 @@ def make_reps(kw0: KeywordsConfig, v2: Any) -> list[Rep]:
         Rep("human_noalias", "사람 정의, 별칭 그물 없음", "이름·정의 사람(별칭 없음)", human_q, None, None),
         Rep("reduced", "사람 정의 + 줄인 별칭(이름 + 한영 표기 1~2개)", "이름·정의 사람, 별칭 2개",
             human_q, _kw_from(kw0, REDUCED_ALIASES), None),
+        Rep("oneline", "사람 정의 한 줄(filter.yaml 관심사 문구만, 구분 열·2.1 해석 없음) + 지금 별칭", "이름·정의 한 줄 사람",
+            {x.keyword_id: x.text for x in interests}, kw0,
+            "\n".join(["| keyword_id | 이름 | 정의 |", "|---|---|---|"]
+                      + [f"| `{x.keyword_id}` | {_cell(names[x.keyword_id])} | {_cell(x.text)} |" for x in interests])),
         Rep("name", "(a) 이름만(정의·별칭 없음)", "이름만", dict(names), None,
             "\n".join(["| keyword_id | 이름 |", "|---|---|"] + [f"| `{k}` | {_cell(n)} |" for k, n in names.items()])),
     ]
@@ -200,7 +212,7 @@ def rep_section(b: Any, gold: dict[int, bool], llm_names: list[str]) -> tuple[st
     full_texts = {r["id"]: rb.doc_of(r, False, b.flt.doc_chars) for r in allrecs}
     docs200 = {r["id"]: rb.doc_of(r, True, b.flt.doc_chars) for r in b.items}
     judges = rb.make_judges(llm_names, rb.Ledger()) if llm_names else []
-    reps = make_reps(b.kw0, b.v2)
+    reps = make_reps(b.kw0, b.v2, b.flt.interests)
     rows: list[Row] = []
     extra: dict[str, Any] = {"reps": reps, "emb": {}, "net": {}, "llm": {}, "status": {}}
     grid2 = None
@@ -246,13 +258,20 @@ def rep_section(b: Any, gold: dict[int, bool], llm_names: list[str]) -> tuple[st
         # 3) 리랭커 단독(사람 정의·이름만·자동 1회차만: 13쌍 × 200건 한 번에 약 10분)
         rr_name = {"human": "crit", "name": "rep_name", "auto1": "rep_auto1"}.get(rep.key)
         rr_from = {"human_noalias": "human", "reduced": "human"}.get(rep.key)
+        if rr_name:
+            try:
+                b.rerank(rr_name, docs200, rep.queries) if rr_name != "crit" else None
+            except (LocalDeferred, OutsideWindow):
+                rows.append(Row(rep.key, "리랭커 단독", {"precision": None, "recall": None, "f1": None}, None, 0, None,
+                                0.0, 0.0, "자정 뒤 실행 대기(eval.relevance_bench_local)"))
+                rr_name = None
         if rr_name or rr_from:
             if rr_name:
                 rr = b.rerank(rr_name, docs200, rep.queries)
                 extra.setdefault("rr", {})[rep.key] = {i: max(s.values()) for i, s in rr.items()}
                 extra.setdefault("rr_sec", {})[rep.key] = b.timings[f"rr_{rr_name}_pair"] * len(rep.queries)
-            sc = extra["rr"][rr_name and rep.key or rr_from]
-            rr_sec = extra["rr_sec"][rr_name and rep.key or rr_from]
+            src = rep.key if rr_name else rr_from
+            sc, rr_sec = extra["rr"][src], extra["rr_sec"][src]
             if rr_name:
                 def fit_r(train: list[int], sc: dict = sc) -> float:
                     return single_threshold(train, gold, sc)
@@ -264,7 +283,7 @@ def rep_section(b: Any, gold: dict[int, bool], llm_names: list[str]) -> tuple[st
         # 4·5) LLM 전수, 캐스케이드(그물 ∨ 임베딩 ≥ t → LLM)
         table_key = rep.table or "human"
         for j in judges:
-            if j.slug == "claude" and rep.key not in ("human", "name", "auto1"):
+            if j.slug == "claude" and rep.key not in ("human", "name", "auto1"):  # Claude는 비교 실험 3벌만
                 continue
             ck = (j.slug, table_key)
             if ck not in llm_cache:
@@ -274,7 +293,7 @@ def rep_section(b: Any, gold: dict[int, bool], llm_names: list[str]) -> tuple[st
             keep = {i: ans.get(i, {}).get("label") == "k" for i in ids}
             llm_sec = sum(v.get("sec", 0) for v in ans.values()) / max(len(ans), 1)
             cost_call = sum(v.get("cost", 0) for v in ans.values()) / max(len(ans), 1)
-            if rep.key in ("human", "name", "auto1", "auto2"):
+            if rep.key in ("human", "oneline", "name", "auto1", "auto2"):
                 rows.append(Row(rep.key, f"LLM 전수({j.model_id})", metrics([(gold[i], keep[i]) for i in gids]), None,
                                 len(ids), 1.0, emb_sec + llm_sec,
                                 (DAY_ITEMS * llm_sec / WORKERS) / 60, f"건당 ${cost_call:.5f}"))
@@ -306,6 +325,9 @@ def render_rows(rows: list[Row]) -> str:
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         cv = r.cv or {}
+        if r.dev.get("precision") is None and r.dev.get("recall") is None:
+            L.append(f"| {r.rep} | {r.judge} | - | - | - | - | - | - | - | - | - | - | {r.note} |")
+            continue
         L.append(f"| {r.rep} | {r.judge} | {_f(r.dev['precision'])} | {_f(r.dev['recall'])} | {_f(r.dev['f1'])} | "
                  f"{_f(cv.get('precision'))} | {_f(cv.get('recall'))} | {_f(cv.get('f1'))} | {r.calls_dev} | "
                  f"{'-' if r.gate_frac_full is None else f'{r.gate_frac_full:.0%}'} | {r.sec_item:.3f} | {r.nightly_min:.1f} | {r.note} |")

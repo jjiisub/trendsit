@@ -123,6 +123,9 @@ def test_judge_failure_keeps_item(ctx):
     ctx.llm.transport.responses += [response("not json")] * 3  # 스키마 실패 3회 → 대체 출력(keep)
     res = run_filter(db, cfg(enabled=True, judge=True), HashEmbedder(), "r1", keywords=KW, ctx=ctx)
     assert decisions(db)[1] == ("keep", "judge_failed") and res.judge["failed"] == 1
+    ctx.llm.transport.responses += [verdict("drop", types=["언급만"])]  # 실패한 글은 다음 실행에서 다시 판정
+    again = run_filter(db, cfg(enabled=True, judge=True), HashEmbedder(), "r2", keywords=KW, ctx=ctx)
+    assert decisions(db)[1] == ("drop", "judge_drop:언급만") and again.judge["called"] == 1
 
 
 def test_judge_needs_ctx(ctx):
@@ -162,3 +165,15 @@ def test_bench_ledger_weighted_policy(tmp_path):
     d["main_usd"] = 1.0
     p.write_text(json.dumps(d))
     assert led.key_env() == "OPENROUTER_API_KEY"  # policy 없으면 주 키 먼저
+
+
+def test_bench_local_window():
+    from datetime import datetime
+
+    from eval.relevance_bench import KST, in_window
+
+    def at(h, m):
+        return datetime(2026, 12, 1, h, m, tzinfo=KST)
+
+    assert in_window(at(0, 0)) and in_window(at(1, 39)) and in_window(at(2, 50)) and in_window(at(6, 59))
+    assert not in_window(at(1, 40)) and not in_window(at(2, 0)) and not in_window(at(7, 0)) and not in_window(at(16, 0))

@@ -40,6 +40,7 @@ from trendsit.core import config
 from trendsit.core.config import KeywordsConfig
 from trendsit.filter import relevance_v2 as rv2
 
+from .relevance_bench_reps import LocalDeferred, OutsideWindow
 from .relevance_common import KST, ROOT, load_snapshot
 from .score_relevance import metrics
 
@@ -118,7 +119,9 @@ class Bench:
     kw0: KeywordsConfig | None = None
     v2: rv2.RelevanceV2 | None = None
     timings: dict[str, float] = field(default_factory=dict)
+    local: str = "cache"  # cache: 로컬 추론 결과는 캐시에 있을 때만 / run: 시간 창 안에서 계산
     _embedder: Any = None
+    _qembedder: Any = None
     _reranker: Any = None
 
     def __post_init__(self) -> None:
@@ -135,11 +138,14 @@ class Bench:
         return self._embedder
 
     def embed(self, name: str, texts: dict[int, str], queries: list[str]) -> tuple[dict[int, list[float]], list[list[float]]]:
-        """글 벡터와 쿼리 벡터를 따로 캐시한다(같은 글 묶음이면 쿼리만 바꿔도 글은 다시 계산하지 않음)."""
+        """글 벡터와 쿼리 벡터를 따로 캐시한다(같은 글 묶음이면 쿼리만 바꿔도 글은 다시 계산하지 않음).
+
+        local "cache"면 글 벡터는 캐시에 있을 때만(없으면 LocalDeferred). 쿼리(키워드 13개 안팎)는 CPU에서 바로 계산한다."""
         dkey = f"embdocs_{_h(self.flt.model, sorted(texts.items()))}"
         qkey = f"embq_{_h(self.flt.model, self.flt.instruction, queries)}"
         docs, q = self.cache.get(dkey), self.cache.get(qkey)
         if docs is None:
+            self.check_local(f"임베딩 {name}({len(texts)}건)")
             emb = self.embedder()
             t0 = time.monotonic()
             ids = sorted(texts)
@@ -147,10 +153,26 @@ class Bench:
             docs = {"docs": {str(i): v for i, v in zip(ids, vecs, strict=True)}, "sec": time.monotonic() - t0, "n": len(ids)}
             self.cache.put(dkey, docs)
         if q is None:
-            q = self.embedder().embed_queries(queries)
+            q = self.query_embedder().embed_queries(queries)
             self.cache.put(qkey, q)
         self.timings[f"emb_{name}"] = docs["sec"] / max(docs["n"], 1)
         return {int(k): v for k, v in docs["docs"].items()}, q
+
+    def query_embedder(self) -> Any:
+        """쿼리 몇 개는 CPU로(로컬 추론 시간 창과 무관하게 몇 초). 글 벡터와의 차이는 장치 간 0.01 안(S2 N5)."""
+        if self.local == "run":
+            return self.embedder()
+        if self._qembedder is None:
+            from trendsit.filter.embed import make_embedder
+            self._qembedder = make_embedder("real", self.flt, device="cpu")
+        return self._qembedder
+
+    def check_local(self, what: str) -> None:
+        """로컬 모델 추론(리랭커·글 임베딩 대량)은 local "run"이고 시간 창 안일 때만(121 R 일정 변경 11/30)."""
+        if self.local != "run":
+            raise LocalDeferred(what)
+        if not in_window():
+            raise OutsideWindow(what)
 
     # 리랭커 ------------------------------------------------------------
     def reranker(self) -> Any:
@@ -161,24 +183,49 @@ class Bench:
                                            dtype=self.v2.rerank_dtype)
         return self._reranker
 
-    def rerank(self, name: str, docs: dict[int, str], queries: dict[str, str]) -> dict[int, dict[str, float]]:
+    def rerank_key(self, name: str, docs: dict[int, str], queries: dict[str, str]) -> str:
         dt = "" if self.v2.rerank_dtype == "float32" else self.v2.rerank_dtype  # float32 캐시 키는 처음 것 그대로
-        key = (f"rr_{name}_{_h(self.v2.rerank_model, self.v2.rerank_instruction, sorted(docs.items()), sorted(queries.items()))}"
-               + (f"_{dt}_{self.v2.rerank_max_length}" if dt or self.v2.rerank_max_length != 1024 else ""))
+        return (f"rr_{name}_{_h(self.v2.rerank_model, self.v2.rerank_instruction, sorted(docs.items()), sorted(queries.items()))}"
+                + (f"_{dt}_{self.v2.rerank_max_length}" if dt or self.v2.rerank_max_length != 1024 else ""))
+
+    def rerank(self, name: str, docs: dict[int, str], queries: dict[str, str], chunk: int = 10) -> dict[int, dict[str, float]]:
+        """글 chunk건씩 계산해 중간 결과를 저장한다(이어 하기). 묶음마다 시간 창을 다시 본다."""
+        key = self.rerank_key(name, docs, queries)
         got = self.cache.get(key)
         if got is None:
-            rr = self.reranker()
+            part = self.cache.get(key + "_partial") or {"scores": {}, "sec": 0.0, "pairs": 0}
             ids, kids = sorted(docs), list(queries)
-            pairs = [(queries[k], docs[i]) for i in ids for k in kids]
-            t0 = time.monotonic()
-            scores = rr.score(pairs)
-            sec = time.monotonic() - t0
-            out = {str(i): {k: scores[n * len(kids) + j] for j, k in enumerate(kids)} for n, i in enumerate(ids)}
-            got = {"scores": out, "sec": sec, "n": len(ids), "pairs": len(pairs), "device": rr.device}
+            todo = [i for i in ids if str(i) not in part["scores"]]
+            for start in range(0, len(todo), chunk):
+                self.check_local(f"리랭커 {name}(남은 글 {len(todo) - start}건)")
+                rr = self.reranker()
+                sub = todo[start:start + chunk]
+                pairs = [(queries[k], docs[i]) for i in sub for k in kids]
+                t0 = time.monotonic()
+                scores = rr.score(pairs)
+                part["sec"] += time.monotonic() - t0
+                part["pairs"] += len(pairs)
+                for n, i in enumerate(sub):
+                    part["scores"][str(i)] = {k: scores[n * len(kids) + j] for j, k in enumerate(kids)}
+                part["device"] = rr.device
+                self.cache.put(key + "_partial", part)
+                print(f"  리랭커 {name}: {len(part['scores'])}/{len(ids)}건, {part['sec']:.0f}초", file=sys.stderr)
+            got = {"scores": part["scores"], "sec": part["sec"], "n": len(ids), "pairs": part["pairs"],
+                   "device": part.get("device", "")}
             self.cache.put(key, got)
         self.timings[f"rr_{name}"] = got["sec"] / max(got["n"], 1)
         self.timings[f"rr_{name}_pair"] = got["sec"] / max(got["pairs"], 1)
         return {int(k): v for k, v in got["scores"].items()}
+
+
+# 로컬 추론 시간 창(한국 시간): 00:00~01:40, 02:50~07:00. 01:40~02:50은 밤 자동 수집(02:00)과 겹치지 않게 비운다
+WINDOWS = ((0, 0, 1, 40), (2, 50, 7, 0))
+
+
+def in_window(now: datetime | None = None) -> bool:
+    t = (now or datetime.now(KST)).astimezone(KST)
+    m = t.hour * 60 + t.minute
+    return any(h1 * 60 + m1 <= m < h2 * 60 + m2 for h1, m1, h2, m2 in WINDOWS)
 
 
 # ---------- 판정 하나 ----------
@@ -561,7 +608,7 @@ def run_variants(b: Bench, gold: dict[int, bool], llm: list[str]) -> list[Varian
         n_pairs = 3 if key == "V4top3" else 13
         V.append(Variant(key, title + ", 문턱 dev",
                          "교차 인코더는 쿼리(정의)와 글을 함께 읽어 '주제인가 언급인가'를 임베딩보다 잘 가른다(Qwen3-Reranker, 112 8.4)",
-                         {i: Pred(sc[i] >= t, sc[i]) for i in ids}, tuned=f"{t:.2f}",
+                         {i: Pred(sc[i] >= t, sc[i]) for i in ids}, tuned=f"{t:.5f}",
                          cv=_cv(gids, gold, grid_rr, rr_rule) if gids else None,
                          sec_per_item=b.timings.get("rr_crit_pair", 0) * n_pairs))
 
@@ -572,7 +619,7 @@ def run_variants(b: Bench, gold: dict[int, bool], llm: list[str]) -> list[Varian
 
     t = tune([(i, gold[i]) for i in gids], grid_rr, comb_rule) if gids else 0.5
     V.append(Variant("V1+V4", "V1 그물(키워드 통과 또는 임베딩 ≥ 0.30) ∧ 리랭커 문턱", "그물로 회수, 리랭커로 정밀도",
-                     {i: Pred(comb_rule(i, t), rr_max[i]) for i in ids}, tuned=f"{t:.2f}",
+                     {i: Pred(comb_rule(i, t), rr_max[i]) for i in ids}, tuned=f"{t:.5f}",
                      cv=_cv(gids, gold, grid_rr, comb_rule) if gids else None,
                      sec_per_item=(b.timings.get("rr_crit_pair", 0) * 13 + b.timings.get("emb_v0raw", 0))))
 
@@ -800,8 +847,8 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
                    + reps.stability(b, gold, extra))
         for r in rows:
             cv = r.cv or {}
-            print(f"{r.rep:<14} {r.judge:<34} P={r.dev['precision']:.3f} R={r.dev['recall']:.3f} "
-                  f"cvP={cv.get('precision', 0):.3f} cvR={cv.get('recall', 0):.3f} calls={r.calls_dev} {r.note}", file=out)
+            print(f"{r.rep:<14} {r.judge:<34} P={_f(r.dev['precision'])} R={_f(r.dev['recall'])} "
+                  f"cvP={_f(cv.get('precision'))} cvR={_f(cv.get('recall'))} calls={r.calls_dev} {r.note}", file=out)
     for k in [x for x in a.errors.split(",") if x]:
         v = next((v for v in V if v.key == k), None)
         if v and gold:
