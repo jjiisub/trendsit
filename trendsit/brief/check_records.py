@@ -1,7 +1,8 @@
 """배지 사유 기록(topics.checks_json, 2026-11-30 정책 (b)). 위치마다 {loc, sub_loc, origin, type, comment, still_present}.
 
 - origin: code(코드 검사) / critic(검수자) / critic_fail(검수자 호출 실패) / visual_dropped(시각 요소를 지움) /
-  limit(페이지 상한으로 뺌) / scrub(pack 밖 근거 id를 지움). 옛 형식(위치 문자열 목록)은 legacy로 읽는다(하위 호환)
+  limit(페이지 상한으로 뺌) / scrub(pack 밖 근거 id를 지움) / term(남은 음차 '표기 확인', term_check). 옛 형식(위치 문자열 목록)은
+  legacy로 읽는다(하위 호환)
 - 공개 표시: origin=critic이고 type이 사실 지적(PUBLIC_TYPES)이며 최종판 검수에서 남은 것(still_present), 또는 critic_fail.
   나머지는 관리 화면(실행 기록)에만
 - 공개 위치는 지적된 단락·절 제목·요약·제목 끝(public_marks). 시각 요소를 가리킨 지적은 그 요소가 남아 있으면 절 제목 끝
@@ -16,7 +17,7 @@ from typing import Any
 from ..core.artifacts_brief import TopicPage
 from .revision import top_loc
 
-ORIGINS = ("code", "critic", "critic_fail", "visual_dropped", "limit", "scrub", "legacy")
+ORIGINS = ("code", "critic", "critic_fail", "visual_dropped", "limit", "scrub", "term", "legacy")
 PUBLIC_TYPES = ("number_mismatch", "unsupported", "overclaim")
 _QUOTED = re.compile(r"'([^']+)'")
 _PARA = re.compile(r"^sections\[(\d+)\]\.paragraphs\[(\d+)\]$")

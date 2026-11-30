@@ -59,11 +59,12 @@ S3 3a의 `CollectionPlan.video_queue[]` 항목이자 S4 `video run --queue`의 �
 |---|---|---|
 | loc | `title`·`summary`·`sections[i]`·`head_tiles[i]` | 절 단위 위치(옛 형식의 값과 같음) |
 | sub_loc | 지적된 하위 위치 또는 null | `sections[i].paragraphs[j]`·`sections[i].heading`·`sections[i].table.rows[k]` 등 |
-| origin | `code` / `critic` / `critic_fail` / `visual_dropped` / `limit` / `scrub` (읽기 전용 `legacy`) | 코드 검사 / 검수자 지적 / 검수자 호출 실패 / 시각 요소를 지움 / 페이지 상한으로 뺌 / pack 밖 근거 id 정리. `legacy` = 옛 형식(사유 모름) |
+| origin | `code` / `critic` / `critic_fail` / `visual_dropped` / `limit` / `scrub` / `term` (읽기 전용 `legacy`) | 코드 검사 / 검수자 지적 / 검수자 호출 실패 / 시각 요소를 지움 / 페이지 상한으로 뺌 / pack 밖 근거 id 정리 / 남은 음차 '표기 확인'(type `term_en` 근거에 영문 표기 있음·`term_ko` 근거에 한글뿐, 2026-11-30 용어 표기 (d)). `legacy` = 옛 형식(사유 모름) |
 | type | 검수 이슈 유형 또는 null | `number_mismatch`·`unsupported`·`overclaim`·`wrong_ref`·`format` … |
 | comment | 문자열(300자까지) | 지적 문구 |
 | still_present | bool | 최종판에 남았는가. 검수자 기록은 마지막 검수 판정이 같은 위치·유형을 다시 지적했는가, 코드 기록은 최종판 코드 재검사에 남았는가. 가리키는 시각 요소·머리 타일을 지웠으면 false |
 
+- `term` 기록은 토픽 status·공개 표시·`check_topics` 집계와 무관(관리 화면만). 만드는 곳 `brief/term_check.py`, 지난 발행본은 `trendsit backfill-terms --db … [--dry-run]`(최종판에 사전 치환 + term 기록 다시 채움, 멱등)
 - 옛 형식(문자열 목록)도 읽는다: 각 문자열 → `{loc, origin: "legacy", still_present: true}`, 공개하지 않음
 - 반복 판정 키: (하위 위치, 유형, 수치 값). 같은 절의 다른 지적은 서로 반복으로 세지 않는다
 - **공개 조건**: `origin=critic`이고 `type ∈ {number_mismatch, unsupported, overclaim}`이며 `still_present`, 또는 `origin=critic_fail`. 나머지는 관리 화면(실행 기록)에만

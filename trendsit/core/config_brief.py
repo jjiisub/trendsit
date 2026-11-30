@@ -23,6 +23,7 @@ class EvidenceCfg(_Strict):
 class AliasesCfg(_Strict):
     fuzz_min_score: float = Field(ge=50, le=100)
     transliteration: dict[str, str] = {}  # 영문 낱말 → 한글 음차(작성자 출력·묶기 이름 신호의 표기 맞춤, 리뷰 R11)
+    term_watch: dict[str, str] = {}  # 치환 없이 탐지만(일반 낱말과 겹치는 음차, 용어 표기 (d)-4)
 
 
 class Thresholds(_Strict):

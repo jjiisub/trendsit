@@ -28,8 +28,8 @@ from ..core.db import DB
 from ..core.errors import LLMError
 from ..core.role import RoleFailed, load_role, run_role
 from . import check_records as cr
-from . import checks, fulltext, slides
-from .aliases import AliasTable, to_original, translit_pattern, word_patterns
+from . import checks, fulltext, slides, term_check
+from .aliases import AliasTable, dict_pairs, english_target, translit_pattern, word_patterns
 from .evidence import EvidenceItem, Member, cap_pack, evidence_docs, pack_index
 from .revision import LOC, apply_revision, normalize_loc, top_loc
 from .select import Applied
@@ -90,12 +90,15 @@ def writer_limits(cfg: BriefConfig, n_sources: int) -> WriterLimits:
                         max_refs_per_paragraph=cfg.evidence.max_refs_per_paragraph)
 
 
-def alias_lines(table: AliasTable, members: list[Member]) -> list[AliasLine]:
+def alias_lines(table: AliasTable, members: list[Member], translit: dict[str, str] | None = None) -> list[AliasLine]:
+    """정본 ← 별칭. translit을 주면 근거 글에 나온 사전 음차도 '영문 ← 한글' 쌍으로(용어 표기 (d)-3)."""
     names = {n for m in members for n in m.entities}
     by: dict[str, list[str]] = {}
     for r in table.rows:
         if r.status == "approved" and r.keyword_id is None and (r.alias in names or r.canonical in names):
             by.setdefault(r.canonical, []).append(r.alias)
+    for en, kos in dict_pairs(" ".join(f"{m.title} {it.text}" for m in members for it in m.items), translit or {}).items():
+        by[en] = list(dict.fromkeys([*by.get(en, []), *kos]))
     return [AliasLine(canonical=c, aliases=sorted(a)) for c, a in sorted(by.items())]
 
 
@@ -133,8 +136,8 @@ def _canon_translit(table: AliasTable, ms: list[Member], cfg: BriefConfig) -> tu
     tl = cfg.aliases.transliteration
     translit = []
     for name in sorted({n for m in ms for n in m.entities if n.strip()}):
-        target = to_original(table.canonical(name), tl)
-        if (pat := translit_pattern(target, tl)) is not None:
+        target = english_target(table.canonical(name), tl)  # 다 못 바꾸면(반쪽 'Claude 코드') 이름 패턴 없음, 낱말 단위만
+        if target and (pat := translit_pattern(target, tl)) is not None:
             translit.append((pat, target))
     translit += word_patterns(tl)  # 이름 패턴 뒤에 낱말 단위(v1.3)
     return {a: c.canonical for c in alias_lines(table, ms) for a in c.aliases}, translit
@@ -216,7 +219,7 @@ def _rounds(ctx: Ctx, res: TopicResult, topic: Applied, winp: WriterInput, pack:
         cr = checks.run_checks(page, pack, res.n_sources, cfg, canon=canon, slide_candidates=slide_candidates, timeline_secs=timeline_secs, translit=translit, after_revise=rnd > 1)
         page = cr.page
         res.pages.append((rnd, page, raw_page, sid))
-        issues = cr.issues
+        issues = cr.issues + term_check.issues(page, pack, cfg)  # 남은 음차는 근거에 영문 표기가 있을 때만 수정 이슈(용어 표기 (d)-4)
         log = RoundLog(rnd, "code", "reject" if issues else "pass", [i.model_dump() for i in issues], cr.autofix, cr.warnings, sid)
         if not issues and review:
             res.rounds.append(log)
@@ -417,7 +420,7 @@ def write_topic(ctx: Ctx, topic: Applied, members: dict[str, Member], table: Ali
     slide_candidates, timeline_secs = topic_slide_info(ms, used_members, cfg)
     slide_candidates = [c for c in slide_candidates if c in pack][: cfg.write.slides_max]  # 006-A2-9·006-C1-21: 필터 먼저, 자르기는 그 뒤
     winp = WriterInput(plan=PlanBrief(rank=topic.rank, angle=topic.angle, relation=Relation(type=topic.relation_type, topic_id=topic.relation_topic_id)),
-                       evidence=evidence_docs(pack), previous=previous_topic(ctx.db, topic.relation_topic_id), aliases=alias_lines(table, ms),
+                       evidence=evidence_docs(pack), previous=previous_topic(ctx.db, topic.relation_topic_id), aliases=alias_lines(table, ms, cfg.aliases.transliteration),
                        limits=writer_limits(cfg, n_sources), slide_candidates=slide_candidates, no_visuals=False)
     page, err, sid, winp = _initial_page(ctx, winp, res, draft)
     if page is None or not page.sections:
@@ -442,6 +445,7 @@ def write_topic(ctx: Ctx, topic: Applied, members: dict[str, Member], table: Ali
     final = final.model_copy(update={"sections": secs})
     if check_locs or any(r["still_present"] for r in res.checks) or res.status != "passed":
         res.status = "checked"
+    res.checks += term_check.records(final, term_check.evidence_text(pack), cfg)  # 관리 화면 '표기 확인'만(상태·공개 배지와 무관)
     res.page = final
     if res.pages and res.pages[-1][1] != final:
         res.pages.append((res.final_round, final, None, None))

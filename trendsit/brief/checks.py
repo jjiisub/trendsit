@@ -15,6 +15,7 @@ from ..core.artifacts_text import figures
 from ..core.config_brief import BriefConfig
 from ..core.numbers import extra_values, number_tokens, number_values, same
 from ..core.style import EVAL_ENDINGS, EVAL_WORDS, ends_as_sentence, is_haeyo
+from .aliases import apply_translit
 from .evidence import EvidenceItem
 
 HL = re.compile(r"==(.+?)==")
@@ -169,8 +170,7 @@ def _canonical_names_and_spacing(page: TopicPage, canon: dict[str, str],
             pat = rf"(?<![A-Za-z0-9@/_.-]){re.escape(alias)}(?![A-Za-z0-9/_-])"
             if alias and re.search(pat, new) and canon[alias] not in new:
                 new = re.sub(pat, canon[alias], new)
-        for tp, target in translit:
-            new = tp.sub(target, new)
+        new = apply_translit(new, translit)  # 인용문·코드·URL 밖만(용어 표기 기준 5·6)
         # 병기가 같아진 "Anthropic(Anthropic)" 정리(A1-12/A3-9: 앞 경계 없이 낱말 중간부터 매치하지 않게)
         return re.sub(r"(?<![\w.+-])([A-Za-z][\w.+-]*(?: [\w.+-]+)*)\(\1\)", r"\1", new)
     page = _canon_visuals(page, names, fixes)

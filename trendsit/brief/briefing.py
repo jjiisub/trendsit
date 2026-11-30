@@ -190,7 +190,7 @@ def _topic_md_lines(db: DB, run_id: str, t: Any, srcs: dict[str, dict[str, Any]]
              f"`{t['topic_id']}` · 상태 {t['status']} · {t['final_round']}라운드 · 축: {t['angle']}"
              + (f" · 후속: {t['relation_topic_id']}" if t["relation_topic_id"] else ""), "",
              *([f"> ⚠ 확인 필요: {', '.join(checks)}", ""]
-               if (checks := visible_checks([r["loc"] for r in cr.load(t["checks_json"]) if r["still_present"]], page)) else []),
+               if (checks := visible_checks([r["loc"] for r in cr.load(t["checks_json"]) if r["still_present"] and r["origin"] != "term"], page)) else []),
              f"**요약(홈)** {page.summary}", ""]
     if page.head_tiles:
         lines += ["**핵심 수치**", ""] + [f"- {x.value} — {x.label}({x.note}) `{', '.join(x.refs)}`" for x in page.head_tiles] + [""]

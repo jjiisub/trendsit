@@ -27,7 +27,7 @@ CELL = {"select": "선정", "drop": "제외", "thin": "근거 부족", "low_rele
         "checked": "확인 필요 표시", "passed": "통과", "failed": "실패", "stopped": "중단"}
 HEADS = {"a": "글 A", "b": "글 B"}
 ORIGIN = {"code": "코드 검사", "critic": "검수자", "critic_fail": "검수 실패", "visual_dropped": "지운 시각 요소", "limit": "상한으로 뺌",
-          "scrub": "근거 id 정리", "legacy": "사유 기록 없음(옛 형식)"}
+          "scrub": "근거 id 정리", "term": "표기 확인", "legacy": "사유 기록 없음(옛 형식)"}
 STATUS_EXTRA = {"published": "발행됨", "stale": "끝 기록 없음"}
 ALERT = ("partial", "failed", "stopped", "stale")
 WORDS = ((r"\d{4}-W\d{2} weekly 끝", "주간 브리핑 끝"), (r"\battention (\d+)", r"확인 필요 \1"), (r"exit≠0 (\d+)", r"실패 단계 \1"),
