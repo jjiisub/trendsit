@@ -226,26 +226,30 @@ class CriteriaInterest(Strict):
 
 
 class RelevanceV2(Strict):
-    """관련성 판정 고도화(기획 121 R). enabled false면 운영은 지금 그대로(키워드 → 임베딩 두 문턱)."""
+    """관련성 판정 고도화(기획 121 R). enabled false면 운영은 지금 그대로(키워드 → 임베딩 두 문턱).
+
+    켜면: 꼬리 문구 제거 + 보강 별칭으로 키워드를 다시 맞추고(저장된 items.filter_status는 그대로), judge false면 두 문턱
+    규칙(rescue_excluded 반영), judge true면 그물(키워드 통과 또는 임베딩 ≥ gate_above)을 지난 글만 LLM(relevance_judge)이 판정."""
 
     enabled: bool = False
-    # 키워드·임베딩 입력에서 지우는 꼬리 문구(정규식, 줄 단위가 아니라 본문 어디든)
+    # 키워드 매칭 입력(제목·요약·본문)에서 지우는 꼬리 문구(정규식). 임베딩 입력은 바꾸지 않는다(벡터는 묶기도 씀)
     strip_patterns: list[str] = []
     # 키워드별로 덧붙이는 별칭(keywords.yaml은 그대로 두고 켤 때만 더한다)
     extra_aliases: dict[str, list[str]] = {}
     rescue_excluded: bool = False  # 제외어 탈락도 no_keyword처럼 점수로 되살린다
-    drop_below: float | None = Field(default=None, ge=-1, le=1)  # 켤 때의 문턱(없으면 위 값)
+    drop_below: float | None = Field(default=None, ge=-1, le=1)  # judge false일 때의 문턱(없으면 위 값)
     rescue_above: float | None = Field(default=None, ge=-1, le=1)
-    interests: dict[str, CriteriaInterest] = {}  # keyword_id → 기준 문서 정의. 비우면 위 interests
-    rerank: bool = False  # 켜면 리랭커 yes 확률로 판정(아래 문턱)
+    # LLM 판정(relevance_judge 역할, 모델은 역할 md의 별칭). 판정은 item_relevance.reason judge_keep / judge_drop:<유형>
+    judge: bool = False
+    gate_above: float = Field(default=0.40, ge=-1, le=1)  # 키워드 그물 밖이어도 임베딩이 이 이상이면 LLM에 보낸다
+    judge_body_chars: int = Field(default=300, gt=0)  # LLM에 보이는 본문 앞부분(평가셋 라벨과 같은 300자)
+    interests: dict[str, CriteriaInterest] = {}  # keyword_id → 판정용 정의(기준 문서 2장·2.1절). 비우면 위 interests 문구
+    # 아래는 재생 벤치 전용(운영 판정에 쓰지 않음): 리랭커 실험값, 캐스케이드 중간대(보정 확률 lo, hi) 후보
     rerank_model: str = "Qwen/Qwen3-Reranker-0.6B"
     rerank_instruction: str = "Judge whether the main subject of the Document matches the topic in the Query"
-    rerank_keep_above: float = Field(default=0.5, ge=0, le=1)
-    rerank_with_not: bool = False  # 리랭커 쿼리에 '해당 안 하는 글'을 붙인다
     rerank_batch_size: int = Field(default=8, gt=0)
-    rerank_max_length: int = Field(default=1024, gt=0)  # 토큰. 글 입력은 doc_chars로 먼저 자른다
+    rerank_max_length: int = Field(default=1024, gt=0)  # 토큰
     rerank_dtype: Literal["float32", "float16", "bfloat16"] = "float32"
-    # 벤치 전용: 캐스케이드 중간대(보정 확률 lo, hi) 후보
     cascade_bands: list[tuple[float, float]] = [(0.2, 0.8), (0.1, 0.9), (0.3, 0.7)]
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)

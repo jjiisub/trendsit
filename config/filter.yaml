@@ -63,7 +63,7 @@ relevance_v2:
     open-weight: [큐원, 젬마, 오픈소스 LLM, open-source model, open source model]
     multimodal: [이미지 생성, 영상 생성, 음성 인식, 음성 합성, text-to-speech, speech recognition]
   rescue_excluded: true
-  # 기준 문서(eval/criteria/relevance_v1.md) 2장 정의 + "해당하는 글" + 2.1 확정 해석. not = "해당 안 하는 글"
+  # LLM 판정용 정의: 기준 문서(eval/criteria/relevance_v1.md) 2장 정의 + "해당하는 글" + 2.1 확정 해석. not = "해당 안 하는 글"
   interests:
     agent:
       text: AI 에이전트가 도구를 호출하고 여러 단계를 스스로 계획해 작업을 수행하는 방식, 에이전트 프레임워크와 설계 사례. 에이전트 구조·프레임워크·설계, 에이전트 제품의 동작 방식
@@ -104,7 +104,8 @@ relevance_v2:
     ai-general:
       text: 인공지능과 대규모 언어 모델, 생성형 AI 서비스와 챗봇의 새 기능, 활용 방법. LLM·생성형 AI 서비스의 새 기능 발표, 활용 방법
       not: AI를 썼다는 한 줄, 다른 주제 기사 끝의 AI 언급, 요금제·프로모션·국가 확대·광고 상품 공지, 과학·연구용 AI 결과
-  rerank: false
+  judge: false
+  gate_above: 0.40
+  # 벤치 전용(리랭커 실험): 운영 판정에는 쓰지 않는다
   rerank_model: Qwen/Qwen3-Reranker-0.6B
   rerank_instruction: Judge whether the main subject of the Document matches the topic defined in the Query, not merely mentions it
-  rerank_keep_above: 0.5

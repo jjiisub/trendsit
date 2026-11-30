@@ -11,6 +11,7 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from functools import lru_cache
+from typing import Any
 
 from ..core.config import FilterConfig, KeywordsConfig, RelevanceV2
 
@@ -47,14 +48,6 @@ def criteria_interests(v2: RelevanceV2, with_not: bool = False) -> dict[str, str
     for k, x in v2.interests.items():
         out[k] = f"{x.text}. 해당 안 함: {x.not_}" if with_not and x.not_ else x.text
     return out
-
-
-def interests_for(cfg: FilterConfig) -> list[tuple[str, str]]:
-    """임베딩 쿼리: relevance_v2가 켜져 있고 정의가 있으면 그것, 아니면 filter.yaml interests."""
-    v2 = cfg.relevance_v2
-    if v2.enabled and v2.interests:
-        return list(criteria_interests(v2).items())
-    return [(x.keyword_id, x.text) for x in cfg.interests]
 
 
 def thresholds(cfg: FilterConfig) -> tuple[float, float]:
@@ -119,3 +112,101 @@ def bm25_relative(docs: Sequence[str], days: Sequence[str], queries: Sequence[st
             best[(d, qi)] = max(best.get((d, qi), 0.0), raw[di][qi])
     return [max((raw[di][qi] / best[(days[di], qi)] if best[(days[di], qi)] else 0.0) for qi in range(len(queries)))
             for di in range(n)]
+
+
+# ---------- 운영 판정(run_filter가 enabled일 때 부른다) ----------
+def keyword_status(row: Any, kw: KeywordsConfig, patterns: Sequence[str]) -> tuple[str, str | None]:
+    """꼬리 문구를 지운 제목·요약·본문으로 키워드를 다시 맞춘다(저장된 items.filter_status는 바꾸지 않음)."""
+    from ..collect.keywords import KeywordMatcher
+
+    m = KeywordMatcher(kw).match(row["title"], strip_boilerplate(row["summary_feed"], patterns),
+                                 strip_boilerplate(row["body"], patterns))
+    return m.filter_status, m.filter_reason
+
+
+def judge_defs(cfg: FilterConfig, kw: KeywordsConfig) -> list[Any]:
+    from ..core.artifacts_text import KeywordDef
+
+    v2, texts = cfg.relevance_v2, {x.keyword_id: x.text for x in cfg.interests}
+    out = []
+    for k in kw.keywords:
+        d = v2.interests.get(k.id)
+        out.append(KeywordDef(id=k.id, name=k.canonical, definition=d.text if d else texts.get(k.id, k.canonical),
+                              exclude=d.not_ if d else ""))
+    return out
+
+
+def judge_input(row: Any, defs: list[Any], body_chars: int) -> Any:
+    from datetime import datetime, timedelta, timezone
+
+    from ..core.artifacts import Document
+    from ..core.artifacts_text import RelevanceJudgeInput
+
+    body = (row["body"] or "").strip() or (row["summary_feed"] or "").strip()
+    head = re.sub(r"\s+", " ", body[:body_chars]).strip()
+    try:
+        day = datetime.fromisoformat(row["published_at"]).astimezone(timezone(timedelta(hours=9))).date().isoformat()
+    except (TypeError, ValueError):
+        day = row["day"] or ""
+    return RelevanceJudgeInput(keywords=defs, title=row["title"] or "", source_name=row["source_id"], date=day,
+                               url=row["url"], body=Document(id=f"it:{row['id']}", source=row["source_id"],
+                                                              text=head or "(없음)"))
+
+
+def decide_rows(db: Any, cfg: FilterConfig, rows: list[Any], scores: dict[int, float], keywords: KeywordsConfig | None,
+                ctx: Any) -> tuple[dict[int, tuple[str, str]], dict[str, Any]]:
+    """{item_id: (decision, reason)}, LLM 판정 요약. judge면 그물을 지난 글만 relevance_judge, 이미 판정한 글은 재사용."""
+    from ..core import config as C
+
+    v2 = cfg.relevance_v2
+    kw = keywords_with_aliases(keywords or C.load("keywords.yaml"), v2.extra_aliases)
+    db_, ra = thresholds(cfg)
+    status = {r["id"]: keyword_status(r, kw, v2.strip_patterns) for r in rows}
+    if not v2.judge:
+        return {i: decide(s, rs, scores[i], db_, ra, v2.rescue_excluded) for i, (s, rs) in status.items()}, {}
+    if ctx is None:
+        raise RuntimeError("relevance_v2.judge는 LLM 맥락(ctx)이 필요함: trendsit filter가 만든다")
+    from ..core.budget import BudgetExceeded, PriceUnknown
+    from ..core.llm import LLMError
+    from ..core.role import RoleFailed, load_role, run
+
+    prev = {r["item_id"]: (r["decision"], r["reason"]) for r in db.conn.execute(
+        f"SELECT item_id, decision, reason FROM item_relevance WHERE item_id IN ({','.join('?' * len(rows))})",
+        [r["id"] for r in rows])} if rows else {}
+    role = load_role("relevance_judge", ctx.models)
+    defs = judge_defs(cfg, kw)
+    out: dict[int, tuple[str, str]] = {}
+    info: dict[str, Any] = {"called": 0, "reused": 0, "gated_out": 0, "failed": 0, "cost_usd": 0.0, "stopped": None}
+    before = ctx.budget.session_cost
+    for r in rows:
+        i = r["id"]
+        if not (status[i][0] == "pass" or scores[i] >= v2.gate_above):
+            out[i] = ("drop", "below_gate")
+            info["gated_out"] += 1
+            continue
+        p = prev.get(i)
+        if p and (p[1] or "").startswith("judge_"):  # 같은 글은 다시 묻지 않는다(따라잡기·lookback으로 겹쳐도)
+            out[i] = p
+            info["reused"] += 1
+            continue
+        if info["stopped"]:
+            out[i] = ("keep", "judge_skipped")  # 예산·제공사 오류로 멈춘 뒤: 놓치지 않게 keep, 다음 실행에서 다시 판정
+            continue
+        try:
+            v = run(role, judge_input(r, defs, v2.judge_body_chars), ctx)
+            info["called"] += 1
+        except RoleFailed as e:
+            from ..core.artifacts_text import RelevanceVerdict
+
+            v = RelevanceVerdict.fallback(str(e)[:80], None)  # type: ignore[arg-type]
+            info["failed"] += 1
+        except (BudgetExceeded, LLMError, PriceUnknown) as e:
+            info["stopped"] = f"{type(e).__name__}: {e}"
+            out[i] = ("keep", "judge_skipped")
+            continue
+        if v.label == "keep":
+            out[i] = ("keep", "judge_keep" if not v.reason.startswith("대체 출력") else "judge_failed")
+        else:
+            out[i] = ("drop", "judge_drop:" + (v.drop_types[0] if v.drop_types else "기타"))
+    info["cost_usd"] = round(ctx.budget.session_cost - before, 6)
+    return out, info

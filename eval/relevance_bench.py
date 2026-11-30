@@ -24,8 +24,8 @@ import json
 import math
 import os
 import random
-import re
 import sys
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -41,7 +41,7 @@ from trendsit.core.config import KeywordsConfig
 from trendsit.filter import relevance_v2 as rv2
 
 from .relevance_common import KST, ROOT, load_snapshot
-from .score_relevance import metrics, wilson
+from .score_relevance import metrics
 
 DATA = Path(os.environ.get("TRENDSIT_EVAL_DATA") or ROOT / "eval")
 CACHE = Path("/tmp/trendsit_relevance_bench")
@@ -293,12 +293,23 @@ class Ledger:
             return res
 
     def key_env(self, reserve: float = 0.01) -> str:
+        """장부의 policy를 호출마다 읽는다. weighted면 (누적 − since) / weight가 작은 키, 상한에 닿은 키는 빼고,
+        둘 다 닿으면 멈춘다. policy가 없으면 예전 방식(주 키 → 임시 키)."""
         def pick(d: dict[str, Any]) -> str:
-            if d["main_usd"] + reserve <= CAP_MAIN:
-                return "OPENROUTER_API_KEY"
-            if d["temp_usd"] + reserve <= CAP_TEMP:
-                return "OPENROUTER_API_KEY_TEMP"
-            raise RuntimeError(f"OpenRouter 상한 도달(주 ${d['main_usd']:.2f}/{CAP_MAIN}, 임시 ${d['temp_usd']:.2f}/{CAP_TEMP})")
+            pol = d.get("policy") or {}
+            caps = pol.get("caps") or {"main": CAP_MAIN, "temp": CAP_TEMP}
+            ok = {k: d[f"{k}_usd"] + reserve <= float(caps.get(k, 0)) for k in ("main", "temp")}
+            if not any(ok.values()):
+                raise RuntimeError(f"OpenRouter 상한 도달(주 ${d['main_usd']:.2f}/{caps.get('main')}, "
+                                   f"임시 ${d['temp_usd']:.2f}/{caps.get('temp')})")
+            if pol.get("mode") == "weighted":
+                w, since = pol.get("weights") or {}, pol.get("since") or {}
+                load = {k: (d[f"{k}_usd"] - float(since.get(f"{k}_usd", 0))) / max(float(w.get(k, 1)), 1e-9)
+                        for k in ("main", "temp") if ok[k]}
+                k = min(load, key=lambda x: (load[x], x != "temp"))
+            else:
+                k = "main" if ok["main"] else "temp"
+            return "OPENROUTER_API_KEY" if k == "main" else "OPENROUTER_API_KEY_TEMP"
         return self._rw(pick)
 
     def add(self, key_env: str, usd: float) -> None:
@@ -332,11 +343,11 @@ def make_judges(names: list[str], ledger: Ledger) -> list[Judge]:
             out.append(Judge("claude", "claude-sonnet-5-5", c.call, "anthropic"))
         elif n == "qwen":
             spec = config.load("models.yaml").models["generate"]  # 운영 모델 그대로(모델 이름을 코드에 박지 않음)
-            holder: dict[str, str] = {}
+            holder = threading.local()  # 키 고르기와 사용액 기록이 같은 스레드에서(동시 호출에서도 키별로 맞게)
 
-            def key() -> str | None:
-                holder["env"] = ledger.key_env()
-                return config.get_secret(holder["env"])
+            def key(holder: Any = holder) -> str | None:
+                holder.env = ledger.key_env()
+                return config.get_secret(holder.env)
 
             c = OpenRouterClient(spec.id, temperature=0.0, max_tokens=1500, api_key=key)
             base_body = c.body
@@ -350,9 +361,9 @@ def make_judges(names: list[str], ledger: Ledger) -> list[Judge]:
 
             c.body = body  # type: ignore[method-assign]
 
-            def call(system: str, user: str, schema: dict[str, Any], _c: Any = c) -> Any:
+            def call(system: str, user: str, schema: dict[str, Any], _c: Any = c, holder: Any = holder) -> Any:
                 rep = _c.call(system, user, schema)
-                ledger.add(holder.get("env", "OPENROUTER_API_KEY"), rep.cost_usd)
+                ledger.add(getattr(holder, "env", "OPENROUTER_API_KEY"), rep.cost_usd)
                 return rep
 
             out.append(Judge("qwen", spec.id, call, "openrouter"))
@@ -366,10 +377,16 @@ def sonnet_cost(opus_cost: float) -> float:
     return opus_cost / 2
 
 
-def llm_answers(b: Bench, judges: list[Judge], ids: list[int], workers: int = 4) -> dict[str, dict[int, dict[str, Any]]]:
+def llm_answers(b: Bench, judges: list[Judge], ids: list[int], workers: int = 4,
+                system: Callable[[str], str] | None = None) -> dict[str, dict[int, dict[str, Any]]]:
+    """system: 사람 기준 프롬프트 → 바꾼 프롬프트(키워드 표현 실험). 없으면 라벨러와 같은 프롬프트."""
+    from dataclasses import replace
+
     from .llm_label import relevance_mode, with_backoff
 
     mode = relevance_mode(b.criteria)
+    if system is not None:
+        mode = replace(mode, system=system(mode.system))
     out: dict[str, dict[int, dict[str, Any]]] = {}
     recs = {r["id"]: r for r in b.items}
     for j in judges:
@@ -756,6 +773,7 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
     ap.add_argument("--split", default="dev")
     ap.add_argument("--cache", type=Path, default=CACHE)
     ap.add_argument("--llm", default="", help="중간대 LLM: claude,qwen (비우면 V5 생략)")
+    ap.add_argument("--no-reps", dest="reps", action="store_false", help="키워드 표현 절(별칭·이름만·자동 확장)을 건너뛴다")
     ap.add_argument("--errors", default="", help="오답 표를 붙일 변형(쉼표)")
     ap.add_argument("--out", type=Path, default=None, help="리포트(기본 reports/eval/relevance_bench_<날짜>.md)")
     a = ap.parse_args(argv)
@@ -768,6 +786,22 @@ def main(argv: list[str] | None = None, out: Any = sys.stdout) -> int:
     V = run_variants(b, gold, [x for x in a.llm.split(",") if x])
     today = datetime.now(KST).date().isoformat()
     report = render(V, b, gold, a.gold, today)
+    if gold and a.reps:
+        from . import relevance_bench_reps as reps
+
+        table, rows, extra = reps.rep_section(b, gold, [x for x in a.llm.split(",") if x])
+        report += ("\n## 키워드 표현 × 판정 방식(별칭·이름만·자동 확장, 121 R 추가 질문)\n\n"
+                   "- 표현: human = 사람 정의 + 별칭(지금 + 보강) / human_noalias = 사람 정의, 별칭 그물 없음 / "
+                   "reduced = 사람 정의 + 별칭 2개 / name = 이름만 / auto1·auto2 = 이름 + Claude 자동 확장(2회 생성)\n"
+                   "- LLM 프롬프트의 판정 순서·drop 유형 표는 모든 표현이 같다(시스템 공통 규칙). 키워드 표 자리만 표현대로 바뀐다\n"
+                   "- 캐스케이드 문턱 t: 양성의 97%가 LLM까지 가는 가장 높은 임베딩 문턱(교차 검증). '하루 추가 분'은 하루 약 59건, "
+                   "LLM 4개 동시 기준 추정\n\n" + table + "\n"
+                   + reps.alias_analysis(b, gold, extra) + "\n" + reps.wrong_alias(b, gold, extra) + "\n"
+                   + reps.stability(b, gold, extra))
+        for r in rows:
+            cv = r.cv or {}
+            print(f"{r.rep:<14} {r.judge:<34} P={r.dev['precision']:.3f} R={r.dev['recall']:.3f} "
+                  f"cvP={cv.get('precision', 0):.3f} cvR={cv.get('recall', 0):.3f} calls={r.calls_dev} {r.note}", file=out)
     for k in [x for x in a.errors.split(",") if x]:
         v = next((v for v in V if v.key == k), None)
         if v and gold:
