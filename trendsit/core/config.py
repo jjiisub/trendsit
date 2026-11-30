@@ -220,6 +220,37 @@ class Interest(Strict):
     text: str = Field(min_length=10)  # 관심사 설명 1~2문장. 쿼리로 임베딩
 
 
+class CriteriaInterest(Strict):
+    text: str = Field(min_length=10)  # 정의 + 해당하는 글 + 확정 해석(eval/criteria/relevance_v1.md 2장·2.1절)
+    not_: str = Field(default="", alias="not")  # 해당 안 하는 글(리랭커 쿼리에만 붙임)
+
+
+class RelevanceV2(Strict):
+    """관련성 판정 고도화(기획 121 R). enabled false면 운영은 지금 그대로(키워드 → 임베딩 두 문턱)."""
+
+    enabled: bool = False
+    # 키워드·임베딩 입력에서 지우는 꼬리 문구(정규식, 줄 단위가 아니라 본문 어디든)
+    strip_patterns: list[str] = []
+    # 키워드별로 덧붙이는 별칭(keywords.yaml은 그대로 두고 켤 때만 더한다)
+    extra_aliases: dict[str, list[str]] = {}
+    rescue_excluded: bool = False  # 제외어 탈락도 no_keyword처럼 점수로 되살린다
+    drop_below: float | None = Field(default=None, ge=-1, le=1)  # 켤 때의 문턱(없으면 위 값)
+    rescue_above: float | None = Field(default=None, ge=-1, le=1)
+    interests: dict[str, CriteriaInterest] = {}  # keyword_id → 기준 문서 정의. 비우면 위 interests
+    rerank: bool = False  # 켜면 리랭커 yes 확률로 판정(아래 문턱)
+    rerank_model: str = "Qwen/Qwen3-Reranker-0.6B"
+    rerank_instruction: str = "Judge whether the main subject of the Document matches the topic in the Query"
+    rerank_keep_above: float = Field(default=0.5, ge=0, le=1)
+    rerank_with_not: bool = False  # 리랭커 쿼리에 '해당 안 하는 글'을 붙인다
+    rerank_batch_size: int = Field(default=8, gt=0)
+    rerank_max_length: int = Field(default=1024, gt=0)  # 토큰. 글 입력은 doc_chars로 먼저 자른다
+    rerank_dtype: Literal["float32", "float16", "bfloat16"] = "float32"
+    # 벤치 전용: 캐스케이드 중간대(보정 확률 lo, hi) 후보
+    cascade_bands: list[tuple[float, float]] = [(0.2, 0.8), (0.1, 0.9), (0.3, 0.7)]
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
 class FilterConfig(Strict):
     model: str = Field(min_length=1)  # 임베딩 모델(sentence-transformers 이름)
     instruction: str = Field(min_length=1)  # 쿼리 쪽 지시문(Qwen3-Embedding 모델 카드 방식)
@@ -234,6 +265,7 @@ class FilterConfig(Strict):
     source_kind: dict[str, str] = {}
     similar_pairs: int = Field(default=30, ge=0)  # 리포트에 남길 유사 쌍 수(S5 묶기 재료)
     batch_size: int = Field(default=16, gt=0)
+    relevance_v2: RelevanceV2 = RelevanceV2()
 
     @model_validator(mode="after")
     def _check(self) -> FilterConfig:
@@ -280,6 +312,9 @@ class OpsConfig(Strict):
     step_timeout_min: PosInt  # 단계 하위 프로세스 상한(분). 넘기면 그 단계 실패로 기록하고 다음 단계로
     video_timeout_min: PosInt  # video run 단계(큐 전체)
     weekly_timeout_min: PosInt  # weekly 단계
+    # filter·summarize 범위를 collect처럼 앞으로 며칠 더 넓힌다(기획 121 R: 늦게 들어온 글이 판정 없이 빠지는 문제).
+    # 0 = 지금 동작(따라잡기 첫날부터). 1이면 collect 범위(첫날 - 1일)와 같아진다
+    filter_lookback_days: int = Field(default=0, ge=0, le=7)
 
     @field_validator("start_day", mode="before")
     @classmethod

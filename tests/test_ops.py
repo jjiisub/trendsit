@@ -188,6 +188,18 @@ def test_b2_step_order_and_args(db, tmp_path):
     assert (tmp_path / "logs" / "ops" / "2026-10-14-nightly.log").exists()
 
 
+def test_b2_filter_lookback_widens_filter_and_summarize(db, tmp_path):
+    """기획 121 R: 늦게 들어온 글(collect 범위 첫날 - 1일)도 판정·요약받게. 기본 0은 위 테스트(지금 동작)."""
+    cfg = CFG.model_copy(update={"filter_lookback_days": 1})
+    fake = Fake(db)
+    ops.nightly(db, cfg, now=at(2026, 10, 14), runner=fake, data_dir=tmp_path)
+    head = [tail(c)[:5] for c in fake.cmds[:3]]
+    assert head == [["collect", "--since", "2026-10-11", "--until", "2026-10-14"],
+                    ["filter", "--since", "2026-10-11", "--until", "2026-10-13"],
+                    ["summarize", "--since", "2026-10-11", "--until", "2026-10-13"]]
+    assert [tail(c)[:4] for c in fake.cmds if tail(c)[:2] == ["plan", "run"]][0] == ["plan", "run", "--day", "2026-10-12"]
+
+
 def test_b2_week_tag_follows_each_day(db, tmp_path):
     cfg = CFG.model_copy(update={"start_day": date(2026, 10, 18)})  # 일(W42), 월(W43)
     fake = Fake(db)
