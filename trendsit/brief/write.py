@@ -216,14 +216,14 @@ def _rounds(ctx: Ctx, res: TopicResult, topic: Applied, winp: WriterInput, pack:
     raw_page: dict[str, Any] | None = page.raw_dump()
     canon, translit = fixers
     for rnd in range(1, cfg.review.max_rounds + 1):
-        cr = checks.run_checks(page, pack, res.n_sources, cfg, canon=canon, slide_candidates=slide_candidates, timeline_secs=timeline_secs, translit=translit, after_revise=rnd > 1)
-        page = cr.page
+        chk = checks.run_checks(page, pack, res.n_sources, cfg, canon=canon, slide_candidates=slide_candidates, timeline_secs=timeline_secs, translit=translit, after_revise=rnd > 1)
+        page = chk.page
         res.pages.append((rnd, page, raw_page, sid))
-        issues = cr.issues + term_check.issues(page, pack, cfg)  # 남은 음차는 근거에 영문 표기가 있을 때만 수정 이슈(용어 표기 (d)-4)
-        log = RoundLog(rnd, "code", "reject" if issues else "pass", [i.model_dump() for i in issues], cr.autofix, cr.warnings, sid)
+        issues = chk.issues + term_check.issues(page, pack, cfg)  # 남은 음차는 근거에 영문 표기가 있을 때만 수정 이슈(용어 표기 (d)-4)
+        log = RoundLog(rnd, "code", "reject" if issues else "pass", [i.model_dump() for i in issues], chk.autofix, chk.warnings, sid)
         if not issues and review:
             res.rounds.append(log)
-            verdict, err, vsid = _run_critic(ctx, res, topic, winp, pack, page, rnd, cr.warnings)
+            verdict, err, vsid = _run_critic(ctx, res, topic, winp, pack, page, rnd, chk.warnings)
             if verdict is None:  # 5.15-2: 재시도까지 실패하면 검수 없이 통과시키지 않고 summary check=true(⚠)
                 _critic_failed(res, err, check_locs)
                 res.rounds.append(RoundLog(rnd, "critic", "reject", [], step_id=vsid))
