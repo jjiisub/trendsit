@@ -143,7 +143,6 @@ def interest_similarity(db: DB, members: Sequence[Member], embedder: Embedder,
 # ---------- 쌍 ----------
 def build_pairs(members: dict[str, Member], vecs: dict[str, list[float]], aliases: AliasTable,
                 cfg: BriefConfig) -> tuple[list[Pair], dict[tuple[str, str], float]]:
-    th = cfg.cluster.thresholds
     keys = sorted(members)
     names = {k: aliases.entity_keys(members[k].entities) for k in keys}
     generic = {norm_key(n) for n in cfg.cluster.generic_names}
@@ -159,41 +158,64 @@ def build_pairs(members: dict[str, Member], vecs: dict[str, list[float]], aliase
             cross = ma.channel != mb.channel
             shared = sorted(names[a] & names[b])
             p = Pair(a, b, s, cross, sorted(kws[a] & kws[b]), shared, [n for n in shared if n not in generic])
-            if ma.channel == mb.channel == "github":
-                p.route = "none"  # 레포끼리는 묶지 않음(agglomerate의 cannot-link와 같은 규칙)
-            elif cross:
-                if (p.shared_kw or p.specific_names) and s >= th.border:
-                    p.route, p.via = "decide", "border"
-            elif s >= th.auto:
-                p.route = "auto"
-            elif s >= th.border:
-                p.route, p.via = "decide", "border"
-            if p.route == "none" and p.specific_names and s >= cfg.cluster.name_border and not (
-                    ma.channel == mb.channel == "github"):
-                p.route, p.via = "decide", "name"
+            assign_route(p, ma, mb, cfg)
             pairs.append(p)
     return pairs, sims
 
 
-def _doc(m: Member) -> Document:
-    text = "\n".join([f"요약: {m.summary or m.line}", f"등장 이름: {', '.join(m.entities[:12])}",
-                      f"키워드: {', '.join(m.keywords)}"])
-    return Document(id=m.key, source=m.channel, title=m.title, text=text)
+def _site(m: Member) -> str:
+    return str((m.source or {}).get("site") or m.channel)
 
 
-def decide_input(pair: Pair, members: dict[str, Member]) -> DecideInput:
-    return DecideInput(a=_doc(members[pair.a]), b=_doc(members[pair.b]),
+def assign_route(p: Pair, ma: Member, mb: Member, cfg: BriefConfig) -> None:
+    """쌍의 경로(auto / decide / none)와 decide 경로(via). build_pairs와 평가 벤치(eval/cluster_bench)가 같이 쓴다.
+    auto_route(기말 레인 C): same_source면 같은 매체 쌍, all이면 모든 같은 채널 쌍의 auto 구간을 decide로 보낸다
+    (via=auto). 같은 매체가 며칠에 걸쳐 쓴 후속 보도가 0.80 이상으로 자동 병합되는 오병합 대응. near_dup 이상은 그대로 auto"""
+    th = cfg.cluster.thresholds
+    s = p.sim
+    p.route, p.via = "none", ""
+    if ma.channel == mb.channel == "github":
+        return  # 레포끼리는 묶지 않음(agglomerate의 cannot-link와 같은 규칙)
+    if p.cross:
+        if (p.shared_kw or p.specific_names) and s >= th.border:
+            p.route, p.via = "decide", "border"
+    elif s >= th.auto:
+        p.route = "auto"
+        mode = cfg.cluster.auto_route
+        if s < cfg.cluster.near_dup and (mode == "all" or (mode == "same_source" and _site(ma) == _site(mb))):
+            p.route, p.via = "decide", "auto"
+    elif s >= th.border:
+        p.route, p.via = "decide", "border"
+    if p.route == "none" and p.specific_names and s >= cfg.cluster.name_border:
+        p.route, p.via = "decide", "name"
+
+
+def _doc(m: Member, with_date: bool = False) -> Document:
+    lines = [f"요약: {m.summary or m.line}", f"등장 이름: {', '.join(m.entities[:12])}", f"키워드: {', '.join(m.keywords)}"]
+    if with_date:  # decide_event 지시문(같은 사건 기준)은 날짜·매체를 판정 근거로 쓴다
+        src = m.source or {}
+        lines = [f"날짜: {src.get('date') or '알 수 없음'}", f"매체: {src.get('site') or m.channel}", *lines]
+    return Document(id=m.key, source=m.channel, title=m.title, text="\n".join(lines))
+
+
+def decide_input(pair: Pair, members: dict[str, Member], with_date: bool = False) -> DecideInput:
+    return DecideInput(a=_doc(members[pair.a], with_date), b=_doc(members[pair.b], with_date),
                        shared=PairShared(keywords=pair.shared_kw, aliases=pair.shared_names, similarity=pair.sim))
 
 
-def run_decides(pairs: list[Pair], members: dict[str, Member], decider: Decider | None, cap: int) -> tuple[int, int]:
-    """decide 후보를 유사도 높은 순으로 cap개까지. 못 부른 것은 묶지 않는다(실패 대체와 같음)."""
+def run_decides(pairs: list[Pair], members: dict[str, Member], decider: Decider | None, cap: int,
+                with_date: bool = False, auto_decider: Decider | None = None, auto_with_date: bool = False
+                ) -> tuple[int, int]:
+    """decide 후보를 유사도 높은 순으로 cap개까지. 못 부른 것은 묶지 않는다(실패 대체와 같음).
+    with_date: 입력 문서에 날짜·매체 줄을 넣는다(decide_event 역할). auto_decider: auto 구간에서 넘어온 쌍(via=auto)에만
+    쓰는 판정(brief.yaml cluster.decide.auto_role)."""
     todo = sorted([p for p in pairs if p.route == "decide"], key=lambda p: -p.sim)
     calls = 0
     for p in todo[:cap]:
-        if decider is None:
+        dec, wd = (auto_decider, auto_with_date) if (auto_decider is not None and p.via == "auto") else (decider, with_date)
+        if dec is None:
             break
-        res = decider(decide_input(p, members))
+        res = dec(decide_input(p, members, wd))
         if res is None:
             break
         ans, step_id = res
@@ -207,7 +229,9 @@ def agglomerate(members: dict[str, Member], pairs: list[Pair], sims: dict[tuple[
                 cfg: BriefConfig) -> tuple[list[Cluster], list[tuple[str, str, float]]]:
     th, min_conf, cap = cfg.cluster.thresholds, cfg.cluster.decide.min_confidence, cfg.cluster.max_cluster_size
     same = {(p.a, p.b) for p in pairs if p.decided and p.same and (p.confidence or 0) >= min_conf}
-    cannot = {(p.a, p.b) for p in pairs if p.decided and not p.same and (p.confidence or 0) >= min_conf}
+    cannot_conf = cfg.cluster.decide.cannot_min_confidence
+    cannot_conf = min_conf if cannot_conf is None else cannot_conf
+    cannot = {(p.a, p.b) for p in pairs if p.decided and not p.same and (p.confidence or 0) >= cannot_conf}
     # 레포끼리는 이름(full_name)이 다르면 다른 대상이다. 임베딩이 가까워도 묶지 않는다(W41 첫 실행 오병합: openrig ↔ claude-mem)
     cannot |= {(p.a, p.b) for p in pairs if members[p.a].channel == members[p.b].channel == "github"}
     same |= {(b, a) for a, b in same}
@@ -303,12 +327,15 @@ def match_past(clusters: list[Cluster], members: dict[str, Member], vecs: dict[s
 
 # ---------- 전체 ----------
 def cluster_week(db: DB, ev: WeekEvidence, aliases: AliasTable, cfg: BriefConfig, embedder: Embedder,
-                 decider: Decider | None, alias_decide_calls: int = 0) -> ClusterResult:
+                 decider: Decider | None, alias_decide_calls: int = 0,
+                 auto_decider: Decider | None = None) -> ClusterResult:
     members = ev.members
     vecs = member_vectors(db, list(members.values()), embedder, cfg.cluster.embed_text)
     pairs, sims = build_pairs(members, vecs, aliases, cfg)
     cap = max(0, cfg.cluster.decide.max_calls_per_week - alias_decide_calls)
-    calls, capped = run_decides(pairs, members, decider, cap)
+    dc = cfg.cluster.decide
+    calls, capped = run_decides(pairs, members, decider, cap, with_date=dc.role == "decide_event",
+                                auto_decider=auto_decider, auto_with_date=(dc.auto_role or dc.role) == "decide_event")
     clusters, blocked = agglomerate(members, pairs, sims, cfg)
     clusters = finalize(clusters, members, aliases, set(cfg.cluster.broad_keywords))
     match_past(clusters, members, vecs, past_topics(db, ev.week, cfg.cluster.past.weeks_back, embedder.model_id),

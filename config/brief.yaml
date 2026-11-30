@@ -36,9 +36,16 @@ cluster:
   alias_decide_max: 10              # 주당 별칭 후보 decide 상한(묶기 decide 상한 안에서 먼저 씀)
   embed_text: body                  # 묶기용 임베딩: body(글은 관련성 필터 본문 임베딩) / card(모든 채널 제목 + 요약). W41 비교로 body(reports/S5_brief/embed_compare_2026-W41.md)
   max_cluster_size: 12
+  # 기말 레인 C(reports/eval/cluster_bench_2026-11-30.md). 아래 기본값은 이전 동작 그대로. 권고 구성(K5)은
+  # auto_route: all + decide.auto_role: decide_event + decide.max_calls_per_week: 300
+  auto_route: auto                  # auto(0.80 이상 같은 채널 쌍 자동 병합) / same_source(같은 매체 쌍만 decide) / all(전부 decide)
+  near_dup: 1.01                    # auto_route가 바꿔도 이 유사도 이상은 자동 병합(1.01 = 없음)
   decide:
     max_calls_per_week: 60
     min_confidence: 0.6
+    cannot_min_confidence: null     # 다르다(cannot-link) 확신 문턱. null = min_confidence
+    role: decide                    # 쌍 판정 역할: decide / decide_event(같은 사건 기준 + 날짜·매체 입력)
+    auto_role: null                 # auto 구간에서 넘어온 쌍의 역할. null = role
   past:
     top_k: 3
     weeks_back: 4

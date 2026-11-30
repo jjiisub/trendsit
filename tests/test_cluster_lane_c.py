@@ -1,0 +1,137 @@
+"""기말 레인 C(묶기 고도화): auto 구간 decide 경로, 역할 나눔, cannot-link 문턱, 벤치 도구. 네트워크 없음."""
+
+from __future__ import annotations
+
+from trendsit.brief.aliases import AliasTable
+from trendsit.brief.cluster import Pair, agglomerate, assign_route, build_pairs, decide_input, run_decides
+from trendsit.brief.evidence import EvidenceItem, Member
+from trendsit.core import config
+from trendsit.core.artifacts_brief import DecideAnswer
+
+CFG = config.load("brief.yaml")
+
+
+def m(key: str, site: str = "aitimes", channel: str = "text", day: str = "2026-11-10") -> Member:
+    it = EvidenceItem(f"{key}#q1", key, channel, "quote", "x", {})
+    return Member(key, channel, key, "", "요약", "high", [], [], {"site": site, "date": day}, [it])
+
+
+def cfg_with(**cluster):
+    dec = cluster.pop("decide", {})
+    c = CFG.cluster.model_copy(update={**cluster, "decide": CFG.cluster.decide.model_copy(update=dec)})
+    return CFG.model_copy(update={"cluster": c})
+
+
+def pair(a: Member, b: Member, sim: float, cfg) -> Pair:
+    p = Pair(a.key, b.key, sim, a.channel != b.channel)
+    assign_route(p, a, b, cfg)
+    return p
+
+
+def test_default_keeps_auto_merge():
+    p = pair(m("it:1"), m("it:2"), 0.85, CFG)
+    assert (p.route, p.via) == ("auto", "")
+
+
+def test_auto_route_all_sends_auto_band_to_decide_but_keeps_near_dup():
+    cfg = cfg_with(auto_route="all", near_dup=0.93)
+    assert (pair(m("it:1"), m("it:2", "geeknews"), 0.85, cfg).route, pair(m("it:1"), m("it:2"), 0.85, cfg).via) == (
+        "decide", "auto")
+    assert pair(m("it:1"), m("it:2"), 0.95, cfg).route == "auto"
+    assert pair(m("it:1"), m("it:2"), 0.70, cfg).via == "border"  # border 구간은 그대로
+
+
+def test_auto_route_same_source_only_same_site():
+    cfg = cfg_with(auto_route="same_source")
+    assert pair(m("it:1"), m("it:2"), 0.85, cfg).route == "decide"
+    assert pair(m("it:1"), m("it:2", "geeknews"), 0.85, cfg).route == "auto"
+
+
+def test_build_pairs_uses_assign_route():
+    ms = {k.key: k for k in (m("it:1"), m("it:2"))}
+    vecs = {"it:1": [1.0, 0.0], "it:2": [1.0, 0.0]}
+    assert build_pairs(ms, vecs, AliasTable([]), CFG)[0][0].route == "auto"
+    p = build_pairs(ms, vecs, AliasTable([]), cfg_with(auto_route="all"))[0][0]
+    assert (p.route, p.via) == ("decide", "auto")  # near_dup 기본 1.01: 유사도 1.0도 decide
+
+
+def test_auto_decider_only_for_auto_band_and_gets_dates():
+    a, b, c = m("it:1"), m("it:2"), m("it:3", day="2026-11-12")
+    ms = {x.key: x for x in (a, b, c)}
+    cfg = cfg_with(auto_route="all")
+    pairs = [pair(a, b, 0.85, cfg), pair(a, c, 0.70, cfg)]
+    seen: dict[str, list[tuple[str, str, str]]] = {"main": [], "auto": []}
+
+    def mk(name: str):
+        def f(inp):
+            seen[name].append((inp.a.id, inp.b.id, inp.a.text))
+            return DecideAnswer(reason="r", same=False, confidence=0.9, log="l"), None
+        return f
+
+    calls, capped = run_decides(pairs, ms, mk("main"), 60, auto_decider=mk("auto"), auto_with_date=True)
+    assert calls == 2 and capped == 0
+    assert [x[:2] for x in seen["auto"]] == [("it:1", "it:2")] and [x[:2] for x in seen["main"]] == [("it:1", "it:3")]
+    assert seen["auto"][0][2].startswith("날짜: 2026-11-10\n매체: aitimes")
+    assert not seen["main"][0][2].startswith("날짜")
+    # 다르다고 판정한 auto 구간 쌍은 묶지 않는다
+    clusters, _ = agglomerate(ms, pairs, {(p.a, p.b): p.sim for p in pairs} | {(p.b, p.a): p.sim for p in pairs}
+                              | {("it:2", "it:3"): 0.1, ("it:3", "it:2"): 0.1}, cfg)
+    assert sorted(sorted(x.members) for x in clusters) == [["it:1"], ["it:2"], ["it:3"]]
+
+
+def test_decide_input_default_has_no_date():
+    inp = decide_input(Pair("it:1", "it:2", 0.7, False), {"it:1": m("it:1"), "it:2": m("it:2")})
+    assert inp.a.text.startswith("요약:")
+
+
+def test_cannot_min_confidence():
+    a, b, c = m("it:1"), m("it:2"), m("it:3")
+    ms = {x.key: x for x in (a, b, c)}
+    sims = {("it:1", "it:2"): 0.9, ("it:1", "it:3"): 0.9, ("it:2", "it:3"): 0.7}
+    sims |= {(y, x): s for (x, y), s in sims.items()}
+
+    def build(cfg):
+        ps = [pair(a, b, 0.9, cfg), pair(a, c, 0.9, cfg), pair(b, c, 0.7, cfg)]
+        ps[2].decided, ps[2].same, ps[2].confidence = True, False, 0.65
+        return ps
+
+    base, _ = agglomerate(ms, build(CFG), sims, CFG)  # 0.65 ≥ min_confidence 0.6 → cannot-link
+    assert max(len(x.members) for x in base) == 2
+    loose = cfg_with(decide={"cannot_min_confidence": 0.7})
+    merged, _ = agglomerate(ms, build(loose), sims, loose)  # 0.65 < 0.7 → cannot-link 아님
+    assert max(len(x.members) for x in merged) == 3
+
+
+def test_decide_event_role_loads():
+    from trendsit.core.role import lint_body, load_role
+
+    role = load_role("decide_event", config.load("models.yaml"))
+    assert role.name == "decide_event" and not lint_body("roles/decide_event.md", role.body)
+
+
+# ---------- 벤치 도구 ----------
+def test_bench_name_conflict_and_variant_parse():
+    from eval import cluster_bench as cb
+
+    assert cb.name_conflict({"gpt6.1sol"}, {"gpt6luna", "gpt6.2sol"}) == ["gpt6.1sol≠gpt6.2sol"]
+    assert cb.name_conflict({"gpt6.1sol", "gpt6.2sol"}, {"gpt6.2sol"}) == []  # 같은 줄기를 함께 언급
+    v = cb.parse_variant("K5+cap=60+cannot_conf=0.7+auto_route=same_source")
+    assert (v.cap, v.cannot_conf, v.auto_route, v.decider_auto) == (60, 0.7, "same_source", "qwen:decide_event")
+    assert cb.parse_variant("K1_haiku+cap=None").cap is None
+
+
+def test_bench_score_and_metrics(tmp_path):
+    from eval import cluster_bench as cb
+
+    lab = tmp_path / "labels.csv"
+    lab.write_text("id,majority\nw__a__b,s\nw__a__c,d\nw__b__c,?\n", encoding="utf-8")
+    labels = cb.load_labels(lab, "majority")
+    assert labels == {"w__a__b": "s", "w__a__c": "d"}
+    sample = [{"pair_id": "w__a__b", "week": "w", "a": {"id": "a"}, "b": {"id": "b"}, "stratum": "judge", "sim": 0.7},
+              {"pair_id": "w__a__c", "week": "w", "a": {"id": "a"}, "b": {"id": "c"}, "stratum": "auto", "sim": 0.9}]
+    run = cb.WeekRun({"a": 0, "b": 0, "c": 0}, {}, 0, 0, 0, 0, 0, 0)
+    sc = cb.score(sample, labels, {"w": run})
+    assert sc["prf"][:2] == (0.5, 1.0) and sc["counts"]["fp"] == 1
+    assert cb.weighted_prf(sc["rows"], {"auto": 3.0, "judge": 1.0})[0] == 0.25
+    lo, hi = cb.wilson(9, 10)
+    assert 0.55 < lo < 0.6 and 0.98 < hi < 0.99

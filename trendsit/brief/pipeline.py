@@ -28,6 +28,7 @@ from .weekly import set_run_week, stage_cluster
 
 STEPS = ("cluster", "select", "write", "review")
 ROLES = ("decide", "editor_select", "writer", "writer_revise", "critic")
+ROLE_ALIASES = {"decide": "decide_event"}  # 같은 자리의 다른 지시문(비용·기록은 앞 이름으로 합친다)
 
 
 def _cluster_phase(week: str, ctx: Ctx, cfg: BriefConfig, embedder: Any, interests: list[tuple[str, list[float]]],
@@ -315,8 +316,9 @@ def compute_summary(db: DB, run_id: str) -> dict[str, Any]:
     drops, drops_by = _drop_counts(plan, fallback)
     issue_types, autofixes, reverts = _review_counts(db, run_id, verdicts)
     check_points = _check_points(db, run_id, topics)
-    cost = {k: round(float(db.conn.execute("SELECT COALESCE(SUM(cost_usd),0) FROM steps WHERE run_id=? AND role=?",
-                                           (run_id, k)).fetchone()[0] or 0), 6) for k in ROLES}
+    # decide_event(brief.yaml cluster.decide.role)는 decide 몫으로 센다
+    cost = {k: round(float(db.conn.execute("SELECT COALESCE(SUM(cost_usd),0) FROM steps WHERE run_id=? AND role IN (?, ?)",
+                                           (run_id, k, ROLE_ALIASES.get(k, k))).fetchone()[0] or 0), 6) for k in ROLES}
     cost["total"] = round(sum(cost.values()), 6)
     end = next(iter(_detail(db, run_id, "weekly", f"{week} weekly 끝")), {})
     rel_types = [t.get("relation", {}).get("type") for t in plan.get("topics", [])]

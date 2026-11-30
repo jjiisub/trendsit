@@ -39,6 +39,10 @@ class Thresholds(_Strict):
 class DecideCfg(_Strict):
     max_calls_per_week: int = Field(ge=0)
     min_confidence: float = Field(ge=0, le=1)
+    # 기말 레인 C(묶기 고도화). 기본값은 이전 동작 그대로
+    cannot_min_confidence: float | None = Field(default=None, ge=0, le=1)  # 다르다(cannot-link)의 확신 문턱. None = min_confidence
+    role: Literal["decide", "decide_event"] = "decide"  # decide_event: 같은 사건 기준 지시문 + 날짜·매체 입력
+    auto_role: Literal["decide", "decide_event"] | None = None  # auto 구간에서 넘어온 쌍(auto_route)의 역할. None = role
 
 
 class PastCfg(_Strict):
@@ -53,6 +57,10 @@ class ClusterCfg(_Strict):
     broad_keywords: list[str]
     alias_decide_max: int = Field(ge=0)
     embed_text: Literal["card", "body"]
+    # 기말 레인 C: auto 구간(같은 채널, auto 이상)의 처리. auto = 자동 병합(이전 동작) / same_source = 같은 매체 쌍만 decide /
+    # all = 전부 decide. near_dup 이상은 어느 쪽이든 자동 병합
+    auto_route: Literal["auto", "same_source", "all"] = "auto"
+    near_dup: float = Field(default=1.01, gt=0, le=1.01)
     reviewed_suspicious: list[str] = []
     max_cluster_size: int = Field(ge=2)
     decide: DecideCfg
