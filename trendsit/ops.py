@@ -25,6 +25,7 @@ from .core.config import ROOT, OpsConfig
 from .core.db import DB, KST, now_kst
 from .core.trace import Tracer
 from .export import export as export_site
+from .push import hooks as push_hooks
 
 # 명령 하나를 (종료 코드, 표준 출력, 표준 오류)로. 테스트는 이 자리에 가짜 실행기를 넣는다. timeout(초)을 넘기면 종료 코드 124
 Runner = Callable[[list[str], float | None], tuple[int, str, str]]
@@ -263,6 +264,8 @@ def _nightly_locked(db: DB, cfg: OpsConfig, day: date | None, now: datetime, run
     print(f"nightly {status}: 날 {len(tried)}개, 단계 {len(log.steps)}개 중 실패 {len(bad)}개")
     for s in bad:
         print(f"  실패 {s['name']} {s['day'] or ''}: {s['error']}", file=sys.stderr)
+    if status != "ok":
+        push_hooks.nightly_failed(cfg, status, bad, (days[-1] if days else today).isoformat())  # 켜져 있을 때만, 예외 없음
     if rebuild and days:  # 범위 없는 nightly는 사이트가 바뀔 일이 없다. SIGTERM·예외로 나가는 경로(finally 뒤)에서는 부르지 않는다
         _rebuild_after(db, tr.run_id, log)
     return 0 if status == "ok" else 1
@@ -359,6 +362,8 @@ def weekly(db: DB, cfg: OpsConfig, *, week: str | None = None, now: datetime | N
                     pub = publish(db, week, lambda cmd: _logged(log, cmd))
                     log.add("publish", None, pub, round(time.monotonic() - t0, 1), err="빌드 실패 또는 발행 불가(로그 참고)")
                     status, code = ("ok", 0) if pub == 0 else ("failed", 1)
+                    if pub == 0:
+                        push_hooks.published(cfg, week)  # 켜져 있을 때만, 예외 없음(발행 결과 불변)
         finally:
             _close_run(db, tr, status, {"week": week, "steps": log.steps} | _pull_summary())
     return code

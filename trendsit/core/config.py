@@ -345,6 +345,19 @@ class DeepConfig(Strict):
 PosInt = Annotated[int, Field(gt=0, strict=True)]  # bool·실수·문자열 거부
 
 
+class PushOps(Strict):  # 5단계 알림(trendsit/push). 기본 모두 꺼짐
+    on_publish: bool = False  # weekly publish 성공 직후 발송
+    on_nightly_failure: bool = False  # nightly가 ok가 아닐 때 발송
+    vapid_subject: str = "https://trendsit.jiseop.com"  # VAPID sub(mailto: 또는 https:)
+
+    @field_validator("vapid_subject")
+    @classmethod
+    def _subject(cls, v: str) -> str:
+        if not (v.startswith("mailto:") or v.startswith("https://")) or " " in v:
+            raise ValueError("mailto: 또는 https:로 시작, 공백 없음")
+        return v
+
+
 class OpsConfig(Strict):
     start_day: date  # 따라잡기의 가장 이른 날(날짜 또는 YYYY-MM-DD 문자열만)
     max_catchup_days: PosInt
@@ -355,6 +368,7 @@ class OpsConfig(Strict):
     # filter·summarize 범위를 collect처럼 앞으로 며칠 더 넓힌다(기획 121 R: 늦게 들어온 글이 판정 없이 빠지는 문제).
     # 0 = 지금 동작(따라잡기 첫날부터). 1이면 collect 범위(첫날 - 1일)와 같아진다
     filter_lookback_days: int = Field(default=0, ge=0, le=7)
+    push: PushOps = PushOps()  # 없으면 기본(꺼짐)
 
     @field_validator("start_day", mode="before")
     @classmethod
