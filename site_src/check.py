@@ -24,8 +24,9 @@ FIXTURE = ROOT / "tests" / "fixtures" / "site" / "site.json"
 FORBIDDEN_TEXT = ("동작 안 함", "예시")
 OPS_BANNED = ("button", "form", "input", "select", "textarea")
 BANNED = re.compile(r"Traceback|/Users/|(?<![A-Za-z0-9_])data/|\.py:|Bearer|localhost|\bsk-[A-Za-z0-9_-]{8,}")  # 단어 속 `metadata/`·`task-` 같은 낱말은 아님
-STATE_WORDS = {"ok", "partial", "failed", "running", "stopped", "published"}
-D11_WORDS = ("손", "정상", "건너뜀")
+# B1(사용자 결정 11/30, S7a D-10·D-11 변경): 상태는 한국어 표시 이름으로, 내부 이름(DB 칸·설정 파일·영문 상태)은 화면에 내지 않는다
+STATE_WORDS = {"정상", "일부 실패", "실패", "건너뜀", "중단", "실행 중", "발행됨", "끝 기록 없음", "꺼짐"}
+INTERNAL_WORDS = ("weeks.published_at", ".yaml", "attention", "exit≠0", "current", "check_topics", "code_rejects")
 MAX_SITE_JSON = 3 * 1024 * 1024  # C-6
 VOID = {"meta", "link", "br", "img", "input", "hr", "source", "col"}
 results = []
@@ -44,6 +45,7 @@ class Page(HTMLParser):
         self.tiles, self._tiles_stack = [], []  # .tiles 블록마다 (n{k} 선언값, 실제 .tile 자식 수)
         self.class_stack = []  # self.open과 같은 깊이로 쌓는 조상 class 집합(006-C1-17: &t= 링크 범위를 영상 타임라인 조각으로 좁힘)
         self.timeline_links = []  # .vgo·.vtl·.simg 안에서 나온 href만(글 출처의 &t= 쿼리 오탐 방지)
+        self.plain = []  # code 밖 글자(짝 없는 == 검사, U2-02)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -90,6 +92,8 @@ class Page(HTMLParser):
 
     def handle_data(self, data):
         self.text.append(data)
+        if "code" not in self.open:
+            self.plain.append(data)
 
 
 def parse(path):
@@ -111,10 +115,10 @@ def _check_markup_links(site, data, pages, files):
     """A7 페이지 존재, M-1 마크업, M-2 근거 id 노출, C-3 내부 링크, A5 링크 규칙. 계속 돌아도 되면 True."""
     runs_pages = ["runs/index.html", *(f'runs/{w["week"]}/index.html' for w in data["run_weeks"]),
                   *(f'runs/{r["week"]}/{r["id"]}/index.html' for r in data["runs"] if r["kind"] != "steps")]
-    missing = [p for p in ("index.html", "sources/index.html", "keywords/index.html", *runs_pages) if not (site / p).exists()]
+    missing = [p for p in ("index.html", "404.html", "week/index.html", "sources/index.html", "keywords/index.html", *runs_pages) if not (site / p).exists()]
     stale = (site / "runs" / "weeks").exists()
     n_run_pages = len([f for f in files if f.relative_to(site).parts[0] == "runs"])
-    check("A7 페이지 존재: 홈, 소스, 키워드, 실행 기록(주차별·주마다 run 목록·run 1건마다, C-3), runs/weeks/ 없음",
+    check("A7 페이지 존재: 홈, 404, 전체 주차, 소스, 키워드, 실행 기록(주차별·주마다 run 목록·run 1건마다, C-3), runs/weeks/ 없음",
           not missing and not stale and n_run_pages == len(runs_pages), f"html {len(files)}개, 없는 것 {missing[:2]}, runs 쪽 {n_run_pages}/{len(runs_pages)}")
     broken = [f"{page_url(site, f)} 중첩 어긋남 {p.mismatch}" for f, p in pages.items() if p.mismatch or p.open]
     # 빌드가 만든 깨짐만: 엔티티가 태그로 쪼개짐(&#<span ..>x27</span>;). 데이터 원문 글자(<span, &amp;)는 &lt;span, &amp;amp;로 나가므로 걸리지 않음
@@ -123,6 +127,8 @@ def _check_markup_links(site, data, pages, files):
     leak = [page_url(site, f) for f in pages
            if re.search(r"\[(?:it|og|vd|rp|sl):[\w./#@:-]+|#q\d+|#f\d+", f.read_text(encoding="utf-8"))]
     check("M-2 내부 근거 id([it:8#q2]·sl:·vd:·rp:#f· 등) 노출 0", not leak, "; ".join(leak[:3]))
+    eq = [page_url(site, f) for f, p in pages.items() if "==" in "".join(p.plain)]
+    check("M-3 짝 없는 형광 표시(==) 노출 0(코드 안 제외, U2-02)", not eq, "; ".join(eq[:3]))
     # C-3 내부 링크의 대상 파일·앵커
     bad = []
     for f, p in pages.items():
@@ -203,7 +209,9 @@ def _check_s6_1_content(site, data, pages):
     """S6-1 5.9: 옛 섹션 제목·h3.src-g, 슬라이드 img, .tiles 자식 수, C-9 .chk 수, &t= 링크."""
     all_data = sorted(data_strings(data), key=len, reverse=True)
     old_titles = []
-    for f, p in pages.items():
+    for f, p in pages.items():  # 브리핑 쪽만(관리 화면은 데이터 줄 글의 낱말을 화면 이름으로 바꿔 내므로 데이터 본문 빼기가 맞지 않음, B1)
+        if f.relative_to(site).parts[0] in ("runs", "sources", "keywords"):
+            continue
         text = "".join(p.text)
         for s in all_data:
             text = text.replace(s, "")
@@ -245,8 +253,8 @@ def _check_s7a_runs(site, data, pages):
     admin = {f: p for f, p in pages.items() if f.relative_to(site).parts[0] in ("runs", "sources", "keywords")}
     ban = [f"{page_url(site, f)} {m[0]}" for f, t in raw.items() for m in [BANNED.search(t)] if m]
     check("C-4 생성 HTML 전체 금칙 문자열(Traceback·/Users/·data/·.py:·sk-키·Bearer·localhost) 0", not ban, "; ".join(ban[:3]))
-    det = [page_url(site, f) for f, p in pages.items() if p.tags.get("details")]
-    check("C-9 <details> 0(접힘 없음)", not det, "; ".join(det[:3]))
+    det = [page_url(site, f) for f, p in pages.items() if p.tags.get("details", 0) != p.tags.get("summary", 0) or (p.tags.get("details") and f not in admin)]
+    check("C-9 <details>는 관리 화면의 긴 표 접기에만, 모두 <summary> 머리(B2, S7a D-14 변경)", not det, "; ".join(det[:3]))
     long = []
     for f, t in raw.items():
         if f.relative_to(site).parts[0] != "runs" or f.parent.parent.name == "runs":
@@ -257,7 +265,7 @@ def _check_s7a_runs(site, data, pages):
                 long.append(f"{page_url(site, f)} {len(cell)}자")
     check("C-5 run 1건 글자 칸(table 셀·list 항목·kv 값) 300자 이하", not long, "; ".join(long[:3]))
     states = sorted({s for f, t in raw.items() if f.relative_to(site).parts[0] == "runs" for s in re.findall(r'<span class="state[^"]*">([^<]*)</span>', t)} - STATE_WORDS)
-    check("D-11 runs 상태 글자는 ok·partial·failed·running·stopped·published뿐", not states, ", ".join(states[:5]))
+    check("D-11 runs 상태 글자는 한국어 표시 이름(정상·일부 실패·실패·중단·실행 중·발행됨·끝 기록 없음 등)뿐(B1)", not states, ", ".join(states[:5]))
     own = sorted(data_strings(data), key=len, reverse=True)
     hits = []
     for f, p in admin.items():
@@ -266,8 +274,8 @@ def _check_s7a_runs(site, data, pages):
         text = "".join(p.text)
         for x in own:
             text = text.replace(x, "")
-        hits += [f"{page_url(site, f)} '{w}'" for w in D11_WORDS if w in text]
-    check("D-11 runs 화면이 만든 글에 '손'·'정상'·'건너뜀' 0(데이터 본문 제외)", not hits, "; ".join(hits[:3]))
+        hits += [f"{page_url(site, f)} '{w}'" for w in INTERNAL_WORDS if w in text]
+    check("D-11 runs 화면이 만든 글에 내부 이름(DB 칸·설정 파일명·attention·exit≠0 등) 0(데이터 본문 제외, B1)", not hits, "; ".join(hits[:3]))
 
 
 def static_checks(site, data, pages):
