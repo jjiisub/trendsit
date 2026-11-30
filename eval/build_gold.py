@@ -3,7 +3,7 @@
     uv run python -m eval.build_gold relevance --split dev
     → eval/labels/relevance_v1_dev.gold.csv + reports/eval/relevance_gold_dev_<날짜>.md
 
-- 우선순위: 사람 라벨 > 세 모델 만장일치. source = human_adjudicated | human_audit | human_direct | llm_unanimous
+- 우선순위: 사람 라벨 > 세 모델 만장일치. source = human_adjudicated | human_audit | human_direct | llm_unanimous | llm_majority(--accept-majority)
 - adjudicate인데 사람이 아직 안 본 건은 gold에서 빼고 개수를 알린다
 - 통계: 모델별 사람 대비 TPR·TNR(양성 = k 또는 s), audit 일치율과 Wilson 95% 구간, 모델 간 Fleiss κ와 쌍별 일치
 """
@@ -62,7 +62,14 @@ def fleiss_kappa(items: list[list[str]]) -> float | None:
     return (P_bar - P_e) / (1 - P_e)
 
 
-def build(mode: str, split: str, cons_path: Path | None = None, human: Path | None = None
+def _majority_slug(c: dict[str, str], slugs: list[str]) -> str | None:
+    """다수결과 같은 답을 낸 첫 모델. 두 표 이상이 같은 답일 때만(동률·빈 답이면 None)."""
+    same = [s for s in slugs if c.get(f"label_{s}") and c.get(f"label_{s}") == c.get("majority")]
+    return same[0] if len(same) >= 2 else None
+
+
+def build(mode: str, split: str, cons_path: Path | None = None, human: Path | None = None,
+          accept_majority: bool = False, majority_source: str = "llm_majority"
           ) -> tuple[list[dict[str, str]], dict[str, Any]]:
     cons = read_rows(cons_path or consensus_path(mode, split))
     slugs = slugs_of(cons)
@@ -77,8 +84,15 @@ def build(mode: str, split: str, cons_path: Path | None = None, human: Path | No
                          "tag": h.get("tag", h.get("tags", "")), "why": h.get("why", h.get("reason", "")),
                          "source": SOURCE_BY_KIND.get(h.get("review_kind", ""), "human_direct"), "split": split})
             continue
-        if c["review_kind"] == "adjudicate":
-            pending_adj += 1
+        if c["unanimous"] != "1" or c["review_kind"] == "adjudicate":
+            m = _majority_slug(c, slugs) if accept_majority else None
+            if m is None:
+                pending_adj += 1
+                continue
+            # 사용자 결정(2026-11-30): 사람이 아직 안 본 건은 과반(2표 이상) 답을 정답으로 받아들인다
+            gold.append({"id": c["id"], "label": c["majority"], "keyword_ids": c.get(f"kw_{m}", ""),
+                         "tag": c.get(f"tag_{m}", ""), "why": c.get(f"why_{m}", ""),
+                         "source": majority_source, "split": split})
             continue
         if c["unanimous"] == "1":
             pending_audit += c["review_kind"] == "audit"
@@ -165,8 +179,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--human", type=Path, default=None)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--report", type=Path, default=None)
+    ap.add_argument("--accept-majority", action="store_true",
+                    help="사람이 안 본 갈린 건도 과반(2표 이상) 답을 정답으로(source=llm_majority)")
+    ap.add_argument("--majority-source", default="llm_majority",
+                    help="과반으로 받아들인 건의 출처 이름. 사용자가 과반 답을 직접 확인했다고 한 경우 human_confirmed_majority")
     a = ap.parse_args(argv)
-    gold, st = build(a.mode, a.split, a.consensus, a.human)
+    gold, st = build(a.mode, a.split, a.consensus, a.human, accept_majority=a.accept_majority,
+                     majority_source=a.majority_source)
     out = a.out or gold_path(a.mode, a.split)
     with out.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=GOLD_COLUMNS)
