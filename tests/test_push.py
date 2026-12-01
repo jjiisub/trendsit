@@ -436,4 +436,7 @@ def test_site_build_includes_pwa_files(tmp_path):
     assert "showNotification" in sw and "notificationclick" in sw and "addEventListener(\"fetch\"" not in sw
     pages = list(out.rglob("*.html"))
     assert pages and all('<link rel="manifest" href="/manifest.webmanifest">' in p.read_text(encoding="utf-8") for p in pages)
-    assert not any("<script" in p.read_text(encoding="utf-8") for p in pages)  # 공개 페이지는 여전히 스크립트 0
+    # 공개 페이지의 스크립트는 인라인 paper.js 하나뿐(2026-12-01 C-4 개정)이고 서비스워커를 등록하지 않는다. 관리 화면은 스크립트 0
+    texts = {p: p.read_text(encoding="utf-8") for p in pages}
+    assert not any("<script src" in t or "serviceWorker" in t or t.count("<script") > 1 for t in texts.values())
+    assert not any("<script" in t for p, t in texts.items() if p.relative_to(out).parts[0] in ("runs", "sources", "keywords"))
