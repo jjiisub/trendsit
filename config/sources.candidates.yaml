@@ -1,5 +1,6 @@
 # 소스 후보(11/30 레인 S). 운영 설정이 아니다: 수집기는 이 파일을 읽지 않는다.
 # 등록은 메인이 관련성 판정 고도화 뒤에 config/sources.yaml text: 아래로 옮겨서 한다(전부 enabled: false로 둠. 옮길 때 지우거나 true).
+# 2026-12-01 피드 유형 17곳은 sources.yaml로 옮겼다. 남은 것: 새 유형 arXiv·HN(켜려면 tests/test_sources_probe.py의 '운영 설정에 새 유형 없음' 검사도 바꿔야 함), 추적 레포 vllm
 # 근거(프로브 실측, 하루 예상, 키워드 통과율): reports/eval/source_candidates_2026-11-30.md, 유형 표: docs/handoff/SOURCES_유형.md
 # 하루 예상은 2026-11-30 프로브 기준(최근 30일 또는 피드가 담은 기간 평균)
 text:
@@ -19,131 +20,6 @@ text:
     enabled: false
     hackernews: {min_points: 150, max_per_day: 8}
     note: 점수 150 이상 하루 약 30건, 키워드 통과 18% → 하루 약 5건. 원문은 링크에서
-
-  # ---------- 연구소·기업 공식(primary) ----------
-  - id: huggingface
-    name: Hugging Face Blog   # 언어 en, 하루 약 0.9
-    kind: primary
-    feed: https://huggingface.co/blog/feed.xml
-    fetch: feed_title
-    enabled: false
-
-  - id: google_research
-    name: Google Research Blog   # 언어 en, 하루 약 0.3
-    kind: primary
-    feed: https://research.google/blog/rss/
-    fetch: feed_summary
-    enabled: false
-
-  - id: google_ai
-    name: Google Keyword AI   # 언어 en, 하루 약 0.5. 제품 발표 중심(DeepMind 블로그와 일부 겹침)
-    kind: primary
-    feed: https://blog.google/innovation-and-ai/technology/ai/rss/
-    fetch: feed_summary
-    enabled: false
-
-  - id: msresearch
-    name: Microsoft Research Blog   # 언어 en, 하루 약 0.2. 피드에 전문
-    kind: primary
-    feed: https://www.microsoft.com/en-us/research/feed/
-    fetch: feed_full
-    enabled: false
-
-  - id: mistral
-    name: Mistral AI News   # 언어 en, 한 달 1~2건. 오픈웨이트 모델 출시
-    kind: primary
-    feed: https://mistral.ai/news/rss
-    fetch: feed_summary
-    enabled: false
-
-  # ---------- 오픈소스·로컬 모델 ----------
-  - id: ollama
-    name: Ollama Blog   # 언어 en, 한 달 1건 안팎
-    kind: primary
-    feed: https://ollama.com/blog/rss.xml
-    fetch: feed_summary
-    enabled: false
-
-  - id: vllm
-    name: vLLM Blog   # 언어 en, 하루 약 0.5
-    kind: primary
-    feed: https://vllm.ai/blog/rss.xml
-    fetch: feed_summary
-    enabled: false
-
-  # ---------- 에이전트·코딩 도구 ----------
-  - id: langchain
-    name: LangChain Blog   # 언어 en, 하루 약 1.2. 에이전트 프레임워크·평가
-    kind: primary
-    feed: https://www.langchain.com/blog/rss.xml
-    fetch: feed_summary
-    enabled: false
-
-  - id: mcp_blog
-    name: Model Context Protocol Blog   # 언어 en, 한 달 3건 안팎
-    kind: primary
-    feed: https://blog.modelcontextprotocol.io/index.xml
-    fetch: feed_summary
-    enabled: false
-
-  - id: cursor
-    name: Cursor Changelog   # 언어 en, 한 달 2건 안팎. 피드에 전문
-    kind: primary
-    feed: https://cursor.com/changelog/rss.xml
-    fetch: feed_full
-    enabled: false
-
-  # ---------- 평가·안전 ----------
-  - id: epoch
-    name: Epoch AI   # 언어 en, 한 달 8건 안팎
-    kind: primary
-    feed: https://epoch.ai/atom.xml
-    fetch: feed_summary
-    enabled: false
-
-  - id: metr
-    name: METR   # 언어 en, 한 달 5건 안팎. 피드에 전문(한 건이 매우 김)
-    kind: primary
-    feed: https://metr.org/feed.xml
-    fetch: feed_full
-    enabled: false
-
-  # ---------- 2차 큐레이션·뉴스레터 ----------
-  - id: latent_space
-    name: Latent Space (AINews 포함)   # 언어 en, 하루 약 1.2. news.smol.ai도 이 피드로 이어짐
-    kind: curation
-    feed: https://latent.space/feeds/all.xml
-    fetch: feed_full
-    enabled: false
-
-  - id: import_ai
-    name: Import AI (Jack Clark)   # 언어 en, 주 1건
-    kind: curation
-    feed: https://jack-clark.net/feed/
-    fetch: feed_full
-    enabled: false
-
-  - id: pragmatic_engineer
-    name: The Pragmatic Engineer   # 언어 en, 하루 약 0.4. 유료 글은 앞부분만
-    kind: curation
-    feed: https://newsletter.pragmaticengineer.com/feed
-    fetch: feed_full
-    enabled: false
-
-  # ---------- 한국어 ----------
-  - id: naver_d2
-    name: 네이버 D2   # 언어 ko. 홈은 JS 화면이라 피드 주소를 직접 씀
-    kind: primary
-    feed: https://d2.naver.com/d2.atom
-    fetch: feed_full
-    enabled: false
-
-  - id: itworld
-    name: ITWorld Korea   # 언어 ko, 하루 약 2.8
-    kind: news
-    feed: https://www.itworld.co.kr/feed/
-    fetch: feed_summary
-    enabled: false
 
 # 추적 레포 후보(github.tracked에 옮김). 수집기는 읽지 않는다
 github_tracked:

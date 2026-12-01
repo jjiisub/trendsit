@@ -60,6 +60,116 @@ text:
     backfill: {method: list_pages, url_template: "https://www.aitimes.com/news/articleList.html?sc_sdate={since}&sc_edate={until}&view_type=sm", page_template: "https://www.aitimes.com/news/ajaxArticlePaging.php?page={page}&list_per_page=20&page_per_page=10&sc_sdate={since}&sc_edate={until}&sc_order_by=E&view_type=sm", note: "목록의 page 값은 무시됨(더보기는 JS). 2페이지부터는 AJAX JSON"}
     note: RSS는 50건(약 1.5일), 하루 20~25건. 필터 필수
 
+  # ===== 2026-12-01 추가(기말 5번 운영 켜기): reports/eval/source_candidates_2026-11-30.md 추천 20곳 중 피드 유형 17곳 =====
+  # 12/1 주소 생존 재확인(프로브, 17곳 모두 등록 가능). 새 유형 arXiv·HN과 추적 레포 vllm은 sources.candidates.yaml에 남김
+  # ---------- 연구소·기업 공식(primary) ----------
+  - id: huggingface
+    name: Hugging Face Blog   # 언어 en, 하루 약 0.9
+    kind: primary
+    feed: https://huggingface.co/blog/feed.xml
+    fetch: feed_title
+
+  - id: google_research
+    name: Google Research Blog   # 언어 en, 하루 약 0.3
+    kind: primary
+    feed: https://research.google/blog/rss/
+    fetch: feed_summary
+
+  - id: google_ai
+    name: Google Keyword AI   # 언어 en, 하루 약 0.5. 제품 발표 중심(DeepMind 블로그와 일부 겹침)
+    kind: primary
+    feed: https://blog.google/innovation-and-ai/technology/ai/rss/
+    fetch: feed_summary
+
+  - id: msresearch
+    name: Microsoft Research Blog   # 언어 en, 하루 약 0.2. 피드에 전문
+    kind: primary
+    feed: https://www.microsoft.com/en-us/research/feed/
+    fetch: feed_full
+
+  - id: mistral
+    name: Mistral AI News   # 언어 en, 한 달 1~2건. 오픈웨이트 모델 출시
+    kind: primary
+    feed: https://mistral.ai/news/rss
+    fetch: feed_summary
+
+  # ---------- 오픈소스·로컬 모델 ----------
+  - id: ollama
+    name: Ollama Blog   # 언어 en, 한 달 1건 안팎
+    kind: primary
+    feed: https://ollama.com/blog/rss.xml
+    fetch: feed_summary
+
+  - id: vllm
+    name: vLLM Blog   # 언어 en, 하루 약 0.5
+    kind: primary
+    feed: https://vllm.ai/blog/rss.xml
+    fetch: feed_summary
+
+  # ---------- 에이전트·코딩 도구 ----------
+  - id: langchain
+    name: LangChain Blog   # 언어 en, 하루 약 1.2. 에이전트 프레임워크·평가
+    kind: primary
+    feed: https://www.langchain.com/blog/rss.xml
+    fetch: feed_summary
+
+  - id: mcp_blog
+    name: Model Context Protocol Blog   # 언어 en, 한 달 3건 안팎
+    kind: primary
+    feed: https://blog.modelcontextprotocol.io/index.xml
+    fetch: feed_summary
+
+  - id: cursor
+    name: Cursor Changelog   # 언어 en, 한 달 2건 안팎. 피드에 전문
+    kind: primary
+    feed: https://cursor.com/changelog/rss.xml
+    fetch: feed_full
+
+  # ---------- 평가·안전 ----------
+  - id: epoch
+    name: Epoch AI   # 언어 en, 한 달 8건 안팎
+    kind: primary
+    feed: https://epoch.ai/atom.xml
+    fetch: feed_summary
+
+  - id: metr
+    name: METR   # 언어 en, 한 달 5건 안팎. 피드에 전문(한 건이 매우 김)
+    kind: primary
+    feed: https://metr.org/feed.xml
+    fetch: feed_full
+
+  # ---------- 2차 큐레이션·뉴스레터 ----------
+  - id: latent_space
+    name: Latent Space (AINews 포함)   # 언어 en, 하루 약 1.2. news.smol.ai도 이 피드로 이어짐
+    kind: curation
+    feed: https://latent.space/feeds/all.xml
+    fetch: feed_full
+
+  - id: import_ai
+    name: Import AI (Jack Clark)   # 언어 en, 주 1건
+    kind: curation
+    feed: https://jack-clark.net/feed/
+    fetch: feed_full
+
+  - id: pragmatic_engineer
+    name: The Pragmatic Engineer   # 언어 en, 하루 약 0.4. 유료 글은 앞부분만
+    kind: curation
+    feed: https://newsletter.pragmaticengineer.com/feed
+    fetch: feed_full
+
+  # ---------- 한국어 ----------
+  - id: naver_d2
+    name: 네이버 D2   # 언어 ko. 홈은 JS 화면이라 피드 주소를 직접 씀
+    kind: primary
+    feed: https://d2.naver.com/d2.atom
+    fetch: feed_full
+
+  - id: itworld
+    name: ITWorld Korea   # 언어 ko, 하루 약 2.8
+    kind: news
+    feed: https://www.itworld.co.kr/feed/
+    fetch: feed_summary
+
 video:
   - id: techbridge
     name: Tech Bridge   # 언어 ko(전사는 로컬 Whisper 원음, 주로 영어. 수동 자막은 보조, 자동 자막은 쓰지 않음), 채널 핸들 @TechBridge-KR
