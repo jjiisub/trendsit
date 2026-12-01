@@ -159,6 +159,36 @@ def test_mentions_include_same_url_posts():
     assert f0.score == f1.score
 
 
+def test_articles_counts_same_site_and_same_url_posts():
+    """다룬 글 수 = 구성원 글 + 같은 원문이라 빠진 글(같은 매체도 셈). log2(n)/log2(8), 8건 이상 1."""
+    f = {x.cluster_id: x for x in rank.features(cands(), MEMBERS, date(2026, 11, 29))}
+    assert (f[1].n_articles, f[1].articles) == (1, 0.0) and f[3].n_articles == 2 and f[3].articles == pytest.approx(1 / 3, abs=1e-4)
+    one = [sel.Candidate(1, "a", ["m1"], {"text": 1}, 3119, [], 9, sim=0.5)]
+    g = rank.features(one, MEMBERS, date(2026, 11, 29), extra_sites={"m1": ["A", "A", "GeekNews"]})[0]
+    assert g.n_articles == 4 and g.articles == pytest.approx(2 / 3, abs=1e-4) and g.sources == pytest.approx(2 / 3)
+    many = rank.features(one, MEMBERS, date(2026, 11, 29), extra_sites={"m1": ["A"] * 20})[0]
+    assert many.articles == 1.0 and many.sources == pytest.approx(1 / 3)
+
+
+def test_weighted_articles_and_old_five_key_weights():
+    feats = rank.features(cands(), MEMBERS, date(2026, 11, 29))
+    five = {"relevance": 40, "sources": 30, "interest": 10, "recency": 10, "priority": 10}
+    assert rank.order(feats, "weighted", five) == rank.order(feats, "weighted", {**five, "articles": 0})
+    only = {**dict.fromkeys(five, 0), "articles": 10}
+    assert rank.order(feats, "weighted", only)[0].cluster_id == 3  # 글이 둘인 묶음이 앞으로
+
+
+def test_old_five_key_overlay_and_features_file(adir, tmp_path):
+    put(adir, "brief.yaml", {"rank": {"mode": "weighted", "weights":
+                                      {"relevance": 10, "sources": 50, "interest": 15, "recency": 10, "priority": 15}}})
+    assert config.load("brief.yaml").select.rank.weights.articles == 0
+    raw = {"week": WEEK, "clusters": [{k: v for k, v in vars(f).items() if k not in ("articles", "n_articles")}
+                                      for f in rank.features(cands(), MEMBERS, date(2026, 11, 29))]}
+    (tmp_path / f"{WEEK}.json").write_text(json.dumps(raw), encoding="utf-8")
+    back, _ = rank.load(WEEK, tmp_path)
+    assert all(f.articles == 0.0 for f in back)
+
+
 def test_same_as_sites_query(tmp_path):
     db = DB(tmp_path / "t.db")
     with db.conn:
@@ -270,8 +300,11 @@ def test_topics_put_and_pending(app):
 def test_rank_put_keeps_user_values(app):
     w = {"relevance": 30, "sources": 30, "interest": 10, "recency": 5, "priority": 0}
     app.rank_put({"mode": "weighted", "weights": w})
-    assert app.rank_view()["weights"] == w and app.rank_view()["mode"] == "weighted"
-    assert config.load("brief.yaml").select.rank.weights.model_dump() == w
+    six = {**w, "articles": 0}  # 예전 다섯 기준 요청: 다룬 글 수는 0
+    assert app.rank_view()["weights"] == six and app.rank_view()["mode"] == "weighted"
+    assert config.load("brief.yaml").select.rank.weights.model_dump() == six
+    app.rank_put({"mode": "weighted", "weights": {**w, "articles": 40}})
+    assert app.rank_view()["weights"] == {**w, "articles": 40}  # 다른 항목은 그대로
     with pytest.raises(ApiError):
         app.rank_put({"mode": "weighted", "weights": {**w, "relevance": 0, "sources": 0, "interest": 0, "recency": 0}})
 
@@ -318,7 +351,7 @@ def test_pending_is_net_diff_with_item_revert(app):
         "kw:agent": (f"키워드 '{agent}' · 사용 안 함", "night"), "kw:ai": ("키워드 '음성 AI' · 추가", "night"),
         "ex:부동산": ("제외어 '부동산' · 추가", "night"), "priority:simonw": (f"소스 '{simon}' · 우선순위 높음", "week"),
         "topics_max": ("토픽 수 · 12개", "week"),
-        "rank": ("정렬 기준 · 직접 설정 관련성 10 · 언급한 곳 수 50 · 관심사 유사도 15 · 최신성 10 · 소스 우선순위 15", "week")}
+        "rank": ("정렬 기준 · 직접 설정 관련성 10 · 언급한 곳 수 50 · 다룬 글 수 0 · 관심사 유사도 15 · 최신성 10 · 소스 우선순위 15", "week")}
     for label, _ in got.values():
         assert not _re.search(r"\d{8}T\d{6}|simonw|\.yaml", label), label
     app.pending_revert({"file": "keywords.yaml", "key": "kw:agent"})  # 이것만 되돌림

@@ -26,6 +26,7 @@ from .api_common import EXAMPLES, ApiError, _bool, _obj, _text, _validation
 CRITERIA = [  # 화면 이름과 보조 글씨
     ["relevance", "관련성", "주제 관련 정도(높음·중간·낮음)"],
     ["sources", "언급한 곳 수", "같은 소식을 다룬 사이트 수"],
+    ["articles", "다룬 글 수", "같은 소식의 글 수(같은 매체 포함)"],
     ["interest", "관심사 유사도", "관심사와 가까운 정도"],
     ["recency", "최신성", "가장 최근 글 날짜"],
     ["priority", "소스 우선순위", "소스 화면 설정값"],
@@ -342,8 +343,9 @@ class ViewsApi:
             f.priority = max((rk.PRIO.get(prio.get(x, "normal"), 0.5) for x in f.sites), default=0.5)
 
     def _weights(self, v: Any) -> dict[str, int]:
-        b = _obj(v, set(rk.KEYS), set(rk.KEYS))
+        b = _obj(v, set(rk.KEYS), set(rk.KEYS) - {"articles"})  # articles는 12/2 추가라 없으면 0
         out = {}
+        b = {"articles": 0} | b
         for k in rk.KEYS:
             if not isinstance(b[k], int) or isinstance(b[k], bool) or not 0 <= b[k] <= 100:
                 raise ApiError(422, "0~100 정수", f"weights.{k}")

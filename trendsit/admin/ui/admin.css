@@ -147,7 +147,7 @@
 .sug p b{color:var(--ink);font-weight:500}
 .sug .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .sug.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--line-2)}
-/* 가중치: 위는 합 100 막대(보기만), 아래 다섯 줄이 각각 끌 수 있는 막대. 하나를 끌면 나머지가 비율대로 나눠 줄어든다 */
+/* 가중치: 위는 합 100 막대(보기만), 아래 여섯 줄이 각각 끌 수 있는 막대. 하나를 끌면 나머지가 비율대로 나눠 줄어든다 */
 .mix{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:4px 0 14px;background:var(--line)}
 .mix i{display:block;height:100%;background:var(--line-2);min-width:2px}
 .mix i.on{background:var(--accent)}

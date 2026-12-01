@@ -1,7 +1,7 @@
 """편집장 입력 순서(ADMIN_설계 3장, 12/1 B단계).
 
 mode lexicographic(기본) = 지금 규칙 그대로: select.score_key(묶기 점수 → 관심 유사도 → cluster_id). 결과가 한 칸도 다르지 않다.
-mode weighted = 관리 화면에서 저장할 때만: 다섯 기준을 0~1로 맞춘 뒤 가중합(동점은 score_key). 화면 미리보기도 같은 함수.
+mode weighted = 관리 화면에서 저장할 때만: 여섯 기준을 0~1로 맞춘 뒤 가중합(동점은 score_key). 화면 미리보기도 같은 함수.
 
 기준(0~1)
 - relevance 관련성: 구성원 관련성 등급의 최고(높음 1, 중간 0.5, 낮음 0)
@@ -10,6 +10,9 @@ mode weighted = 관리 화면에서 저장할 때만: 다섯 기준을 0~1로 �
 - interest 관심 유사도: (코사인 − 0.45) / 0.20, 0~1로 자름
 - recency 최신성: 1 − (주 마지막 날 − 가장 새 구성원 날짜) / 7일
 - priority 소스 우선순위: 구성원 소스 중 최고(높음 1, 보통 0.5, 낮음 0)
+- articles 다룬 글 수: 구성원 글·영상 수 + item_same_as로 빠진 같은 원문 글 수(같은 매체도 셈). log2(n)/log2(8)로 0~1
+  (12/2: W48 묶음 250개 중 글 1건이 대부분이라 선형이면 몇 묶음만 1에 가깝고 나머지가 0 근처에 몰린다. 로그는 2·4건 차이를
+  살리고 8건 이상은 같게 둬 한 매체가 수십 건 쓴 이슈가 혼자 위를 차지하지 않게 한다)
 
 weekly 선별 단계가 묶음 전체의 특징을 data/admin/rank_features/<주>.json에 남긴다(관리 화면 미리보기 재료, LLM 없음).
 """
@@ -17,13 +20,15 @@ weekly 선별 단계가 묶음 전체의 특징을 data/admin/rank_features/<주
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-KEYS = ("relevance", "sources", "interest", "recency", "priority")
+KEYS = ("relevance", "sources", "articles", "interest", "recency", "priority")
+ARTICLES_CAP = 8  # 다룬 글 수 정규화: log2(n) / log2(8). 1건 0, 2건 0.33, 4건 0.67, 8건 이상 1
 REL = {"high": 1.0, "mid": 0.5, "low": 0.0}
 PRIO = {"high": 1.0, "normal": 0.5, "low": 0.0}
 
@@ -42,6 +47,8 @@ class Features:
     sites: list[str]
     latest: str | None
     channels: dict[str, int]
+    articles: float = 0.0  # 다룬 글 수(정규화)
+    n_articles: int = 0  # 다룬 글 수(원값): 구성원 글·영상 + 같은 원문이라 빠진 글. 같은 매체의 여러 글도 셈
 
 
 def _clamp(x: float) -> float:
@@ -76,13 +83,15 @@ def features(cands: Sequence[Any], members: dict[str, Any], week_end: date,
                 rec = _clamp(1 - (week_end - date.fromisoformat(latest)).days / 7)
             except ValueError:
                 rec = 0.0
+        n_art = sum(1 for m in ms if m.channel != "github") + sum(len(extra_sites.get(k, [])) for k in c.members)
+        art = round(min(1.0, math.log2(n_art) / math.log2(ARTICLES_CAP)), 4) if n_art > 1 else 0.0
         sim = float(c.sim or 0.0)
         out.append(Features(
             cluster_id=c.cluster_id, label=c.label, score=float(c.score), sim=round(sim, 4),
             relevance=max((REL.get(m.relevance, 0.0) for m in ms), default=0.0),
             sources=min(len(sites), 3) / 3, interest=round(_clamp((sim - 0.45) / 0.2), 4), recency=round(rec, 4),
             priority=max((PRIO.get(priority_of.get(s, "normal"), 0.5) for s in sites), default=0.5),
-            sites=sites, latest=latest, channels=dict(c.channels)))
+            sites=sites, latest=latest, channels=dict(c.channels), articles=art, n_articles=n_art))
     return out
 
 

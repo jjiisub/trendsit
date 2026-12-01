@@ -84,6 +84,7 @@ class VideoSlotCfg(_Strict):
 class RankWeightsCfg(_Strict):
     relevance: int = Field(default=50, ge=0, le=100)
     sources: int = Field(default=25, ge=0, le=100)
+    articles: int = Field(default=0, ge=0, le=100)  # 다룬 글 수(12/2 추가, 기본 0이라 기존 비율 그대로)
     interest: int = Field(default=15, ge=0, le=100)
     recency: int = Field(default=5, ge=0, le=100)
     priority: int = Field(default=5, ge=0, le=100)

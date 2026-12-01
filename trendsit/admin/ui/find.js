@@ -7,7 +7,7 @@ try { [D, R] = await Promise.all([api('week/items'), api('rank'), loadWhen()]); 
 catch (e) { failed(e); return; }
 const IT = D.items, CUT = D.limit, RK = R.has_features ? window.RK.make(R) : null;
 const NAME = Object.fromEntries(R.criteria.map((c) => [c[0], c[1]]));
-let w = { ...R.weights };   // 저장된 가중치(없으면 기본값)
+let w = { articles: 0, ...R.weights };   // 저장된 가중치(없으면 기본값)
 const savedMode = R.mode;
 $('#f-k').textContent = `${n(IT.length)}건`;
 

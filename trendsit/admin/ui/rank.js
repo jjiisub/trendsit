@@ -1,7 +1,7 @@
-// 순서 기준 계산(화면, LLM 없음). 재료 = GET /admin/api/rank 의 clusters[].f(0~1 다섯 기준, brief/rank.py와 같은 값).
+// 순서 기준 계산(화면, LLM 없음). 재료 = GET /admin/api/rank 의 clusters[].f(0~1 여섯 기준, brief/rank.py와 같은 값).
 // 기본 정렬(now) = 묶기 점수 → 관심 유사도. 가중치 정렬 = Σ w·f / Σ w(비율로 계산), 동점은 기본 정렬 순. 서버 rank.order와 같은 식
 (() => {
-const KEYS = ['relevance', 'sources', 'interest', 'recency', 'priority'];
+const KEYS = ['relevance', 'sources', 'articles', 'interest', 'recency', 'priority'];
 function make(R) {
   const C = R.clusters, CUT = R.limit;
   const score = (w, c) => { const t = KEYS.reduce((a, k) => a + w[k], 0) || 1; return KEYS.reduce((a, k) => a + w[k] * c.f[k], 0) / t; };

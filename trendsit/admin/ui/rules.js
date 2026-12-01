@@ -83,7 +83,7 @@ $('#exadd').addEventListener('submit', (e) => { e.preventDefault(); const w = $(
 // ── 정렬 기준: 항목마다 독립 가중치(0~100, 5 단위). 하나를 바꾸면 그 값만 바뀜. 비율(가중치 ÷ 합)은 계산해서 보여 줌
 const RK = R.has_features ? window.RK.make(R) : null, KEYS = window.RK.KEYS, CUT = R.limit;
 const NAME = Object.fromEntries(R.criteria.map((c) => [c[0], c[1]]));
-const sw = { ...R.weights };
+const sw = { articles: 0, ...R.weights };
 let savedMode = R.mode, w = { ...sw };
 const hl = qs.get('hl') ? +qs.get('hl') : null;
 const moved = () => KEYS.some((k) => w[k] !== sw[k]);
@@ -198,11 +198,12 @@ const spot = () => { ticking = false;
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spot); } }, { passive: true });
 spot();
 
-// 확인용 상태(주소 뒤): ?off=키워드id&ex=제외어&add=이름&w=a,b,c,d,e&tc=n
+// 확인용 상태(주소 뒤): ?off=키워드id&ex=제외어&add=이름&w=a,b,c,d,e,f&tc=n
 if (qs.get('off')) { const k = kws.find((x) => x.id === qs.get('off')); if (k) k.on = false; }
 if (qs.get('ex')) { const x = exs.find((e) => e.w === qs.get('ex')); if (x) x.on = false; }
 if (qs.get('add')) added.push(qs.get('add'));
-if (qs.get('w')) { const v = qs.get('w').split(',').map(Number); if (v.length === 5 && v.every((x) => x >= 0 && x <= 100)) KEYS.forEach((k, i) => { w[k] = v[i]; }); }
+if (qs.get('w')) { const v = qs.get('w').split(',').map(Number); if (v.length === 5) v.splice(2, 0, 0);  // 예전 다섯 칸 주소는 다룬 글 수 0
+  if (v.length === 6 && v.every((x) => x >= 0 && x <= 100)) KEYS.forEach((k, i) => { w[k] = v[i]; }); }
 if (qs.get('tc')) tc = Math.max(T.min, Math.min(T.hard_max, +qs.get('tc')));
 drawK(); drawW(); estD(); render();
 if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ block: 'start' });

@@ -20,7 +20,7 @@ from .api_common import ApiError, _obj
 
 PRIO_KO = {"high": "높음", "normal": "보통", "low": "낮음"}
 NAMES_NOTIFY = {"on_publish": "브리핑 도착", "on_nightly_failure": "실행 실패"}
-RANK_NAMES = (("relevance", "관련성"), ("sources", "언급한 곳 수"), ("interest", "관심사 유사도"),
+RANK_NAMES = (("relevance", "관련성"), ("sources", "언급한 곳 수"), ("articles", "다룬 글 수"), ("interest", "관심사 유사도"),
               ("recency", "최신성"), ("priority", "소스 우선순위"))
 
 

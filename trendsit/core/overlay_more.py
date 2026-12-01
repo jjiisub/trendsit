@@ -3,7 +3,7 @@
 overlay.py와 같은 규칙: 저장소 기본값(config/brief.yaml, config/ops.yaml)은 그대로 두고 바꾼 칸만 관리 폴더에 둔다.
 파일이 없으면 기본값 그대로(같은 dict). config.load()가 overlay.merge를 거쳐 여기 merge_brief·merge_ops를 부른다.
 
-- brief.yaml  topics_max(한 주 토픽 수 상한), rank(mode lexicographic | weighted, weights 다섯 칸 0~100)
+- brief.yaml  topics_max(한 주 토픽 수 상한), rank(mode lexicographic | weighted, weights 여섯 칸 0~100, articles는 없으면 0)
               → BriefConfig.select.topics.max, select.rank
 - notify.yaml on_publish, on_nightly_failure → OpsConfig.push의 같은 칸
 """
@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-RANK_KEYS = ("relevance", "sources", "interest", "recency", "priority")
+RANK_KEYS = ("relevance", "sources", "articles", "interest", "recency", "priority")
 TOPICS_MIN, TOPICS_HARD_MAX = 4, 20  # 화면에서 고를 수 있는 범위(상한은 편집장 입력 수를 넘지 않게 merge에서 다시 자름)
 
 
@@ -26,6 +26,7 @@ class _Strict(BaseModel):
 class RankWeights(_Strict):
     relevance: int = Field(ge=0, le=100)
     sources: int = Field(ge=0, le=100)
+    articles: int = Field(default=0, ge=0, le=100)  # 12/2 추가(옛 저장값에는 없음 → 0)
     interest: int = Field(ge=0, le=100)
     recency: int = Field(ge=0, le=100)
     priority: int = Field(ge=0, le=100)
