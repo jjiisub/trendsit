@@ -6,9 +6,9 @@
   const secs = [...document.querySelectorAll('.sc')], N = secs.length, rm = matchMedia('(prefers-reduced-motion: reduce)');
   const LAB = ['흩어진 소식', '내 기준', '묶음', '알림', '미리 보기'], NX = ['어떻게 오나', '다음', '다음', '열어 보기', '열기'];
   // 장면별 연출 시간. 4·5는 경유 상태를 먼저 거친다: 더미가 다발 가운데로 모인 뒤(3b) 알림으로, 알림이 눌린 뒤(4p, 0.2초) 잠금 화면이 위로 걷힌다
-  const T = { 2: 2000, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
+  const T = { 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
   const fr = $('.screen iframe'), nx = $('.nx');
-  let cur = 1, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [];
+  let cur = 1, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
   R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 1;
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
@@ -41,8 +41,10 @@
     $('#live').textContent = `소개 ${n}/${N}: ${secs[n - 1].querySelector('h1,h2').textContent}`;
     if (how === 'kbd') secs[n - 1].querySelector('h1,h2').focus({ preventScroll: true });
     busy = 1; t0 = performance.now(); dur = rm.matches ? 60 : back ? 700 : T[n] || 1000;
-    later(() => { busy = 0; if (R.dataset.dir === 'f') R.dataset.dir = 'd';   // 경로 키프레임을 떼어 다음 전환이 끝 자리에서 출발하게
-      if (queued) { const q = queued; queued = 0; step(q); } }, dur);
+    const id = ++seq, done = () => { if (id !== seq) return; busy = 0; if (R.dataset.dir === 'f') R.dataset.dir = 'd';   // 경로 키프레임을 떼어 다음 전환이 끝 자리에서 출발하게
+      if (queued) { const q = queued; queued = 0; step(q); } };
+    later(() => { const run = document.getAnimations().filter((a) => a.animationName === 'k-beam' && a.playState !== 'finished');   // 느린 기기: 경로가 덜 끝났으면 끝난 뒤에 뗀다(날던 종이가 튀지 않게)
+      run.length ? Promise.all(run.map((a) => a.finished)).then(done, done) : done(); }, dur);
   }
   // 틀이 걷힌다(= 도착) → 목록 문서. 걷힌 끝 그림이 목록 첫 화면과 같다
   function leave() {

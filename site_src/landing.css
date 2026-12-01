@@ -501,3 +501,14 @@ h1:focus,h2:focus{outline:none}
   .p.k{--p1y:calc((8 + (var(--Y) - 11) * .72) * 1svh + var(--h0) * .75 - 21px)}
   .p.o{--p1y:calc((8 + (var(--Y) - 11) * .72) * 1svh)}
 }
+
+/* ═════ v4(2026-12-01): 더미 끝 자리 · 안 표시 가운데 ═════
+   1) 경로 키프레임의 끝 자리 = 머무는 더미 자리(같은 식). 달랐던 탓에 키프레임이 떨어지는 순간 더미가 한 번 튀었다
+   2) 조각 안의 줄·세모는 상자의 실제 높이(--hh, 넓은 화면은 1.5배) 기준으로 상자 가운데에 */
+.p.k{--u:calc(var(--ks) / var(--kb));--pkx:calc(var(--gx) - 32px + var(--u) * var(--j) * .5);--pky:calc(var(--py) - 21px + var(--u) * (14px - var(--i) * 3px))}
+.p{--hh:calc(var(--h) * var(--m))}
+.p.k{--hh:var(--h)}
+.p:not(.v)>b::before,.js.js[data-v="x"] .p.k:not(.v)>b::before{top:25%;
+  box-shadow:0 calc(var(--hh) * .2) 0 rgb(70 62 46 / .22),0 calc(var(--hh) * .4) 0 rgb(70 62 46 / .18)}
+.p.v>b::before,.js.js[data-v="x"] .p.k.v>b::before{left:50%;top:50%;translate:-42% -50%;
+  border-left-width:calc(var(--hh) * .3);border-top-width:calc(var(--hh) * .19);border-bottom-width:calc(var(--hh) * .19)}
