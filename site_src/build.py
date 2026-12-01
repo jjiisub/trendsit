@@ -16,6 +16,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 
+import build_figs
 import build_landing
 import build_runs
 
@@ -36,6 +37,7 @@ WM = '<a class="wm" href="/" aria-label="trends:IT 홈"><span>trends</span><i>:<
 DOT = '<span class="dot" aria-hidden="true"></span>'
 FOOT = ('<footer class="foot"><p>trends:IT는 AI가 매주 글·<wbr>영상·<wbr>GitHub 레포를 모아 출처를 달아 정리하는 기술 동향 브리핑입니다.</p></footer>')
 C = SimpleNamespace()  # 한 번의 빌드 동안 쓰는 색인(load가 채움)
+build_figs.B = sys.modules[__name__]  # 본문 그림(build_figs.py)이 이 모듈의 도우미를 쓴다
 
 
 class BuildError(Exception):
@@ -239,19 +241,6 @@ def bar_value(it, unit):
     return f"{v}{unit}" if unit and re.fullmatch(r"[\d.,]+", v.strip()) else str(v)
 
 
-def bars_html(t, g, ctr):
-    nums = [float(m[0].replace(",", "")) if (m := re.search(r"\d[\d,]*\.?\d*", str(it["value"]))) else 0.0 for it in g["items"]]
-    mx = max(nums, default=0) or 1
-    rows = "".join(
-        f'<div class="bar-row{" em" if it.get("emphasis") else ""}{" base" if it.get("baseline") else ""}"><span class="bar-l">{esc(it["label"])}</span>'
-        f'<span class="bar-v">{esc(bar_value(it, g.get("unit") or ""))}</span><span class="bar-track"><span class="bar-fill" style="width:{max(2, round(n / mx * 100))}%"></span></span></div>'
-        for it, n in zip(g["items"], nums))
-    src = ""
-    if g.get("ref") in C.srcs:
-        src = f'<p class="dg-s">출처 {cite(t, g["ref"], ctr)}</p>'
-    return f'<figure class="dg dg-bars"><figcaption class="dg-t">{title_html(g["title"])}</figcaption>{ctx_p(g)}<div class="bars">{rows}</div>{src}</figure>'
-
-
 EVIDENCE_ID_RE = re.compile(r"\s*\[\s*(?:it|og|vd|rp|sl):[\w./#@:-]+(?:\s*,\s*(?:it|og|vd|rp|sl):[\w./#@:-]+)*\s*\]"
                             r"|\s*(?<![\w/])(?:it|og|vd|rp|sl):\d[\w./#@:-]*")  # 괄호 없이 쓴 id도(W46 표 메모 'AI타임스 it:3167')
 
@@ -292,34 +281,6 @@ def tiles_wrap_html(items, t, ctr):
     return f'<dl class="figs n{len(items)}">' + "".join(tile_html(x, t, ctr) for x in items) + "</dl>"
 
 
-def events_html(t, g, ctr):
-    rows = ""
-    for it in g["items"]:
-        tail = ""
-        if it.get("ref") in C.srcs:
-            tail = " " + cite(t, it["ref"], ctr)
-        elif it.get("topic_id"):
-            tail = ' <span class="ev-prev">지난 토픽</span>'
-        rows += f'<li><span class="ev-d">{md(it["date"])}</span><span class="ev-t">{rich(it["text"])}{tail}</span></li>'
-    return (f'<figure class="dg dg-events"><figcaption class="dg-t">{title_html(g["title"])}</figcaption>{ctx_p(g)}<ol class="events">{rows}</ol>'
-            '<p class="dg-s">출처는 항목마다 번호로, 날짜는 각 출처 기준</p></figure>')
-
-
-def visual_html(t, sec, ctr):
-    v = sec.get("visual")
-    if not v:
-        return ""
-    if v["type"] == "bars":
-        return bars_html(t, v, ctr)
-    if v["type"] == "table":
-        return table_html(t, v, ctr)
-    if v["type"] == "tiles":
-        return f'<figure class="dg dg-tiles">{tiles_wrap_html(v["items"], t, ctr)}</figure>'
-    if v["type"] == "events":
-        return events_html(t, v, ctr)
-    return ""
-
-
 def slide_html(s, video_url):
     sl = s.get("slide")
     if not sl:
@@ -334,17 +295,6 @@ def slide_html(s, video_url):
     img = f'/assets/slides/{esc(sl["image"].split("/")[-1])}'
     return (f'<figure class="simg"><a class="simg-zoom" href="{img}"><img src="{img}" width="960" height="540" '
             f'loading="lazy" alt="슬라이드: {esc(sl.get("title") or "")}"></a><figcaption>{cap}</figcaption></figure>')
-
-
-def video_secs_html(s, video_url):
-    """절 끝의 영상 구간: 유튜브 그 시점으로 가는 둥근 쪽지. 라벨은 span 하나로 감싼다(006-B1-1). 슬라이드 구간은 라벨을 굵게."""
-    secs = s.get("video_secs") or []
-    if not secs or not video_url:
-        return ""
-    return '<p class="vs"><span class="vs-k">영상</span>' + "".join(
-        f'<a class="vs-a{" sl" if m.get("slide") else ""}" href="{esc(video_url)}&amp;t={m["sec"]}s" rel="noopener" '
-        f'aria-label="영상 {mmss(m["sec"])} {esc(plain(m.get("label", "")))}, 유튜브에서 열기"><span class="num">{mmss(m["sec"])}</span><span>{rich(m.get("label", ""))}</span></a>'
-        for m in secs) + "</p>"
 
 
 # ---------------------------------------------------------------- 상세(종이 한 장)
@@ -422,12 +372,8 @@ def video_url_of(t):
 
 
 def section_html(t, s, idx, video_url, ctr):
-    paras = s["paragraphs"]
-    first = [r for p in paras for r in p["refs"]]
-    inner = para_html(t, paras[0], ctr, f"sections[{idx}].paragraphs[0]") if paras else ""
-    inner += visual_html(t, s, ctr)
-    inner += "".join(para_html(t, p, ctr, f"sections[{idx}].paragraphs[{j}]") for j, p in enumerate(paras[1:], 1))
-    inner += slide_html(s, video_url) + video_secs_html(s, video_url)
+    first = [r for p in s["paragraphs"] for r in p["refs"]]
+    inner = build_figs.section_inner(t, s, idx, ctr) + slide_html(s, video_url) + build_figs.video_secs_html(s, video_url, C.vs_seen)
     return (f'<section class="sec" id="sec-{idx}" aria-labelledby="h{idx}"><h2 class="sec-t" id="h{idx}">{title_html(s["heading"])}'
             f'{chk_mark(f"sections[{idx}].heading", first)}</h2>{inner}</section>')
 
@@ -449,7 +395,7 @@ def topic_pn(t, w):
 def render_topic(t):
     C.srcs = {s["id"]: s for s in t["sources"]}
     C.nums = src_order(t)
-    C.chk_locs, C.hl_seen = set(t.get("checks") or []), set()  # 공개 표시 위치, 이 쪽에서 이미 형광을 칠한 구절
+    C.chk_locs, C.hl_seen, C.vs_seen = set(t.get("checks") or []), set(), set()  # 공개 표시 위치, 이 쪽에서 이미 형광을 칠한 구절·영상 구간
     ctr = iter(range(1, 10**6))
     w = C.weeks[t["week"]]
     n, i = len(w["topic_ids"]), w["topic_ids"].index(t["id"]) + 1
@@ -458,9 +404,9 @@ def render_topic(t):
     head = (f'<div class="paper-head"><h1 class="t-t" id="tt" tabindex="-1">{title_html(t["title"])}{chk_mark("title")}</h1>'
             f'<p class="t-s">{rich(t["summary"])}{chk_mark("summary")}</p>{topic_meta(t)}'
             + ('<p class="unchk">근거 대조를 마치지 못한 글. 출처 원문과 함께 읽기</p>' if t.get("critic_failed") else "") + "</div>")
-    tiles = f'<h2 class="side-h">핵심 수치</h2>{tiles_wrap_html(t["head_tiles"], t, ctr)}' if t.get("head_tiles") else ""  # 문서 순서(형광 첫 번째·인용 id)
+    tiles = f'<h2 class="side-h">핵심 수치</h2>{tiles_wrap_html(build_figs.tile_order(t), t, ctr)}' if t.get("head_tiles") else ""  # 요약 형광 값 먼저, 문서 순서(형광 첫 번째·인용 id)
     side_a = f'<div class="side-a">{tiles}{follow}</div>' if (follow := follow_html(t)) or tiles else ""
-    secs = "".join(section_html(t, s, j, video_url, ctr) for j, s in enumerate(t["sections"]))
+    secs = build_figs.glance_html(t, ctr) + "".join(section_html(t, s, j, video_url, ctr) for j, s in enumerate(t["sections"]))  # 한눈에(있으면) → 절
     body = (
         '<span class="vt-a" id="n"></span><span class="vt-a" id="p"></span>'
         f'<header class="top"><div class="top-in"><a class="back" href="{back}"><span class="arr" aria-hidden="true"></span>{esc(w["label"])}</a></div></header>'

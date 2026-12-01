@@ -165,7 +165,7 @@ code.ic{font-family:inherit;font-size:.94em;background:var(--board);box-shadow:i
 .paper-body{order:3}
 .side-b{order:4}
 .t-t{font-size:26px;line-height:1.36}
-.t-s{margin-top:12px;font-size:16.5px;line-height:1.7;color:var(--ink);text-wrap:pretty}
+.t-s{max-width:35em;margin-top:12px;font-size:16.5px;line-height:1.7;color:var(--ink);text-wrap:pretty}
 .t-m{margin-top:12px;font-size:14px;color:var(--muted)}
 /* 원문과 다를 수 있음(검수자 사실 지적이 남은 곳, 2026-11-30 (b)): 조용한 테두리 글자. 누르면 그 단락의 출처로 */
 .chk{display:inline-block;margin-left:4px;padding:0 7px;font-size:13px;line-height:22px;font-weight:400;color:var(--ink);border-radius:6px;
@@ -205,10 +205,12 @@ details[open]>summary .chev{rotate:225deg;translate:0 2px}
 }
 
 /* 본문 */
-.paper-body{margin-top:8px}
-.sec{padding-top:26px;scroll-margin-top:64px}
-.sec-t{font-size:19px;line-height:1.45}
-.dp{margin-top:10px;font-size:16.5px;line-height:1.75;color:var(--ink-2);text-wrap:pretty}
+.paper-body{margin-top:8px;max-width:35em}   /* 한 줄 길이: 834에서 약 64자(2026-12-02 본문 가독성) */
+.sec{padding-top:38px;scroll-margin-top:64px}
+.sec-t{font-size:20px;line-height:1.45}
+.dp{margin-top:14px;font-size:16.5px;line-height:1.75;color:var(--ink-2);text-wrap:pretty}
+.sec-t+.dp{margin-top:10px}
+@media (min-width:600px){.dp{font-size:17px}}
 /* 인용 번호: 보이는 배지는 글자에 맞춘 작은 테두리 칸(줄 높이를 벌리지 않음), 누를 영역은 보이지 않는 여백(::after)으로 44px.
    배지가 늘 누를 영역 위에 있어 배지를 누르면 언제나 그 번호. 번호가 붙어 있으면 서로의 영역을 반씩 나눈다(앞 번호는 왼쪽으로, 뒤 번호는 오른쪽으로) */
 .cite{white-space:nowrap;scroll-margin-top:72px}
@@ -253,40 +255,28 @@ details[open]>summary .chev{rotate:225deg;translate:0 2px}
  }
 }
 @media (prefers-reduced-motion:reduce){.tip{transition:visibility 0s linear var(--tip-linger) !important}}
-/* 영상 구간: 절 끝에 유튜브 시점으로 가는 둥근 쪽지 */
-.vs{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px}
-.vs-k{color:var(--muted);margin-right:2px}
-.vs-a{display:inline-flex;align-items:center;gap:7px;text-align:left;line-height:1.4;min-height:var(--tgt);padding:6px 14px 6px 12px;border-radius:999px;background:var(--board);
-  color:var(--ink);text-decoration:none;box-shadow:inset 0 0 0 1px var(--line)}
-.vs-a .num{color:var(--accent)}
+/* 영상 구간: 절 끝 "영상" + 시각·라벨 글자 한 줄(줄이 바뀌어도 라벨 열에 맞춤, 누를 영역 44). 이미 나온 구간은 빌드가 다시 내지 않는다 */
+.vs{margin-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:start;font-size:14px}
+.vs-k{color:var(--muted);line-height:var(--tgt)}
+.vs-l{display:flex;flex-wrap:wrap;gap:0 16px}
+.vs-a{display:inline-flex;align-items:center;gap:6px;min-height:var(--tgt);line-height:1.4;color:var(--ink-2);text-decoration:none}
+.vs-a .num{flex:none;color:var(--accent)}
 .vs-a.sl>span:last-child{font-weight:500}
-.vs-a:active{background:var(--press);box-shadow:var(--sh-in)}
+@media (hover:hover){.vs-a:hover{color:var(--ink)}}
 
-/* 그림(막대·표·사건 흐름·수치) */
-.dg{margin-top:16px}
-.dg-t{font-size:14.5px;font-weight:500;color:var(--ink);margin-bottom:8px}
+/* 그림(막대·표·사건 흐름·수치). 글자 15(2026-12-02), 출처 줄에 매체 이름(.dg-sn) */
+.dg{margin-top:22px;margin-bottom:8px}
+.dg-t{font-size:15px;font-weight:500;color:var(--ink);margin-bottom:10px}
 .dg-c{font-size:14px;color:var(--muted);margin:-4px 0 8px}
 .dg-s{margin-top:8px;font-size:13px;color:var(--muted)}
-.bars{display:grid;gap:8px}
-.bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
-.bar-l{color:var(--ink-2)}
-.bar-v{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
-.bar-track{grid-column:1 / -1;height:8px;border-radius:4px;background:var(--board);box-shadow:inset 0 0 0 1px var(--line)}
-.bar-fill{display:block;height:100%;border-radius:4px;background:var(--line-2)}
-.bar-row.em .bar-fill{background:var(--accent)}
-.bar-row.em .bar-l{color:var(--ink)}
-.bar-row.base .bar-fill{background:var(--under-2);box-shadow:inset 0 0 0 1px var(--line-2)}
-.events{display:grid;gap:8px;font-size:14px;line-height:1.55}
-.events li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
-.ev-d{color:var(--muted);font-variant-numeric:tabular-nums}
 .ev-prev{font-size:13px;color:var(--muted)}
 /* 비교 표: 표만 가로로 스크롤, 글자 칸은 줄바꿈, 숫자만인 칸은 한 줄·오른쪽 정렬 */
 .cmpt-wrap{overflow-x:auto;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);overscroll-behavior-x:contain}
-.cmpt{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+.cmpt{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
 .cmpt th,.cmpt td{padding:9px 12px 9px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line);overflow-wrap:normal}
 .cmpt td{min-width:4.5em}
 .cmpt tbody th{min-width:4em;font-weight:500;color:var(--ink)}
-.cmpt thead th{border-top:0;font-weight:500;color:var(--muted);font-size:13px;min-width:4em}
+.cmpt thead th{border-top:0;font-weight:500;color:var(--muted);font-size:13.5px;min-width:4em}
 .cmpt td.num{text-align:right;white-space:nowrap;color:var(--ink);min-width:0}
 /* 절 안 수치 묶음: 머리 핵심 수치와 같은 모양 */
 .dg-tiles .figs{border-bottom:1px solid var(--line)}
@@ -296,6 +286,119 @@ details[open]>summary .chev{rotate:225deg;translate:0 2px}
 .simg-zoom{display:block}
 .simg figcaption{margin-top:8px;font-size:13px;color:var(--muted)}
 .simg figcaption a{color:var(--accent);text-underline-offset:3px}
+
+/* ── 본문 그림(build_figs.py, 2026-12-02 시안 R). 종이 위 1px 선만, 강조는 올리브(제목이 말하는 값) 하나 ── */
+.fg-axis{display:flex;justify-content:space-between;margin-top:4px;font-size:13px;color:var(--muted)}
+.fg-kd{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.fg-kd.a{background:var(--lift);box-shadow:inset 0 0 0 2px var(--muted)}
+.fg-kd.b{background:var(--accent)}
+/* 한 줄 막대(이름 | 막대 | 값): 기존 막대(값 순서)와 순위 그림. 값 열은 묶음 안에서 같은 폭(subgrid) */
+.fg-rks{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr) auto;column-gap:10px}
+.fg-rk{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:36px;padding:3px 0;font-size:15px;line-height:1.4}
+.fg-rk-l{color:var(--ink-2)}
+.fg-rk-b{height:10px;border-radius:3px;background:var(--board);box-shadow:inset 0 0 0 1px var(--line)}
+.fg-rk-b i{display:block;height:100%;border-radius:3px;background:var(--line-2)}
+.fg-rk-v{text-align:right;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fg-rk.em .fg-rk-b i{background:var(--accent)}
+.fg-rk.em .fg-rk-l,.fg-rk.em .fg-rk-v{color:var(--ink);font-weight:500}
+.fg-rk.base .fg-rk-b i{background:var(--under-2);box-shadow:inset 0 0 0 1px var(--line-2)}
+/* 사건 흐름: 세로 타임라인, 점 사이 간격 = 날짜 간격(빌드가 --gap, 상한 60px). 문장 속 날짜는 빈 점 */
+.fg-tls{position:relative}
+.fg-tls::before{content:"";position:absolute;left:calc(3.4em + 9px);top:.75em;bottom:.75em;border-left:1px solid var(--line-2)}
+.fg-tl{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:0 18px;margin-top:calc(var(--gap) + 4px);font-size:15px;line-height:1.5}
+.fg-tl:first-child{margin-top:0}
+.fg-tl-d{position:relative;text-align:right;color:var(--muted)}
+.fg-tl-d::after{content:"";position:absolute;right:-13.5px;top:.45em;width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.fg-tl .ev-t{color:var(--ink)}
+.fg-tl.ghost .ev-t{color:var(--muted)}
+.fg-tl.ghost .fg-tl-d::after{background:var(--lift);box-shadow:inset 0 0 0 1.5px var(--muted)}
+/* 전후 점(수치 % 두 열 표): 빈 점 = 첫 열, 올리브 점 = 둘째 열, 0~100% */
+.fg-key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:6px;font-size:13.5px;color:var(--ink-2)}
+.fg-dbs{display:grid;grid-template-columns:minmax(0,28%) minmax(0,1fr) auto;column-gap:12px}
+.fg-db{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;row-gap:4px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+.fg-db-l{color:var(--ink);font-weight:500}
+.fg-db-t{position:relative;height:22px}
+.fg-db-t::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.fg-db-ln{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--line-2)}
+.fg-db-a,.fg-db-b{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%}
+.fg-db-a{background:var(--lift);box-shadow:inset 0 0 0 2px var(--muted)}
+.fg-db-b{background:var(--accent)}
+.fg-db-v{color:var(--ink);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fg-db-v .fg-kd{width:8px;height:8px;margin:0 4px 0 6px}
+.fg-db-n{grid-column:1 / -1;font-size:13.5px;color:var(--muted)}
+@media (max-width:599px){   /* 폰: 이름 | 값 한 줄, 그 아래 막대 전폭(값 열이 넓어 막대가 좁아지지 않게) */
+  .fg-dbs{grid-template-columns:minmax(0,1fr) auto}
+  .fg-db-l{grid-column:1;grid-row:1}
+  .fg-db-v{grid-column:2;grid-row:1}
+  .fg-db-t{grid-column:1 / -1;grid-row:2}
+  .fg-ax>span{display:none}
+  .fg-dbs .fg-ax .fg-axis{grid-column:1 / -1}
+}
+.fg-db:nth-last-child(2){border-bottom:1px solid var(--line)}
+.fg-ax{grid-column:1 / -1;display:grid;grid-template-columns:subgrid}
+.fg-ax .fg-axis{grid-column:2;margin-top:2px}
+/* 한눈에: 본문 맨 앞 4줄까지(값이 앞, 18px). 판 없이 핵심 수치와 같은 결 */
+.glance-h{font-size:14px;font-weight:500;color:var(--muted);margin-top:22px;padding-bottom:6px}
+.gl{border-top:1px solid var(--line)}
+.gl li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 0}
+.gl li+li{border-top:1px solid var(--line)}
+.gl-v{font-size:18px;line-height:1.3;font-weight:500;color:var(--ink)}
+.gl-t{font-size:14.5px;line-height:1.55;color:var(--ink-2)}
+/* 비교(대상 × 지표 1~3, 칸 안 막대: 열마다 최댓값 대비, % 열은 100% 대비) */
+.fg-cp-r{display:grid;grid-template-columns:minmax(0,1.15fr) repeat(var(--n),minmax(0,1fr));gap:12px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+.fg-cp-r:last-child{border-bottom:1px solid var(--line)}
+.fg-cp-hd{border-top:0;padding:0 0 4px;font-size:13.5px;color:var(--muted)}
+.fg-cp-l{font-size:15px;line-height:1.45;color:var(--ink-2)}
+.fg-cp-c{display:grid;gap:6px;font-size:15px;color:var(--ink)}
+.fg-cp-b{height:6px;border-radius:3px;background:var(--board);box-shadow:inset 0 0 0 1px var(--line)}
+.fg-cp-b i{display:block;height:100%;border-radius:3px;background:var(--line-2)}
+.fg-cp-r.em .fg-cp-b i{background:var(--accent)}
+.fg-cp-r.em .fg-cp-l{color:var(--ink);font-weight:500}
+/* 깔때기(포함 관계: 첫 줄이 전체, 왼쪽 맞춘 막대) */
+.fg-fns{display:grid;gap:10px}
+.fg-fn{display:grid;gap:4px}
+.fg-fn-t{font-size:15px;color:var(--ink-2)}
+.fg-fn-t .num{color:var(--ink);font-weight:500;margin-right:4px}
+.fg-fn-b{display:block;height:14px;border-radius:3px;background:var(--line-2)}
+.fg-fn.em .fg-fn-b{background:var(--accent)}
+.fg-fn.em .fg-fn-t{color:var(--ink)}
+/* 비율(0~100% 막대) */
+.fg-sh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:8px 0}
+.fg-sh-l{font-size:15px;color:var(--ink-2)}
+.fg-sh-v{font-size:15px;color:var(--ink);text-align:right;white-space:nowrap}
+.fg-sh-b{grid-column:1 / -1;height:8px;border-radius:3px;background:var(--board);box-shadow:inset 0 0 0 1px var(--line)}
+.fg-sh-b i{display:block;height:100%;border-radius:3px;background:var(--line-2)}
+.fg-sh.em .fg-sh-b i{background:var(--accent)}
+.fg-sh.em .fg-sh-l,.fg-sh.em .fg-sh-v{color:var(--ink);font-weight:500}
+/* 점 그림(같은 단위 값, 한 축). 축 글자는 % 축일 때만 */
+.fg-scs{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr) minmax(3em,auto);column-gap:10px}
+.fg-sc{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:38px;font-size:15px;line-height:1.4}
+.fg-sc-l{color:var(--ink-2);padding:4px 0}
+.fg-sc-t{position:relative;align-self:stretch}
+.fg-sc-t::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.fg-sc-t i{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--muted)}
+.fg-sc.em .fg-sc-t i{width:13px;height:13px;margin:-6.5px 0 0 -6.5px;background:var(--accent)}
+.fg-sc.em .fg-sc-l,.fg-sc.em .fg-sc-v{color:var(--ink);font-weight:500}
+.fg-sc-v{text-align:right;color:var(--ink);white-space:nowrap}
+/* 전후 한 쌍(단위가 다른 값) */
+.fg-chs{display:grid;gap:8px}
+.fg-ch{display:grid;gap:2px}
+.fg-ch-l{font-size:14px;color:var(--ink-2)}
+.fg-ch-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:20px;font-weight:500}
+.fg-ch-a{color:var(--muted)}
+.fg-ch-ar{color:var(--muted);font-weight:400;font-size:17px}
+.fg-ch-z{color:var(--ink)}
+/* 짧은 사실 표(이름 | 값 2~3줄) */
+.fg-fx{border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.fg-fx>div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:12px;padding:8px 0;font-size:15px;line-height:1.5}
+.fg-fx>div+div{border-top:1px solid var(--line)}
+.fg-fx dt{color:var(--muted);font-size:14px}
+.fg-fx dd{color:var(--ink)}
+.fg-fx .em dd{font-weight:500}
+@media (min-width:600px){
+  .glance-h{margin-top:18px}
+  .gl li{grid-template-columns:9.5em minmax(0,1fr);gap:16px;align-items:baseline}
+}
 
 /* 출처 */
 .side-b{margin-top:10px;padding-bottom:12px}
@@ -389,7 +492,7 @@ span.src-t{text-decoration:none}
   .paper{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto auto 1fr;gap:0 56px;padding:44px 52px 40px}
   .pbar{grid-column:1 / -1;grid-row:1;margin:-44px -52px 14px;padding:12px 20px 0 52px}
   .paper-head{grid-column:1;grid-row:2}
-  .paper-body{grid-column:1;grid-row:3;max-width:44em}
+  .paper-body{grid-column:1;grid-row:3}
   .paper-side{display:block;grid-column:2;grid-row:2 / span 2;align-self:start;position:sticky;top:76px}
   .side-a>.side-h:first-child{margin-top:4px}
   .t-t{font-size:32px}
