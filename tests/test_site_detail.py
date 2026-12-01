@@ -227,3 +227,27 @@ def test_r_pick_fixture_builds_every_kind_used():
             for f in fs:
                 if f["kind"] != "date":
                     assert F.FIG[f["kind"]](copy.deepcopy(f))
+
+
+# ---------- 숨긴 토픽(hidden): 쪽은 같은 주소에, 목록·이전·다음·위치 표시에는 없음, 검색 제외 ----------
+def test_hidden_topic_page_only(tmp_path):
+    d = base_data()
+    w = next(w for w in d["weeks"] if w["id"] == "2026-w41")
+    t = next(t for t in d["topics"] if t["id"] == "w41-mid")
+    t["hidden"] = True
+    w["topic_ids"].remove("w41-mid")
+    w["topic_count"] = len(w["topic_ids"])
+    site = build_with(tmp_path, d, "hidden")
+    h = topic(site, "w41-mid")
+    assert '<meta name="robots" content="noindex">' in h and '<span class="pos num"></span>' in h and 'class="next"' not in h
+    assert re.search(r'<a class="back" href="/preview/x/week/2026-w41/">', h)  # 그 주 목록(행 앵커 없음)
+    for rel in ("index.html", "week/2026-w41/index.html", "topic/w41-long/index.html", "topic/w41-one/index.html", "week/index.html"):
+        assert "/topic/w41-mid/" not in (site / rel).read_text(encoding="utf-8"), rel
+    sys.path.insert(0, str(ROOT / "site_src"))
+    import check
+
+    assert all("w41-mid" not in p["path"] for p in check.pick_pages(d))  # 브라우저 관문의 종이 흐름 대상에서도 빠짐
+
+
+def test_no_hidden_field_no_noindex(sites):
+    assert not any("noindex" in p.read_text(encoding="utf-8") for p in sites["base"].rglob("*.html"))

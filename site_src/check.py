@@ -189,7 +189,9 @@ def _check_markup_links(site, data, pages, files):
         wk = next(w for w in weeks if w["id"] == t["week"])
         if any(h.split("/")[2] not in wk["topic_ids"] for h in p.pn):
             bad.append(f'{t["id"]} 이전·다음이 다른 주로 이어짐')
-    check("A5 첫 주에 지난 주차 링크 없음, 대상 없는 follow_up은 링크 없음, 이전·다음은 같은 주 안", ok1 and ok2 and not bad,
+        if t.get("hidden") and (p.pn or t["id"] in wk["topic_ids"] or any(f'/topic/{t["id"]}/' in r for r in pages[site / "week" / wk["id"] / "index.html"].rows)):
+            bad.append(f'{t["id"]} 숨긴 토픽이 목록·이전·다음에 있음')
+    check("A5 첫 주에 지난 주차 링크 없음, 대상 없는 follow_up은 링크 없음, 이전·다음은 같은 주 안, 숨긴 토픽은 쪽만(목록·이전·다음 0)", ok1 and ok2 and not bad,
           "; ".join(bad[:3]) or ("" if ok1 and ok2 else f"지난 주차 링크 오류 첫 주 {ok1} 나머지 {ok2}"))
     return True
 
@@ -310,7 +312,7 @@ def find_playwright():
 def pick_pages(data):
     """측정할 페이지: 홈, 토픽 3(제목이 가장 긴 것, 출처 가장 많은 것, 출처 가장 적은 것) + 핵심 수치 1~4개·표·슬라이드·
     영상 구간 토픽 각 1개(있으면, 5.9). 실행 기록은 관리 영역으로 옮겨(12/1) 여기서 재지 않는다. 첫 토픽은 종이(P-1)의 '바로 연 상세'에도 쓴다."""
-    ts = data["topics"]
+    ts = [t for t in data["topics"] if not t.get("hidden")]  # 숨긴 토픽은 목록에 없어 종이 흐름(P-1)의 대상이 아니다
     chosen = []
     for key in (lambda t: len(t["title"]), lambda t: len(t["sources"]), lambda t: -len(t["sources"])):
         t = next((t for t in sorted(ts, key=key, reverse=True) if t not in chosen), None)

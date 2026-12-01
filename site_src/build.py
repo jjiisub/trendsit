@@ -156,7 +156,7 @@ def admin_header(active):
     return f'<header class="wrap ahd" id="top"><nav class="nav" aria-label="관리 메뉴"><a class="wordmark" href="/">TrendsIT</a>{links}</nav></header>'
 
 
-def page(title, body, active, path, desc=DEFAULT_DESC, week=None, kind=None):
+def page(title, body, active, path, desc=DEFAULT_DESC, week=None, kind=None, noindex=False):
     """kind: 'h' 주차 목록, 'd' 상세(둘 다 paper.js 인라인), 'o' 그 밖의 공개 쪽(전체 주차·404), None = 관리 화면(v1 머리·바닥 그대로)."""
     theme = "#fbf9f3" if kind is None else "#e7e1d4"
     head = (f'<!doctype html>\n<html lang="ko"{f" class=\"{kind}\"" if kind else ""}><head><meta charset="utf-8">\n'
@@ -165,7 +165,7 @@ def page(title, body, active, path, desc=DEFAULT_DESC, week=None, kind=None):
             '<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
             f'<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="{theme}">\n'
             '<link rel="manifest" href="/manifest.webmanifest">\n'  # 5단계 알림: 홈 화면 앱(standalone). 서비스워커 등록은 /admin/push/ 화면만
-            f'<meta name="description" content="{esc(desc)}">\n'
+            f'<meta name="description" content="{esc(desc)}">\n' + ('<meta name="robots" content="noindex">\n' if noindex else "") +
             '<meta property="og:type" content="website"><meta property="og:site_name" content="TrendsIT">\n'
             f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}">\n'
             f'<meta property="og:url" content="{SITE_URL}{esc(path)}"><meta property="og:image" content="{SITE_URL}/og-image.png">\n'
@@ -398,9 +398,10 @@ def render_topic(t):
     C.chk_locs, C.hl_seen, C.vs_seen = set(t.get("checks") or []), set(), set()  # 공개 표시 위치, 이 쪽에서 이미 형광을 칠한 구절·영상 구간
     ctr = iter(range(1, 10**6))
     w = C.weeks[t["week"]]
-    n, i = len(w["topic_ids"]), w["topic_ids"].index(t["id"]) + 1
+    hidden = bool(t.get("hidden")) or t["id"] not in w["topic_ids"]  # 숨긴 토픽: 주소는 그대로, 목록·위치·이전 다음 없음, 닫기는 그 주 목록, 검색 제외
+    n, i = len(w["topic_ids"]), 0 if hidden else w["topic_ids"].index(t["id"]) + 1
     video_url = video_url_of(t)
-    back = f'{week_path(w)}#r-{t["id"]}'
+    back = week_path(w) + ("" if hidden else f'#r-{t["id"]}')
     head = (f'<div class="paper-head"><h1 class="t-t" id="tt" tabindex="-1">{title_html(t["title"])}{chk_mark("title")}</h1>'
             f'<p class="t-s">{rich(t["summary"])}{chk_mark("summary")}</p>{topic_meta(t)}'
             + ('<p class="unchk">근거 대조를 마치지 못한 글. 출처 원문과 함께 읽기</p>' if t.get("critic_failed") else "") + "</div>")
@@ -411,12 +412,12 @@ def render_topic(t):
         '<span class="vt-a" id="n"></span><span class="vt-a" id="p"></span>'
         f'<header class="top"><div class="top-in"><a class="back" href="{back}"><span class="arr" aria-hidden="true"></span>{esc(w["label"])}</a></div></header>'
         '<main class="desk topic-desk"><div class="under" aria-hidden="true"><i></i><i></i></div><article class="paper">'
-        f'<div class="pbar"><span class="pos num" aria-label="토픽 {n}개 중 {i}번째">{i} / {n}</span><a class="grip" href="{back}" tabindex="-1" aria-hidden="true"></a>'
+        f'<div class="pbar"><span class="pos num"{">" if hidden else f' aria-label="토픽 {n}개 중 {i}번째">{i} / {n}'}</span><a class="grip" href="{back}" tabindex="-1" aria-hidden="true"></a>'
         f'<a class="x" href="{back}"><span class="x-i" aria-hidden="true"></span><span class="x-t">닫기</span></a></div>'
         f'{head}<aside class="paper-side" aria-label="핵심 수치와 출처">{side_a}{source_list(t)}</aside><div class="paper-body">{secs}</div></article>'
-        f'{topic_pn(t, w)}</main>{FOOT}')
+        f'{"" if hidden else topic_pn(t, w)}</main>{FOOT}')
     C.hl_seen = None
-    return page(f'{plain(t["title"])} - trends:IT', body, "briefing", topic_path(t), plain(t["summary"])[:120], week=t["week"], kind="d")
+    return page(f'{plain(t["title"])} - trends:IT', body, "briefing", topic_path(t), plain(t["summary"])[:120], week=t["week"], kind="d", noindex=hidden)
 
 
 # ---------------------------------------------------------------- 주차 목록(홈)
