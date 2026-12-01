@@ -76,12 +76,29 @@ def fetcher_for(transport, **kw) -> Fetcher:
                    sleep=lambda s: None, **kw)
 
 
+def recorded_sources() -> dict:
+    """운영 sources.yaml에서 녹화(window/meta.json)에 있는 소스만 남긴 설정(dict). 운영에 소스를 더해도 녹화 재현이 깨지지 않게."""
+    meta = json.loads((FIX / "window" / "meta.json").read_text())
+    data = yaml.safe_load((ROOT / "config" / "sources.yaml").read_text(encoding="utf-8"))
+    data["text"] = [s for s in data["text"] if s["id"] in meta["result"]]
+    data["video"] = [s for s in data["video"] if s["id"] in meta["result"]]
+    return data
+
+
+def recorded_cfg(tmp_path) -> Path:
+    cfg = tmp_path / "recorded_config"
+    if not cfg.exists():
+        shutil.copytree(ROOT / "config", cfg)
+        (cfg / "sources.yaml").write_text(yaml.safe_dump(recorded_sources(), allow_unicode=True), encoding="utf-8")
+    return cfg
+
+
 def run_window(tmp_path, transport=None, data_dir=None):
     meta = json.loads((FIX / "window" / "meta.json").read_text())
     transport = transport or FixtureTransport("window")
     res = collect(date.fromisoformat(meta["since"]), date.fromisoformat(meta["until"]), data_dir=data_dir or tmp_path,
-                  fetcher=fetcher_for(transport), ytdlp=fake_ytdlp("window"), max_items=meta["max_items"],
-                  today=date.fromisoformat(meta["today"]), keywords=TEST_KEYWORDS)
+                  config_dir=recorded_cfg(tmp_path), fetcher=fetcher_for(transport), ytdlp=fake_ytdlp("window"),
+                  max_items=meta["max_items"], today=date.fromisoformat(meta["today"]), keywords=TEST_KEYWORDS)
     return res, meta, transport
 
 
@@ -93,7 +110,7 @@ def independent_in_range(transport: "FixtureTransport", day: str) -> dict[str, i
 
     kst = timezone(timedelta(hours=9))
     out = {}
-    for src in config.load("sources.yaml").text:
+    for src in config.SourcesConfig.model_validate(recorded_sources()).text:
         if src.feed is None:  # 목록으로 받는 소스(GeekNews)
             continue
         path, _ = transport.index[src.feed]

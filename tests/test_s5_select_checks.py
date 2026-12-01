@@ -65,11 +65,12 @@ def test_validation_rejects(p, needle):
 
 
 def test_max_topics_is_cap_not_target():
-    many = [cand(i, [f"it:{i}"]) for i in range(1, 15)]
+    hi = CFG.select.topics.max  # 운영 설정의 상한(값에 기대지 않고 상한 + 1이면 넘침)
+    many = [cand(i, [f"it:{i}"]) for i in range(1, hi + 5)]
     p = BriefingPlan(decisions=[Decision(cluster_id=c.cluster_id, reason="r", action="select", drop_reason=None) for c in many],
-                     splits=[], topics=[topic([c.cluster_id], i, i == 1) for i, c in enumerate(many[:11], 1)],
+                     splits=[], topics=[topic([c.cluster_id], i, i == 1) for i, c in enumerate(many[:hi + 1], 1)],
                      featured_repos=[], log="l")
-    assert any("topics 개수 11개" in e for e in sel.validate(p, many, CFG))
+    assert any(f"topics 개수 {hi + 1}개" in e for e in sel.validate(p, many, CFG))
 
 
 def test_input_order_is_cluster_id_not_score(tmp_path):
