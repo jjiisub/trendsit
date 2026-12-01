@@ -248,6 +248,11 @@ register(40, """
     ALTER TABLE weeks_new RENAME TO weeks;
     """)
 
+# 41: 숨긴 토픽(2026-12-02 다시 고르기, brief/reselect.py). 그 주 목록·이전/다음에서는 빠지고 상세 주소는 산다
+register(41, """
+    ALTER TABLE topics ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+    """)
+
 
 # ---------- 적용 ----------
 def split_sql(script: str) -> list[str]:

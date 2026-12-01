@@ -345,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     _register(sub, "cli_ops")  # S6b
     _register(sub, "cli_push")  # 5단계 알림
     _register(sub, "cli_admin")  # 기말 관리 서버
+    _register(sub, "cli_reselect")  # 2026-12-02 다시 고르기
 
     args = p.parse_args(argv)
     try:

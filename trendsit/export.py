@@ -48,10 +48,12 @@ def _topics(db: DB, week: str, run_id: str) -> list[dict[str, Any]]:
     srcs = sources_index(db, week)
     out = []
     # 작성 실패(최종 페이지 없음)는 SQL로 거르고, 그 밖의 오류는 숨기지 않고 올린다
-    rows = db.conn.execute("SELECT t.topic_id FROM topics t WHERE t.run_id=? AND t.status!='failed' AND EXISTS "
+    rows = db.conn.execute("SELECT t.topic_id, t.hidden FROM topics t WHERE t.run_id=? AND t.status!='failed' AND EXISTS "
                            "(SELECT 1 FROM topic_pages p WHERE p.run_id=t.run_id AND p.topic_id=t.topic_id) ORDER BY t.rank", (run_id,))
     for r in rows.fetchall():
         t = export_topic(db, run_id, r["topic_id"], srcs)
+        if r["hidden"]:  # 숨긴 토픽(다시 고르기): 상세 주소는 살리고 주 목록에서는 뺀다(build가 hidden을 보고 거름)
+            t["hidden"] = True
         ids = {s["id"] for s in t["sources"]}
         for loc, refs in _topic_ref_slots(t):
             if not refs or not set(refs) <= ids:
@@ -181,7 +183,8 @@ def build(db: DB, with_week: str | None = None) -> dict[str, Any]:
     for r in rows:
         wk = r["week"]
         label, rng, start, end = week_label(wk)
-        ts = _topics(db, wk, r["current_run_id"])
+        all_ts = _topics(db, wk, r["current_run_id"])
+        ts = [t for t in all_ts if not t.get("hidden")]
         collected = {c: db.conn.execute("SELECT COUNT(*) FROM items WHERE week=? AND channel=?", (wk, c)).fetchone()[0] for c in CHANNELS}
         approx = db.conn.execute("SELECT EXISTS(SELECT 1 FROM repo_trending t JOIN runs x ON x.id=t.run_id WHERE t.week=? AND x.note=?)",
                                  (wk, APPROX_NOTE)).fetchone()[0]
@@ -191,7 +194,7 @@ def build(db: DB, with_week: str | None = None) -> dict[str, Any]:
                       "published_at": r["published_at"] or now_kst(), "collected": collected, "topic_ids": [t["id"] for t in ts],
                       "topic_count": len(ts), "source_count": len(cited), "trending_approx": bool(approx),
                       "_db_week": wk, "_run_id": r["current_run_id"], "_start": start, "_end": end})
-        topics += ts
+        topics += all_ts
         repos += _repos(db, wk, r["current_run_id"], ts)
     runs, run_weeks = build_runs(db, weeks, week_label)
     site = {
