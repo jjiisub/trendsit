@@ -116,3 +116,20 @@ def test_rows_export_import_roundtrip_refuses_duplicate_and_activates(tmp_path):
         runs_io.import_rows(dst, f)
     rs.use(dst, "2026-W41", "r41")
     assert build(dst)["weeks"][0]["topic_ids"] == before
+
+
+def test_embed_stage_only_new_topics(tmp_path):
+    from trendsit.brief import reselect_run as rr
+
+    class Emb:
+        model_id = "mock"
+
+        def embed_docs(self, texts):
+            return [[0.1, 0.2] for _ in texts]
+
+    db, _ = _plan_db(tmp_path)
+    db.conn.execute("UPDATE topics SET status='checked' WHERE run_id='p1'")
+    db.conn.execute("INSERT INTO topic_embeddings(topic_id, run_id, model, dim, vec, text_hash) VALUES ('w41-a','p1','mock',2,x'00','h')")
+    db.conn.commit()
+    assert rr.embed_stage(db, "p1", Emb()) == 1
+    assert {r[0] for r in db.conn.execute("SELECT topic_id FROM topic_embeddings WHERE run_id='p1'")} == {"w41-a", "w41-c"}

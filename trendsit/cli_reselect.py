@@ -152,6 +152,16 @@ def cmd_rescreen(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_embed(args: argparse.Namespace) -> int:
+    from .brief import reselect_run as rr
+    from .core import config
+    from .filter.embed import make_embedder
+
+    n = rr.embed_stage(_db(), args.run, make_embedder(args.embedder, config.load("filter.yaml")))
+    print(f"{args.run}: 토픽 임베딩 {n}개(로컬 모델)")
+    return 0
+
+
 def cmd_assemble(args: argparse.Namespace) -> int:
     from .brief import reselect as rs
     from .core.trace import Tracer
@@ -225,6 +235,10 @@ def register(sub: Any) -> None:
     rc.add_argument("--week", type=_week, required=True)
     rc.add_argument("--run", required=True)
     rc.set_defaults(fn=cmd_rescreen)
+    em = rsub.add_parser("embed", help="무료(로컬 모델 시간대): 새 토픽의 과거 대조용 임베딩. 옮긴 판 run마다")
+    em.add_argument("--run", required=True)
+    em.add_argument("--embedder", default="real", choices=["real", "mock"])
+    em.set_defaults(fn=cmd_embed)
     a = rsub.add_parser("assemble", help="무료: 판 두 개(only·union)를 새 run으로")
     common(a)
     a.add_argument("--run", required=True, help="select run")

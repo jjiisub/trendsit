@@ -133,3 +133,21 @@ def rescreen_stage(db: Any, week: str, run_id: str) -> dict[str, Any]:
         out[tid] = {"figures": sum(len(s.figures) for s in page.sections), "glance": len(page.glance), "dropped": dropped,
                     "raw_figures": sum(len(v) for v in figs.values()), "raw_glance": len(r.get("glance") or [])}
     return out
+
+
+def embed_stage(db: Any, run_id: str, embedder: Any) -> int:
+    """새로 쓴 토픽의 과거 대조용 임베딩(제목 + 요약, pipeline.save_topic_embeddings와 같은 값). 로컬 모델 시간대에만.
+    이미 임베딩이 있는 토픽(옮겨 온 기존 토픽)은 건너뛴다."""
+    from types import SimpleNamespace
+
+    from ..core.artifacts_brief import TopicPage
+    from .pipeline import save_topic_embeddings
+
+    rows = db.conn.execute(
+        "SELECT t.topic_id, t.status, (SELECT page_json FROM topic_pages p WHERE p.run_id=t.run_id AND p.topic_id=t.topic_id "
+        "ORDER BY round DESC LIMIT 1) AS page_json FROM topics t WHERE t.run_id=? AND t.status IN ('passed','checked') AND NOT EXISTS "
+        "(SELECT 1 FROM topic_embeddings e WHERE e.run_id=t.run_id AND e.topic_id=t.topic_id)", (run_id,)).fetchall()
+    res = [SimpleNamespace(status=r["status"], page=TopicPage.model_validate_json(r["page_json"]),
+                           topic=SimpleNamespace(topic_id=r["topic_id"])) for r in rows if r["page_json"]]
+    save_topic_embeddings(db, run_id, embedder, res)  # type: ignore[arg-type]
+    return len(res)
