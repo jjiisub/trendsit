@@ -383,7 +383,7 @@ class ViewsApi:
                 ub.rank = om.UserRank(mode=b["mode"], weights=om.RankWeights(**w) if w else None)
             except ValidationError as e:
                 raise _validation(e, "rank") from e
-            hid = self._save_brief(ub, f"순서 기준 {'가중합' if b['mode'] == 'weighted' else '지금 규칙'}")
+            hid = self._save_brief(ub, "정렬 기준 " + ("가중치 정렬" if b["mode"] == "weighted" else "기본 정렬"))
         return {"history_id": hid}
 
     def _save_brief(self, ub: om.UserBrief, action: str) -> str:
@@ -476,5 +476,6 @@ class ViewsApi:
             un = overlay.read_user_notify(self.store.dir) or om.UserNotify()
             for k, v in vals.items():
                 setattr(un, k, v)
-            hid = self.store.write("notify.yaml", un, "알림 " + ", ".join(f"{k} {'켬' if v else '끔'}" for k, v in vals.items()))
+            names = {"on_publish": "브리핑 도착", "on_nightly_failure": "실행 실패"}
+            hid = self.store.write("notify.yaml", un, "알림 " + ", ".join(f"{names[k]} {'사용' if v else '사용 안 함'}" for k, v in vals.items()))
         return {"history_id": hid}
