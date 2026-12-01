@@ -56,7 +56,10 @@ class SourcesApi:
                      "tracked": [t.repo for t in src.github.tracked], "tracked_added": user.tracked.add,
                      "enabled": True, "origin": "default", "fixed": True, "last7": counts.get("github_releases", 0),
                      "last_fetch": last.get("github_releases")})
-        return {"sources": rows, "since": self._since()}
+        wk = self.source_week() if hasattr(self, "source_week") else {}
+        for r in rows:
+            r["week"] = (wk.get("by") or {}).get(r["id"])
+        return {"sources": rows, "since": self._since(), "week": wk.get("week")}
 
     def patch_source(self, sid: str, body: Any) -> dict[str, Any]:
         b = _obj(body, {"enabled", "priority", "options"})

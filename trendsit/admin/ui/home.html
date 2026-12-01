@@ -1,0 +1,22 @@
+{{HEAD}}
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="wm" href="/admin/">trends<i>:</i><b>IT</b><small>관리</small></a><a class="tolink" href="/">브리핑 보기</a></div></header>
+<main class="desk">
+  <div class="home-grid">
+    <div class="ah">
+      <h1 class="ah-t">브리핑 관리</h1>
+      <p class="stat" id="stat"></p>
+    </div>
+    <div id="pend"></div>
+  </div>
+  <form class="bd find-h" action="/admin/find" method="get" role="search">
+    <div class="bh"><h2><label for="hq">글 찾기</label></h2><span class="k" id="hq-k"></span></div>
+    <div class="bp ib"><input class="inp" id="hq" name="q" type="search" placeholder="제목 검색" autocomplete="off" enterkeyhint="search"><button class="btn pri" type="submit">찾기</button></div>
+  </form>
+  <div class="flow-h"><h2>지난주 흐름</h2><span class="k" id="fl-k"></span></div>
+  <nav class="band" id="band" aria-label="단계 요약"></nav>
+  <div class="flow" id="flow"></div>
+</main>
+<script nonce="{{NONCE}}" src="/admin/static/home.js"></script>
+</body></html>

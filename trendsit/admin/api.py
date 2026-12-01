@@ -42,14 +42,22 @@ from .api_common import (  # noqa: F401 (api.X로 쓰던 이름 재노출)
     _validation,
 )
 from .api_sources import SourcesApi
+from .api_views import ViewsApi
 from .store import Store
 
 
-class AdminApp(SourcesApi):
+class AdminApp(SourcesApi, ViewsApi):
     def __init__(self, admin_dir: Path, *, config_dir: Path | None = None, db_path: Path | None = None,
                  fetcher_factory: Callable[[], Fetcher] | None = None, today: Callable[[], date] | None = None,
-                 clock: Callable[[], float] = time.monotonic, probe_interval: float = PROBE_INTERVAL):
+                 clock: Callable[[], float] = time.monotonic, probe_interval: float = PROBE_INTERVAL,
+                 site_json: Path | None = None, push_dir: Path | None = None):
         self.store = Store(admin_dir)
+        self.site_json = site_json or config.ROOT / "data" / "site.json"
+        if push_dir is None:
+            from ..push import push_dir as _pd
+
+            push_dir = _pd()
+        self.push_dir = push_dir
         self.config_dir = config_dir or config.ROOT / "config"
         self.db_path = db_path if db_path is not None else config.ROOT / "data" / "trendsit.db"
         self.fetcher_factory = fetcher_factory or (lambda: Fetcher(None, use_cache=False))
@@ -357,8 +365,16 @@ class AdminApp(SourcesApi):
                     if name == "keywords.yaml":
                         overlay.build_keywords(self.config_dir, overlay.UserKeywords.model_validate(data),
                                                self.store.managed())
-                    else:
+                    elif name == "sources.yaml":
                         overlay.build_sources(self.config_dir, overlay.UserSources.model_validate(data))
+                    else:
+                        from ..core import overlay_more as om
+
+                        if name == "brief.yaml":
+                            config.FILES["brief.yaml"].model_validate(om.merge_brief(
+                                overlay._base_raw(self.config_dir, "brief.yaml"), om.UserBrief.model_validate(data)))
+                        else:
+                            om.UserNotify.model_validate(data)
                 except (yaml.YAMLError, ValidationError, overlay.OverlayError) as e:
                     raise ApiError(422, "그 이력으로 되돌리면 설정이 틀림", "id") from e
             row = self.store.revert(hid)

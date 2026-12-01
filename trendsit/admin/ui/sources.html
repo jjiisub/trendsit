@@ -1,0 +1,31 @@
+{{HEAD}}
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="back" href="/admin/"><span class="arr" aria-hidden="true"></span>관리</a><span class="crumb">trends<span class="wm-dot">:</span>IT</span></div></header>
+<main class="desk sub-desk">
+  <div class="ah">
+    <h1 class="ah-t">소스</h1>
+  </div>
+  <div class="cols">
+    <div class="side">
+      <section class="bd mt0" aria-labelledby="n-h">
+        <div class="bh"><h2 id="n-h">소스 추가</h2></div>
+        <form class="bp ib" id="pf"><label class="sr" for="u">피드 또는 사이트 주소</label><input class="inp" id="u" type="url" inputmode="url" placeholder="피드 또는 사이트 주소" autocomplete="off"><button class="btn pri" type="submit">시험 수집</button></form>
+        <div class="bp pt0"><div id="pr" aria-live="polite"></div></div>
+      </section>
+      <section class="bd" aria-labelledby="c-h">
+        <details class="fold" id="cands"><summary class="bh pb12"><h2 id="c-h">추천 소스<span class="num" id="c-n"></span></h2><span class="chev" aria-hidden="true"></span></summary>
+          <ul class="lst" id="cl"></ul></details>
+      </section>
+    </div>
+    <div>
+      <section class="bd" aria-labelledby="s-h">
+        <div class="bh"><h2 id="s-h">수집 중인 소스<span class="num" id="s-n"></span></h2><span class="k" id="s-k"></span></div>
+        <ul class="lst" id="srcs"></ul>
+        <p class="bp note" id="s-eff"></p>
+      </section>
+    </div>
+  </div>
+</main>
+<script nonce="{{NONCE}}" src="/admin/static/sources.js"></script>
+</body></html>

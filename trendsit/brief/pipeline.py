@@ -24,7 +24,7 @@ from . import check_records as cr
 from . import cluster as cl
 from . import select as sel
 from . import write as wr
-from .evidence import WeekEvidence, week_evidence
+from .evidence import WeekEvidence, week_days, week_evidence
 from .weekly import set_run_week, stage_cluster
 
 STEPS = ("cluster", "select", "write", "review")
@@ -59,7 +59,9 @@ def _select_phase(ctx: Ctx, week: str, ev: WeekEvidence, cfg: BriefConfig, embed
     db, tr = ctx.db, ctx.tracer
     assert tr is not None
     sims = cl.interest_similarity(db, list(ev.members.values()), embedder, interests)
-    cands = sel.load_candidates(db, cluster_run, ev, cfg.select.max_candidates, sims)
+    pool = sel.candidate_pool(db, cluster_run, ev, sims)
+    feats = _rank_features(db, week, pool, ev, cfg)
+    cands = sel.top_candidates(pool, cfg.select.max_candidates, cfg.select.rank, feats)
     if from_step not in ("cluster", "select"):
         row = db.conn.execute("SELECT plan_json, source FROM briefing_plans WHERE run_id=? ORDER BY id DESC LIMIT 1",
                               (src,)).fetchone()
@@ -77,6 +79,26 @@ def _select_phase(ctx: Ctx, week: str, ev: WeekEvidence, cfg: BriefConfig, embed
             detail={"errors_by_try": sres.errors_by_try, "reason_mismatch": sres.reason_mismatch,
                     "source": sres.source, "reconciled": sres.reconciled})
     return sres.topics
+
+
+def _rank_features(db: Any, week: str, pool: list[sel.Candidate], ev: WeekEvidence, cfg: BriefConfig) -> Any:
+    """순서 기준 특징(rank.py)을 계산하고 관리 화면용 파일로 남긴다. 파일 쓰기 실패는 선별을 막지 않는다."""
+    from . import rank
+
+    try:
+        src = config.load("sources.yaml")
+        names = {r["id"]: r["name"] for r in db.conn.execute("SELECT id, name FROM sources")}
+        prio = {names.get(s.id, s.name): s.priority for s in [*src.text, *src.video]}
+    except Exception:  # noqa: BLE001 - 우선순위를 못 읽으면 모두 보통
+        prio = {}
+    feats = rank.features(pool, ev.members, week_days(week)[1], prio)
+    try:
+        lexi = [f.cluster_id for f in rank.order(feats, "lexicographic", None)]
+        rank.save(week, feats, {"limit": cfg.select.max_candidates, "lexicographic": lexi,
+                                "mode": cfg.select.rank.mode, "weights": cfg.select.rank.weights.model_dump()})
+    except OSError as e:
+        print(f"[순서 기준] 특징 파일 저장 실패: {e}")
+    return feats
 
 
 def _log_topic(tr: Any, t: sel.Applied, res: wr.TopicResult) -> None:

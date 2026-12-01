@@ -1,0 +1,103 @@
+// 관리 화면 공용 스크립트(의존성 없음). 저장은 /admin/api/*(다음 실행부터 적용, 화면에서 LLM 호출 없음)
+(() => {
+const TOKEN = document.querySelector('meta[name="admin-token"]').content;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = (s, r = document) => r.querySelector(s);
+const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+const n = (x) => Number(x).toLocaleString('ko-KR');
+const dot = '<span class="dot" aria-hidden="true"></span>';
+
+class ApiErr extends Error { constructor(status, body) { super(body.error || `오류 ${status}`); this.status = status; this.body = body; } }
+async function api(path, { method = 'GET', body } = {}) {
+  const opt = { method, headers: { 'X-Admin-Token': TOKEN }, credentials: 'same-origin' };
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path.startsWith('/') ? path : '/admin/api/' + path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiErr(r.status, j);
+  return j;
+}
+
+// CSP(style-src 'self'): HTML의 style 속성 대신 data-flex·data-w·data-l을 그린 뒤 여기서 칠한다
+function paint(root = document) {
+  root.querySelectorAll('[data-flex]').forEach((e) => { e.style.flex = e.dataset.flex; });
+  root.querySelectorAll('[data-w]').forEach((e) => { e.style.width = e.dataset.w + '%'; });
+  root.querySelectorAll('[data-l]').forEach((e) => { e.style.left = e.dataset.l + '%'; });
+}
+
+let WHEN = { night: '다음 수집부터', week: '다음 발행부터' }, when = null;
+async function loadWhen() {
+  try { const j = await api('notify'); when = j.when; WHEN = { night: `${when.nightly} 수집부터`, week: `${when.weekly} 발행부터` }; } catch { /* 문구만 일반형 */ }
+  return when;
+}
+
+function toast(s) {
+  let t = $('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = s; requestAnimationFrame(() => t.classList.add('on'));
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2800);
+}
+
+// 시트: 손잡이에서 끌어내려 닫기(터치). 공개 화면 시트와 같은 문법
+function drag(sh) {
+  let y0 = null, dy = 0;
+  sh.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || sh.scrollTop > 0 || e.clientY - sh.getBoundingClientRect().top > 56) return;
+    y0 = e.clientY; dy = 0; sh.style.transition = 'none';
+  });
+  sh.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sh.style.translate = `0 ${dy}px`; });
+  const end = () => { if (y0 === null) return; y0 = null; sh.style.transition = ''; sh.style.translate = ''; if (dy > 120) sh.hidePopover(); };
+  sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
+}
+
+// 저장 막대 + 확인 시트. list() = [{key,k,v,e,when}], onSave(list) = API 호출(async). note() = 시트에 덧붙일 문단(선택)
+function saveFlow({ list, onSave, sum = null, note = null }) {
+  const bar = document.createElement('div');
+  bar.className = 'savebar'; bar.hidden = true;
+  bar.innerHTML = `<div class="savebar-in" role="region" aria-label="저장 전 변경"><span class="c" id="sb-c"></span><span class="w" id="sb-w"></span>
+    <button class="btn pri" type="button" popovertarget="confirm">저장</button></div>`;
+  document.body.append(bar);
+  const sh = document.createElement('div');
+  sh.className = 'sheet'; sh.id = 'confirm'; sh.setAttribute('popover', ''); sh.setAttribute('aria-labelledby', 'cf-h');
+  sh.innerHTML = `<div class="sheet-h"><h2 id="cf-h">변경 내용 확인</h2><button class="sheet-x" type="button" popovertarget="confirm" popovertargetaction="hide" aria-label="닫기"><span class="x-i"></span></button></div>
+    <ul class="chg" id="cf-l"></ul><p class="when" id="cf-w"></p><p class="note cf-n" id="cf-n" hidden></p>
+    <div class="sheet-a"><button class="btn quiet" type="button" popovertarget="confirm" popovertargetaction="hide">취소</button><button class="btn pri" type="button" id="cf-ok">저장</button></div>`;
+  document.body.append(sh);
+  drag(sh);
+  const render = () => {
+    const l = list();
+    bar.hidden = !l.length; document.body.classList.toggle('has-bar', !!l.length);
+    $('#sb-c').textContent = `변경 ${l.length}건`;
+    const ws = [...new Set(l.map((x) => x.when))];
+    $('#sb-w').textContent = (sum && sum()) || ws.map((w) => WHEN[w]).join(', ') + ' 적용';
+    $('#cf-l').innerHTML = l.map((x) => `<li><span class="k">${esc(x.k)}</span><span class="v">${esc(x.v)}</span>${x.e ? `<span class="e">${esc(x.e)}</span>` : ''}</li>`).join('');
+    $('#cf-w').innerHTML = ws.map((w) => w === 'night' ? `<b>${esc(when?.nightly || '다음 밤')}</b> 수집부터 적용`
+      : `<b>${esc(when?.weekly || '다음 월요일')}</b> 발행부터 적용`).join('<br>');
+    const nt = note && note(l); $('#cf-n').hidden = !nt; $('#cf-n').textContent = nt || '';
+  };
+  $('#cf-ok').addEventListener('click', async () => {
+    const l = list(), b = $('#cf-ok'); b.disabled = true;
+    try { await onSave(l); sh.hidePopover(); toast('저장 완료'); }
+    catch (e) { toast(`저장 실패: ${e.message}`); }
+    finally { b.disabled = false; render(); }
+  });
+  render();
+  return render;
+}
+
+// − / + 단추: 누르면 한 번, 길게 누르면 반복(떼면 멈춤). fn(+1|-1)
+function stepper(btn, dir, fn) {
+  let t1 = null, t2 = null;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+  btn.classList.add('step');
+  btn.addEventListener('pointerdown', (e) => { if (btn.disabled || e.button > 0) return; e.preventDefault(); fn(dir);
+    t1 = setTimeout(() => { t2 = setInterval(() => { if (btn.disabled) stop(); else fn(dir); }, 110); }, 420); });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => btn.addEventListener(ev, stop));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(dir); } });
+}
+// 숫자 제한 없이 마지막 호출만 남기는 지연(입력 중 미리보기)
+const debounce = (fn, ms = 250) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
+const md = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; };
+
+window.ADM = { stepper, api, ApiErr, esc, $, motion, n, dot, paint, toast, drag, saveFlow, debounce, md, loadWhen, get WHEN() { return WHEN; }, get when() { return when; } };
+})();

@@ -52,6 +52,7 @@ class Candidate:
     n_evidence: int = 0
     sim: float | None = None  # 관심 키워드 유사도(구성원 최댓값). 점수 동점 깨기(C-21 수정)
     video_sim: float | None = None  # 영상 구성원의 관련성 최댓값(C-20 영상 자리)
+    rank_pos: int = 0  # 순서 기준 weighted일 때만 채움(0 = 지금 규칙). 대체 계획도 이 순서를 따른다
 
 
 def score_key(c: Candidate) -> tuple[Any, ...]:
@@ -97,6 +98,11 @@ def load_candidates(db: DB, run_id: str, ev: WeekEvidence, limit: int,
                     sims: dict[str, float] | None = None) -> list[Candidate]:
     """그 run의 묶음 중 토픽 후보(레포만 묶음 제외), score_key 상위 limit개를 cluster_id 순서로.
     sims(구성원 → 관심 유사도)가 있으면 동점 깨기와 영상 자리(C-20)용 값을 채운다."""
+    return top_candidates(candidate_pool(db, run_id, ev, sims), limit)
+
+
+def candidate_pool(db: DB, run_id: str, ev: WeekEvidence, sims: dict[str, float] | None = None) -> list[Candidate]:
+    """그 run의 토픽 후보 묶음 전부(레포만 묶음 제외, cluster_id 순서). 순서 기준 특징(rank.py)의 재료."""
     rows = db.conn.execute("SELECT id, label, channels_json, score, body_json FROM clusters WHERE run_id=? ORDER BY id",
                            (run_id,)).fetchall()
     cands = []
@@ -115,8 +121,20 @@ def load_candidates(db: DB, run_id: str, ev: WeekEvidence, limit: int,
             vids = [sims.get(k, 0.0) for k in members if ev.members[k].channel == "video"]
             c.video_sim = round(max(vids), 4) if vids else None
         cands.append(c)
-    top = sorted(cands, key=score_key)[:limit]
-    return sorted(top, key=lambda c: c.cluster_id)
+    return cands
+
+
+def top_candidates(pool: list[Candidate], limit: int, rank_cfg: Any = None, feats: Any = None) -> list[Candidate]:
+    """순서 기준 상위 limit개를 cluster_id 순서로. rank_cfg가 없거나 lexicographic이면 score_key(지금 규칙)."""
+    if rank_cfg is not None and rank_cfg.mode == "weighted" and feats is not None:
+        from .rank import order_candidates
+
+        ranked = order_candidates(pool, feats, rank_cfg)
+        for i, c in enumerate(ranked, 1):
+            c.rank_pos = i
+    else:
+        ranked = sorted(pool, key=score_key)
+    return sorted(ranked[:limit], key=lambda c: c.cluster_id)
 
 
 CH_NOUN = {"text": "글", "video": "영상", "github": "레포"}
@@ -323,7 +341,7 @@ def apply(plan: BriefingPlan, cands: list[Candidate], week: str, db: DB) -> list
 def fallback_plan(cands: list[Candidate], cfg: BriefConfig, reason: str) -> BriefingPlan:
     """점수 순(score_key) 상위 N(min과 후보 수 중 작은 값), 1위 리드. 영상 자리(C-20)도 지킨다."""
     n = min(cfg.select.topics.min, len(cands))
-    ranked = sorted(cands, key=score_key)
+    ranked = sorted(cands, key=lambda c: (c.rank_pos, score_key(c)))
     top = ranked[:n]
     slot = [c for c in ranked if c.cluster_id in set(video_slot_ids(cands, cfg))]
     if slot and n and not any("video" in c.channels for c in top):

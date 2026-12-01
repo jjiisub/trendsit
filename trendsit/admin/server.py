@@ -28,8 +28,17 @@ HOST = "127.0.0.1"
 DEFAULT_PORT = 8790
 BODY_MAX = 64 * 1024
 DEFAULT_ORIGIN = "https://trendsit.jiseop.com"
-PAGE = Path(__file__).with_name("page.html")
+UI = Path(__file__).with_name("ui")
 SITE_CSS = (config.ROOT / "site_src" / "tokens.css", config.ROOT / "site_src" / "trendsit.css")
+FONTS = config.ROOT / "site_src" / "static" / "fonts"
+# 화면 6개(경로 → (파일, 제목)). 실행 기록 화면의 회차별 상세는 /admin/runs/<…>/ 정적 파일(build_runs, site_admin/runs)
+PAGES = {"/admin/": ("home", "브리핑 관리"), "/admin/find": ("find", "글 찾기"), "/admin/rules": ("rules", "기준 설정"),
+         "/admin/sources": ("sources", "소스"), "/admin/runs": ("runs", "실행 기록"), "/admin/notify": ("notify", "알림")}
+STATIC = {f: ("text/javascript; charset=utf-8" if f.endswith(".js") else "text/css; charset=utf-8")
+          for f in ("a.js", "rank.js", "home.js", "find.js", "rules.js", "sources.js", "runs.js", "notify.js", "admin.css")}
+FONT_FILE = re.compile(r"^/admin/static/fonts/(Pretendard-(?:Regular|Medium)\.(?:core|rest)\.woff2)$")
+RUNS_DIR = config.ROOT / "site_admin" / "runs"
+PUSH_PREFIX = "/admin/push"
 WRITE = {"POST", "PUT", "PATCH", "DELETE"}
 SEG = r"([A-Za-z0-9_-]{1,40})"  # 경로의 id 한 칸(디코딩 전 원문에서 본다: %2F·.. 같은 것은 여기서 걸러진다)
 
@@ -40,6 +49,16 @@ class Settings:
     origins: set[str]
     secure_cookie: bool = True
     csrf: auth.Csrf = field(default_factory=auth.Csrf)
+    runs_dir: Path = RUNS_DIR
+
+
+def fonts_css() -> bytes:
+    out = []
+    for w, name in ((400, "Regular"), (500, "Medium")):
+        for part, rng in (("rest", ";unicode-range:U+AC00-D7A3"), ("core", "")):
+            out.append(f'@font-face{{font-family:"Pretendard";font-weight:{w};font-display:swap;'
+                       f'src:url("fonts/Pretendard-{name}.{part}.woff2") format("woff2"){rng}}}')
+    return ("\n".join(out) + "\n").encode()
 
 
 Handler = Callable[["Req"], Any]
@@ -73,6 +92,21 @@ def _routes(app: AdminApp) -> list[tuple[str, re.Pattern[str], Handler]]:
         ("POST", r"/admin/api/sources/probe", lambda q: app.probe(q.body)),
         ("PATCH", rf"/admin/api/sources/{SEG}", lambda q: app.patch_source(q.groups[0], q.body)),
         ("DELETE", rf"/admin/api/sources/{SEG}", lambda q: app.delete_source(q.groups[0])),
+        ("GET", r"/admin/api/week", lambda q: app.week_view()),
+        ("GET", r"/admin/api/sources/candidates", lambda q: app.source_candidates()),
+        ("GET", r"/admin/api/week/items", lambda q: app.week_items()),
+        ("GET", r"/admin/api/keywords/stats", lambda q: app.keyword_stats()),
+        ("POST", r"/admin/api/keywords/preview", lambda q: app.keyword_batch_preview(q.body)),
+        ("GET", r"/admin/api/find/keyword-count", lambda q: app.keyword_count(_one(q.query, "name"))),
+        ("GET", r"/admin/api/rank", lambda q: app.rank_view()),
+        ("POST", r"/admin/api/rank/preview", lambda q: app.rank_preview(q.body)),
+        ("PUT", r"/admin/api/rank", lambda q: app.rank_put(q.body)),
+        ("GET", r"/admin/api/topics", lambda q: app.topics_view()),
+        ("PUT", r"/admin/api/topics", lambda q: app.topics_put(q.body)),
+        ("GET", r"/admin/api/runs", lambda q: app.runs_view()),
+        ("GET", r"/admin/api/notify", lambda q: app.notify_view()),
+        ("PUT", r"/admin/api/notify", lambda q: app.notify_put(q.body)),
+        ("GET", r"/admin/api/pending", lambda q: {"pending": app.pending()}),
         ("GET", r"/admin/api/history", lambda q: app.history()),
         ("POST", r"/admin/api/revert", lambda q: app.revert(q.body)),
     ]
@@ -162,21 +196,48 @@ def make_handler(app: AdminApp, settings: Settings) -> type[BaseHTTPRequestHandl
                 raise ApiError(414, "주소가 너무 김")
             parts = urlsplit(raw)
             path = parts.path
+            # 0. 알림 코드 등록(홈 화면 앱): Access Bypass 경로. 코드(10분·1회·5번)가 막는다(PUSH_설계 4장)
+            push = getattr(app, "push_app", None)
+            if push is not None and (path == f"{PUSH_PREFIX}/claim" or path.startswith(f"{PUSH_PREFIX}/claim/")) \
+                    and "%" not in path and "/." not in path and "//" not in path:
+                return self._push(push, method)
             # 1. 인증(경로와 상관없이 모든 요청)
             claims = None
             if settings.verifier is not None:
                 claims = settings.verifier.verify(self.headers.get(auth.JWT_HEADER))
             self._claims = claims
+            if settings.verifier is None and path == "/sw.js" and method == "GET":  # 로컬 개발만: 알림 등록 시험용
+                return self._send(200, (config.ROOT / "site_src" / "static" / "sw.js").read_bytes(),
+                                  "text/javascript; charset=utf-8", {"Service-Worker-Allowed": "/"})
             # 2. 경로: /admin/ 아래만. 디코딩하지 않은 원문으로 맞춘다(%2e%2e·//·\\ 우회 차단)
             if path == "/admin":
                 return self._send(308, b"", "text/plain", {"Location": "/admin/"})
             if not path.startswith("/admin/") or "//" in path or "\\" in path or "/." in path or "%" in path:
                 raise ApiError(404, "없음")
-            if path == "/admin/" and method == "GET":
-                return self._page()
+            if path in PAGES and method == "GET":
+                return self._page(*PAGES[path])
             if path == "/admin/static/site.css" and method == "GET":
                 css = b"".join(p.read_bytes() for p in SITE_CSS if p.exists())
                 return self._send(200, css, "text/css; charset=utf-8")
+            if path == "/admin/static/fonts.css" and method == "GET":
+                return self._send(200, fonts_css(), "text/css; charset=utf-8")
+            if method == "GET" and path.startswith("/admin/static/"):
+                name = path[len("/admin/static/"):]
+                if name in STATIC and (UI / name).exists():
+                    return self._send(200, (UI / name).read_bytes(), STATIC[name])
+                fm = FONT_FILE.match(path)
+                if fm and (FONTS / fm.group(1)).exists():
+                    return self._send(200, (FONTS / fm.group(1)).read_bytes(), "font/woff2",
+                                      {"Cache-Control": "max-age=86400"})
+                raise ApiError(404, "없음")
+            if push is not None and (path == PUSH_PREFIX or path.startswith(PUSH_PREFIX + "/")):
+                if method in WRITE:  # 관리 화면에서 보내는 쓰기는 관리 API와 같은 출처·토큰 검사
+                    auth.check_origin(self.headers.get("Origin"), self.headers.get("Sec-Fetch-Site"), settings.origins)
+                    settings.csrf.check(self.headers.get(auth.TOKEN_HEADER),
+                                        auth.parse_cookies(self.headers.get("Cookie")).get(self._cookie_name()))
+                return self._push(push, method)
+            if method == "GET" and path.startswith("/admin/runs/"):
+                return self._runs_static(path)
             for m, pat, h in routes:
                 mt = pat.match(path)
                 if not mt:
@@ -220,22 +281,58 @@ def make_handler(app: AdminApp, settings: Settings) -> type[BaseHTTPRequestHandl
         def _cookie_name(self) -> str:
             return "__Host-trendsit_admin" if settings.secure_cookie else "trendsit_admin"
 
-        def _page(self) -> None:
+        def _page(self, name: str, title: str) -> None:
             cookies = auth.parse_cookies(self.headers.get("Cookie"))
             token = cookies.get(self._cookie_name())
             if not settings.csrf.valid(token):
                 token = settings.csrf.issue()
             nonce = secrets.token_urlsafe(16)
-            html = PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", token).replace("{{NONCE}}", nonce)
-            html = html.replace("{{AUTH}}", "Access" if settings.verifier else "검증 꺼짐(로컬 개발)")
+            head = (UI / "_head.html").read_text(encoding="utf-8").replace("{{TITLE}}", f"{title} - 브리핑 관리")
+            html = (UI / f"{name}.html").read_text(encoding="utf-8").replace("{{HEAD}}", head)
+            html = html.replace("{{TOKEN}}", token).replace("{{NONCE}}", nonce)
             attrs = "Path=/; HttpOnly; SameSite=Strict" + ("; Secure" if settings.secure_cookie else "")
             self._send(200, html.encode(), "text/html; charset=utf-8", {
                 "Set-Cookie": f"{self._cookie_name()}={token}; {attrs}",
                 "Content-Security-Policy": (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'self'; "
-                                            "connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
-                                            "frame-ancestors 'none'")})
+                                            "font-src 'self'; connect-src 'self'; img-src 'self'; worker-src 'self'; "
+                                            "manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")})
+
+        def _push(self, push: Any, method: str) -> None:
+            n = int(self.headers.get("Content-Length") or 0) if method in WRITE else 0
+            if n > BODY_MAX:
+                raise ApiError(413, "본문이 큼")
+            body = self.rfile.read(n) if n > 0 else b""
+            status, headers, out = push.handle(method, self.path, dict(self.headers.items()), body)
+            self.send_response(status)
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(out)
+
+        def _runs_static(self, path: str) -> None:
+            """옮긴 실행 기록 상세(build_runs → site_admin/runs). 정규화 뒤 폴더 밖이면 404."""
+            rel = path[len("/admin/runs/"):]
+            root = settings.runs_dir.resolve()
+            target = (root / rel).resolve()
+            if target.is_dir():
+                target = target / "index.html"
+            if not str(target).startswith(str(root) + "/") or not target.is_file():
+                raise ApiError(404, "없음")
+            ctype = "text/html; charset=utf-8" if target.suffix == ".html" else "text/css; charset=utf-8" \
+                if target.suffix == ".css" else "application/octet-stream"
+            self._send(200, target.read_bytes(), ctype)
 
     return H
+
+
+def _warm(app: AdminApp) -> None:
+    """첫 화면이 느리지 않게 지난주 낱말 표를 미리 만든다(실패해도 화면은 그때 다시 계산)."""
+    try:
+        app.keyword_stats()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def build_settings(port: int, env: dict[str, str] | None = None) -> Settings:
@@ -261,11 +358,18 @@ def build_settings(port: int, env: dict[str, str] | None = None) -> Settings:
     return Settings(verifier, {origin})
 
 
-def serve(port: int = DEFAULT_PORT, admin_dir: Path | None = None, db_path: Path | None = None) -> None:
+def serve(port: int = DEFAULT_PORT, admin_dir: Path | None = None, db_path: Path | None = None,
+          site_json: Path | None = None) -> None:
+    import threading
+
     from ..core import overlay
+    from ..push.web import PushApp
 
     settings = build_settings(port)
-    app = AdminApp(admin_dir or overlay.admin_dir(), db_path=db_path)
+    app = AdminApp(admin_dir or overlay.admin_dir(), db_path=db_path, site_json=site_json)
+    # 알림 등록·시험 발송(trendsit/push). Access 검증은 이 서버가 먼저 하므로 push 쪽 authorize는 모두 허용
+    app.push_app = PushApp(key_dir=app.push_dir, prefix=PUSH_PREFIX)  # type: ignore[attr-defined]
+    threading.Thread(target=_warm, args=(app,), daemon=True).start()
     httpd = ThreadingHTTPServer((HOST, port), make_handler(app, settings))
     httpd.daemon_threads = True
     print(f"관리 서버 http://{HOST}:{port}/admin/ (설정 폴더 {app.store.dir.name}, 인증 "
