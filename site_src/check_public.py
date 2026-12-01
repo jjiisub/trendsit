@@ -125,13 +125,26 @@ def judge_paper(check, out):
                       (max(r["open"]["overflow"], r["home0"]["overflow"], r["direct"]["overflow"]) <= 0, "가로 넘침"), (not r["errs"], f"스크립트 오류 {r['errs'][:2]}")):
             if not ok:
                 bad.append(f"{w}: {m}")
-        if w != "390":  # 넓은 화면: 종이 스크롤 0·600·끝에서 종이 바깥 세 점이 어둠막이고 얼린 목록이 화면을 다 덮음
-            bad += [f"{w}: 종이 스크롤 {b['y']}에서 바깥 배경이 빠짐 {b}" for b in r.get("bg") or [{"y": None}] if not (all(b.get("scrim") or [False]) and b.get("listCovers"))]
+        # 모든 폭(2026-12-01): 종이 스크롤 0·600·끝에서 얼린 목록이 화면에 고정(위치 같음). 넓은 화면은 종이 바깥 세 점이 어둠막이고 목록이 화면을 다 덮음,
+        # 폰은 스크롤 0에서 위 틈이 어둠막이고 화면 아래 가장자리에 고정 요소가 닿지 않음(사파리 아래 막대 = 종이색 조건)
+        bgs = r.get("bg") or []
+        bad += [f"{w}: 종이를 스크롤하면 뒤 목록이 움직임 {[(b['y'], b['listTop'], b['pos']) for b in bgs]}"] if len(bgs) < 3 or len({b["listTop"] for b in bgs}) != 1 or any(b["pos"] != "fixed" for b in bgs) else []
+        for i, b in enumerate(bgs):
+            if b["wide"] and not (all(b["scrim"]) and b["listCovers"]):
+                bad.append(f"{w}: 종이 스크롤 {b['y']}에서 바깥 배경이 빠짐 {b}")
+            if not b["wide"] and (not b["bottomFree"] or (i == 0 and not all(b["scrim"]))):
+                bad.append(f"{w}: 종이 스크롤 {b['y']}에서 위 틈 어둠막 {b['scrim']}·아래 가장자리 비움 {b['bottomFree']}")
+        bad += [f"{w}: {m}" for ok, m in ((want(r["outside"], home), "바깥 누르기로 안 닫힘"), (want(r["escClose"], home), "Esc로 안 닫힘")) if not ok]
+        # 주차 시트: 닫은 뒤 인라인 전환이 남지 않고(다시 열어도 올라옴), Esc는 내려가는 전환을 거친 뒤 닫힘
+        bad += [f"{w}: 시트 {m}" for ok, m in ((not r["sheetStyle"], f"닫은 뒤 인라인 스타일 남음 '{r['sheetStyle']}'"),
+                                              (r["sheetReopen"]["open"] and r["sheetReopen"]["anim"], f"다시 열 때 움직임 없음 {r['sheetReopen']}"),
+                                              (r["sheetDown"]["stillOpen"] and "transform" in r["sheetDown"]["anim"] and not r["sheetDownEnd"], f"Esc 닫기가 내려가지 않음 {r['sheetDown']} 끝 {r['sheetDownEnd']}")) if not ok]
         if w == "1280":
-            bad += [f"1280: {m}" for ok, m in ((want(r["outside"], home), "바깥 누르기로 안 닫힘"), (want(r["xClose"], home), "×로 안 닫힘")) if not ok]
+            bad += [f"1280: {m}" for ok, m in ((want(r["xClose"], home), "×로 안 닫힘"),) if not ok]
         else:
             bad += [f"{w}: {m}" for ok, m in ((r["gripTap"]["ov"], "손잡이 탭으로 닫힘"), (want(r["gripBack"], home), "손잡이 뒤 뒤로")) if not ok]
-    check("P-1 종이(WebKit 390·834·1280): 열기·뒤로·손으로 닫기 scrollY 불변, 다음 2번 뒤 뒤로 한 번 = 목록, 바깥·×/손잡이, 앞으로·새로고침, 시트, 넓은 화면 배경 유지(스크롤 0·600·끝), 바로 연 상세, 넘침 0, 오류 0",
+    check("P-1 종이(WebKit 390·834·1280, 폭마다 같은 항목): 열기·뒤로·손으로 닫기 scrollY 불변, 다음 2번 뒤 뒤로 한 번 = 목록, 바깥·Esc 닫기, ×(마우스)/손잡이 탭 안 닫힘(터치), 앞으로·새로고침, "
+          "시트(닫기 scrollY·다시 열기 움직임·Esc 내려감), 배경 고정(스크롤 0·600·끝, 폰은 아래 가장자리 비움), 바로 연 상세, 넘침 0, 오류 0",
           not bad, "; ".join(bad[:4]) or "; ".join(f"{w} 닫기 {r['before']['y']}→{r['closed2']['y']}" for w, r in out["flows"].items()))
     e = out["edge"]
     bad = [m for ok, m in ((e["slowEarly"]["sk"] and e["slowEarly"]["title"] == e["slowRow"], f"느린 망: 빈 종이 {e['slowEarly']}"), (not e["slowLate"]["sk"] and e["slowLate"]["ov"], "느린 망: 채워지지 않음"),
@@ -140,6 +153,17 @@ def judge_paper(check, out):
                            (e["nojs"]["path"] == e["nojs"]["want"] and e["nojs"]["paper"] and e["nojs"]["rowsAllLinks"] and e["nojs"]["sheet"], f"스크립트 끔 {e['nojs']}")) if not ok]
     check("P-2 종이 가장자리(WebKit 390): 느린 망 빈 종이 → 채움, 가져오기 실패 → 그 문서로 이동, 움직임 줄임 scrollY 불변, 스크립트 끔 = 행 링크·시트 popover",
           not bad, "; ".join(bad))
+    c, bad = out.get("cite") or {}, []
+    for w, a in c.items():
+        touch = w != "1280"
+        for ok, m in ((a["refs"] > 0, "인용 번호 없음"), (a["ratioMax"] <= 1.25, f"배지 높이가 글자의 {a['ratioMax']}배(1.25 넘음)"),
+                      (a["hit"] == (44 if touch else 28), f"누를 영역 목표 {a['hit']}"), (a["hitMinSolo"] >= a["hit"] - 2, f"혼자 있는 번호(칸 밖)의 누를 가로폭 최소 {a['hitMinSolo']}"),
+                      (a["hitMin"] >= 24, f"누를 폭 최소 {a['hitMin']}(붙은 번호·위아래 줄 포함)"), (not a["wrong"], f"엉뚱한 번호 {a['wrong']}"),
+                      (not a["widen"], f"줄 간격 벌어짐 {a['widen']}"), (a["overflow"] <= 0, f"가로 넘침 {a['overflow']}"), (not a.get("outCell"), f"누를 영역이 칸 밖 {a.get('outCell')}")):
+            if not ok:
+                bad.append(f"{w}: {m}")
+    check("P-3 인용 번호(WebKit 390·834·1280): 배지 ≤ 글자 1.25배, 누를 영역 터치 44·마우스 28(칸 밖 혼자 있는 번호 전폭, 붙은 번호·위아래 줄·칸 안 번호도 24 이상), 엉뚱한 번호 0, 줄 간격 벌어짐 0, 칸(수치 라벨·사건 글) 밖 0, 넘침 0",
+          bool(c) and not bad, "; ".join(bad[:4]) or "; ".join(f"{w}: 번호 {a['refs']}·배지 {a['ratioMax']}배·최소 {a['hitMin']}px" for w, a in c.items()))
 
 
 def check_about(check, site, pages, page_url):

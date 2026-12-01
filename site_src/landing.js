@@ -60,6 +60,8 @@
   nx.addEventListener('click', () => step(1, 'btn'));
   $('.pv').addEventListener('click', () => step(-1, 'btn'));
   $('.screen').addEventListener('click', () => { if (cur === N) leave(); });
+  // 장면 5의 알약도 같은 길(틀이 걷힌 뒤 목록). 새 탭·수정 키는 링크 그대로
+  $('.go5').addEventListener('click', (e) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(); });
   $('.wm').addEventListener('click', (e) => { e.preventDefault(); show(1); });
   // 목록에서 뒤로 왔으면(기록 캐시가 없어 새로 읽혀도) 미리 보기 장면에서 다시 시작한다: 위로 밀면 되감긴다
   const instant = (n) => { R.classList.add('inst'); show(n); setTimeout(() => R.classList.remove('inst'), 80); };

@@ -91,12 +91,22 @@ async function gateInBrowser([weights, tokens]) {
   for (const m of document.querySelectorAll('mark.hl')) g.hlMidBreaks.push(...midBreaks(m));
   const pt = document.querySelector('.paper-head ~ * .figs, .sec');  // 본문 시작 = 핵심 수치 또는 첫 절(문서 순서 첫 것)
   g.pointsTop = pt ? Math.round(pt.getBoundingClientRect().top + window.scrollY) : null;
-  const small = [];
+  // 6 인용 누를 영역(2026-12-01 개정): 보이는 배지는 작고 누를 영역은 보이지 않는 여백이라, 상자 크기가 아니라 실제로 눌리는 범위를 잰다.
+  // 배지 가운데에서 1px씩 바깥으로 elementFromPoint가 그 번호인 끝까지 = 가로·세로 누를 폭. 24px 미만이면 작음. 배지 가운데가 다른 것이면(가려짐) 작음
+  const small = [], hideTips = document.head.appendChild(document.createElement('style'));
+  hideTips.textContent = '.tip{display:none!important}';   // 측정 동안만: 커서 자리에 따라 :hover로 뜬 툴팁이 번호 아래를 가리지 않게
   for (const a of document.querySelectorAll('a.ref')) {
-    const r = a.getBoundingClientRect();
-    if (r.width < 24 || r.height < 24) small.push([Math.round(r.width), Math.round(r.height)]);
+    if (!a.getClientRects().length) continue;
+    a.scrollIntoView({ block: 'center' });
+    const b = (a.firstElementChild || a).getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const on = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && e.closest('a.ref') === a; };
+    const reach = (dx, dy) => { let k = 0; while (k < 40 && on(cx + dx * (k + 1), cy + dy * (k + 1))) k++; return k; };
+    const w = on(cx, cy) ? reach(-1, 0) + reach(1, 0) + 1 : 0, h = on(cx, cy) ? reach(0, -1) + reach(0, 1) + 1 : 0;
+    if (w < 24 || h < 24) small.push([w, h]);
   }
+  hideTips.remove(); window.scrollTo(0, 0);
   g.smallRefs = small.length;
+  g.smallRefsEx = small.slice(0, 3);
   const used = new Set();
   for (const el of document.querySelectorAll('body, body *')) {
     const cs = getComputedStyle(el);
@@ -142,7 +152,14 @@ async function gateInBrowser([weights, tokens]) {
     for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (hit(c[i], c[j])) n++;
     return n;
   }, 0);
-  g.tileOverflowBad = [...document.querySelectorAll('.figs .fig-v, .figs .fig-l, .figs .fig-s')].filter((el) => el.scrollWidth > el.clientWidth + 1).length;
+  // 타일 글자 잘림: 글자(텍스트 줄 상자)가 칸의 내용 상자 밖으로 나간 것. 2026-12-01부터 scrollWidth 대신 글자 상자로 잰다 —
+  // 인용 번호의 보이지 않는 누를 영역(::after, 칸 경계에서 overflow-x:clip으로 잘림)이 scrollWidth에는 잡혀 글자 잘림으로 오인되기 때문
+  g.tileOverflowBad = [...document.querySelectorAll('.figs .fig-v, .figs .fig-l, .figs .fig-s')].filter((el) => {
+    const b = el.getBoundingClientRect(), cs = getComputedStyle(el), l = b.left + parseFloat(cs.paddingLeft) - 1, r = b.right - parseFloat(cs.paddingRight) + 1;
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (tw.nextNode()) { if (tw.currentNode.parentElement.closest('.tip')) continue; const rg = document.createRange(); rg.selectNodeContents(tw.currentNode); for (const q of rg.getClientRects()) if (q.width && (q.left < l || q.right > r)) return true; }
+    return el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'clip';
+  }).length;
   return g;
 }
 
@@ -274,6 +291,55 @@ async function tabAnchorScroll(browser, homePath, viewport) {
   return { topics, repos, diff: Math.abs(topics.y - repos.y) };
 }
 
+// 인용 번호(WebKit 390·834·1280, 2026-12-01): 보이는 배지 크기(글자 대비), 누를 영역(터치 44·마우스 28 목표), 넓힌 영역 안에서 다른 번호가 더 가까운데
+// 이 번호가 잡히거나 이 번호가 더 가까운데 다른 번호가 잡히는 점(엉뚱한 번호), 번호가 있는 글 덩어리의 줄 간격이 벌어진 곳, 가로 넘침
+async function citeHit(wk, paths) {
+  const out = {};
+  for (const w of [390, 834, 1280]) {
+    const ctx = await wk.newContext(DEV[w]), pg = await ctx.newPage(), agg = { refs: 0, wrong: [], badgeMax: 0, ratioMax: 0, hitMin: 1e9, hitMinSolo: 1e9, widen: [], overflow: 0, hit: 0 };
+    for (const path of paths) {
+      await pg.goto(base + path, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready);
+      const r = await pg.evaluate(() => {
+        document.head.appendChild(document.createElement('style')).textContent = '.tip{display:none!important}';
+        const refs = [...document.querySelectorAll('a.ref')].filter((a) => a.getClientRects().length), o = { refs: refs.length, wrong: [], badgeMax: 0, ratioMax: 0, hitMin: 1e9, hitMinSolo: 1e9, widen: [] };
+        o.hit = refs[0] ? parseFloat(getComputedStyle(refs[0]).getPropertyValue('--hit')) : 0;
+        const at = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest('a.ref'); };
+        // 어느 번호가 맞는가: 줄이 다르면 세로로 가까운 번호(그 줄), 같은 줄이면 가로로 가까운 번호(배지 상자까지 거리). 2px 안쪽 차이는 경계로 본다
+        const closer = (q, o, x, y) => { const vy = Math.abs(y - (q.top + q.bottom) / 2) - Math.abs(y - (o.top + o.bottom) / 2);
+          if (Math.abs((q.top + q.bottom) / 2 - (o.top + o.bottom) / 2) > 4) return vy < -2;
+          return Math.max(q.left - x, 0, x - q.right) < Math.max(o.left - x, 0, x - o.right) - 2; };
+        for (const a of refs) {
+          a.scrollIntoView({ block: 'center' });
+          const s = a.firstElementChild.getBoundingClientRect(), cx = s.left + s.width / 2, cy = s.top + s.height / 2, host = a.closest('.cite').parentElement;
+          o.badgeMax = Math.max(o.badgeMax, s.height); o.ratioMax = Math.max(o.ratioMax, s.height / parseFloat(getComputedStyle(host).fontSize));
+          const reach = (dx, dy) => { let k = 0; while (k < 40 && at(cx + dx * (k + 1), cy + dy * (k + 1)) === a) k++; return k; };
+          const cell = a.closest('.fig-l, .ev-t');   // 칸: 수치 줄의 라벨 열, 사건 흐름의 글 열. 칸 경계 바로 밖(2px)은 그 번호가 아니어야 한다
+          if (cell) { const c = cell.getBoundingClientRect(); for (const x of [c.left - 2, c.right + 2]) if (at(x, cy) === a) o.outCell = (o.outCell || 0) + 1; }
+          const W = reach(-1, 0) + reach(1, 0) + 1, H = reach(0, -1) + reach(0, 1) + 1, solo = !a.closest('.cite+.cite, .cite:has(+.cite)') && !cell;   // 칸 안 번호는 칸 경계에서 잘릴 수 있어 24 이상만 본다
+          o.hitMin = Math.min(o.hitMin, W, H); if (solo) o.hitMinSolo = Math.min(o.hitMinSolo, W);
+          for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+            const x = cx - o.hit / 2 + 1 + (o.hit - 2) * i / 8, y = cy - o.hit * .34 + 1 + (o.hit - 2) * j / 8, e = at(x, y);   // 영역 안쪽 점(경계 제외, 위 34%·아래 66%)
+            if (e && e !== a && closer(s, e.firstElementChild.getBoundingClientRect(), x, y)) o.wrong.push(a.textContent + '→' + e.textContent);
+          }
+        }
+        for (const p of document.querySelectorAll('.dp, .fig-l, .dg-s, .ev-t')) {
+          if (!p.querySelector('.ref')) continue;
+          const lh = parseFloat(getComputedStyle(p).lineHeight), tops = new Set(), tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          while (tw.nextNode()) { const n = tw.currentNode; if (n.parentElement.closest('.tip, .ref, .fig-s')) continue; const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width) tops.add(Math.round(q.top + scrollY)); }
+          const ts = [...tops].sort((x, y) => x - y); for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > 2 && ts[i] - ts[i - 1] > lh + 1.5) o.widen.push([p.className, lh, ts[i] - ts[i - 1]]);
+        }
+        o.overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        return o;
+      });
+      agg.outCell = (agg.outCell || 0) + (r.outCell || 0); agg.refs += r.refs; agg.wrong.push(...r.wrong); agg.widen.push(...r.widen); agg.overflow = Math.max(agg.overflow, r.overflow); agg.hit = r.hit || agg.hit;
+      agg.badgeMax = Math.max(agg.badgeMax, r.badgeMax); agg.ratioMax = Math.max(agg.ratioMax, r.ratioMax); agg.hitMin = Math.min(agg.hitMin, r.hitMin); agg.hitMinSolo = Math.min(agg.hitMinSolo, r.hitMinSolo);
+    }
+    agg.wrong = agg.wrong.slice(0, 5); agg.widen = agg.widen.slice(0, 5); agg.ratioMax = +agg.ratioMax.toFixed(2);
+    out[w] = agg; await ctx.close();
+  }
+  return out;
+}
+
 // ── 목록 위에 뜨는 종이(paper.js, WebKit 390·834·1280). 판정은 check_public.judge_paper ──
 // 탭은 좌표로 누른다(locator.tap은 누르기 전에 화면을 스크롤해 "전" scrollY를 틀어서). 끌기는 touches를 붙인 합성 이벤트(WebKit이 Touch 생성자를 막음)
 const DEV = { 390: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 834: { viewport: { width: 834, height: 1194 }, isMobile: true, hasTouch: true },
@@ -308,10 +374,14 @@ async function paperFlow(wk, home, topic, w) {
   await go(); r.home0 = await state(pg);
   // 1. 맨 위에서 열고 뒤로
   r.row = await pressRow(pg, w); r.open = await state(pg); r.openWide = r.open.overflow;
-  // 넓은 화면(종이가 화면보다 좁음): 종이를 스크롤해도 종이 바깥(양옆·아래 모서리)은 어둠막 + 뒤 목록 그대로
-  const bg = () => pg.evaluate(() => { const L = document.getElementById('list').getBoundingClientRect(), pts = [[6, 120], [6, innerHeight - 8], [innerWidth - 6, innerHeight - 8]];
-    return { y: Math.round(scrollY), scrim: pts.map(([x, y]) => (document.elementFromPoint(x, y) || {}).className === 'ov-s'), listCovers: L.top <= 0 && L.bottom >= innerHeight - 1 }; });
-  if (w !== 390) { r.bg = [await bg()]; for (const y of [600, 1e6]) { await pg.evaluate((y) => scrollTo(0, y), y); await sleep(200); r.bg.push(await bg()); } await pg.evaluate(() => scrollTo(0, 0)); await sleep(100); }
+  // 모든 폭(2026-12-01): 종이를 스크롤해도 뒤 목록은 제자리(얼린 목록의 화면 위치가 스크롤 0·600·끝에서 같음, 종이가 올라가 덮음).
+  // 넓은 화면(종이가 화면보다 좁음): 종이 바깥(양옆·아래 모서리)은 어둠막 + 뒤 목록. 폰(종이가 폭을 다 덮음): 스크롤 0에서 위 틈은 어둠막,
+  // 그리고 화면 아래 가장자리에 고정 요소(얼린 목록·어둠막)가 닿지 않음(아이폰 사파리 아래 막대가 종이색을 가져가는 조건)
+  const bg = () => pg.evaluate(() => { const Le = document.getElementById('list'), L = Le.getBoundingClientRect(), S = document.querySelector('.ov-s').getBoundingClientRect(), wide = innerWidth >= 600;
+    const pts = wide ? [[6, 120], [6, innerHeight - 8], [innerWidth - 6, innerHeight - 8]] : [[6, 20], [innerWidth - 6, 20]];
+    return { y: Math.round(scrollY), wide, listTop: Math.round(L.top), pos: getComputedStyle(Le).position, scrim: pts.map(([x, y]) => (document.elementFromPoint(x, y) || {}).className === 'ov-s'),
+      listCovers: L.top <= 0 && L.bottom >= innerHeight - 1, bottomFree: L.bottom < innerHeight - 40 && S.bottom < innerHeight - 40 }; });
+  r.bg = [await bg()]; for (const y of [600, 1e6]) { await pg.evaluate((y) => scrollTo(0, y), y); await sleep(200); r.bg.push(await bg()); } await pg.evaluate(() => scrollTo(0, 0)); await sleep(100);
   await pg.goBack(); await sleep(800); r.back = await state(pg);
   // 2. 스크롤한 뒤 열고 손으로 닫기(터치: 끌어내리기, PC: Esc)
   await pg.evaluate(() => scrollTo(0, 140)); await sleep(150); r.before = await state(pg);
@@ -324,9 +394,13 @@ async function paperFlow(wk, home, topic, w) {
   for (let i = 0; i < 2; i++) { if (!(await pg.$('.ov .pn-next'))) break; await pressSel(pg, w, '.ov .pn-next'); nexts.push(await state(pg)); }
   r.nexts = nexts;
   await pg.goBack(); await sleep(800); r.afterNextBack = await state(pg);
-  // 4. PC: 바깥 누르기·작은 × / 터치: 손잡이 탭으로는 안 닫힘
+  // 4. 모든 폭: 바깥(종이 위 틈·양옆) 누르기, Esc(아이패드·폰 키보드 포함)로 닫힘. PC: 작은 × / 터치: 손잡이 탭으로는 안 닫힘(일부러 다름)
   await pg.evaluate(() => scrollTo(0, 0)); await sleep(100); await pressRow(pg, w);
-  if (w === 1280) { await pg.mouse.click(16, 400); await sleep(800); r.outside = await state(pg); await pressRow(pg, w); await pressSel(pg, w, '.ov .x'); r.xClose = await state(pg); }
+  if (w === 1280) await pg.mouse.click(16, 400); else await pg.touchscreen.tap(w / 2, 24);
+  await sleep(800); r.outside = await state(pg);
+  await pressRow(pg, w); await pg.keyboard.press('Escape'); await sleep(800); r.escClose = await state(pg);
+  await pressRow(pg, w);
+  if (w === 1280) { await pressSel(pg, w, '.ov .x'); r.xClose = await state(pg); }
   else { await pressSel(pg, w, '.ov .grip'); r.gripTap = await state(pg); await pg.goBack(); await sleep(800); r.gripBack = await state(pg); }
   // 5. 뒤로 → 앞으로(다시 뜸) → 새로고침(온전한 상세)
   await pressRow(pg, w); await pg.goBack(); await sleep(800); await pg.goForward(); await sleep(1200); r.forward = await state(pg);
@@ -337,6 +411,12 @@ async function paperFlow(wk, home, topic, w) {
   r.sheetOpen = await pg.evaluate(() => document.getElementById('weeks').matches(':popover-open'));
   if (w === 1280) { await pg.keyboard.press('Escape'); await sleep(450); } else { await fire(pg, 'touchstart', 200, 700, '#weeks'); for (let i = 1; i <= 8; i++) { await sleep(16); await fire(pg, 'touchmove', 200, 700 + 25 * i, '#weeks'); } await fire(pg, 'touchend', 200, 900, '#weeks'); await sleep(600); }
   r.sheetClosed = await pg.evaluate(() => ({ open: document.getElementById('weeks').matches(':popover-open'), y: Math.round(scrollY) }));
+  // 닫은 뒤 다시 열어도 아래에서 올라옴(인라인 transition:none이 남지 않음). 닫기(Esc·끌기)는 내려가는 전환을 거친 뒤 닫힘
+  await sleep(400); r.sheetStyle = await pg.evaluate(() => document.getElementById('weeks').style.cssText);
+  r.sheetReopen = await pg.evaluate(() => new Promise((res) => { const WK = document.getElementById('weeks'); WK.showPopover(); requestAnimationFrame(() => { const t = WK.getAnimations().map((a) => a.transitionProperty || a.animationName); res({ anim: t, open: WK.matches(':popover-open') }); }); }));
+  await sleep(450); await pg.keyboard.press('Escape');
+  r.sheetDown = await pg.evaluate(() => { const WK = document.getElementById('weeks'); return { stillOpen: WK.matches(':popover-open'), anim: WK.getAnimations().map((a) => a.transitionProperty) }; });
+  await sleep(700); r.sheetDownEnd = await pg.evaluate(() => document.getElementById('weeks').matches(':popover-open'));
   // 7. 상세 주소를 바로 열기: 온전한 문서, 닫으면(Esc) 그 주 목록의 그 행으로
   await pg.goto(base + topic, { waitUntil: 'networkidle' });
   r.direct = await pg.evaluate(() => ({ paper: !!document.querySelector('.topic-desk .paper .t-t'), back: document.querySelector('.back').getAttribute('href'), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
@@ -380,6 +460,7 @@ async function paperAll(wk, pages) {
   try {
     for (const w of [390, 834, 1280]) out.flows[w] = await paperFlow(b, home, topic, w);
     out.edge = await paperEdge(b, home);
+    out.cite = await citeHit(b, pages.filter((p) => p.topic).map((p) => p.path));
   } finally { await b.close(); }
   return out;
 }

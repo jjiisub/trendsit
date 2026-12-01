@@ -90,8 +90,8 @@ code.ic{font-family:inherit;font-size:.94em;background:var(--board);box-shadow:i
 /* 뜬 판은 행 뒤에 깔리는 판(::after = 손이 간 판, ::before = 닫힌 뒤 잠깐 앉는 판). 글자·행 높이는 그대로, 판만 뜨고 가라앉는다 */
 .row::before,.row::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--lift);box-shadow:var(--sh-2);opacity:0;pointer-events:none}
 .js #topics .row{-webkit-touch-callout:none}
-.home-desk .row:active::after{opacity:1;translate:0 -1px}
 @media (hover:hover){.home-desk .row:hover::after{opacity:.85;translate:0 -1px}}
+.home-desk .row:active::after{opacity:1;translate:0 -1px}   /* hover 뒤에 둔다: 마우스로 눌렀을 때도 hover(.85)와 구별되게 */
 .row.seat::before{opacity:1}
 @media (prefers-reduced-motion:no-preference){
   .row.seat::before{animation:seat 1.6s ease-out both}
@@ -115,12 +115,16 @@ code.ic{font-family:inherit;font-size:.94em;background:var(--board);box-shadow:i
 .wks .r{font-size:14px;color:var(--muted)}
 .wks .now{grid-column:1 / -1;font-size:13px;color:var(--accent)}
 .wks .wk-cur .w{font-weight:500}
+.wks a{margin:0 -8px;padding:6px 8px;border-radius:8px}
+.wks a:active{background:var(--press)}
+@media (hover:hover){.wks a:hover{background:var(--board)}}
 @media (prefers-reduced-motion:no-preference){
   .sheet{transition:translate .3s var(--ease),overlay .3s allow-discrete,display .3s allow-discrete;translate:0 100%}
   .sheet:popover-open{translate:0 0}
   @starting-style{.sheet:popover-open{translate:0 100%}}
   .sheet::backdrop{transition:background-color .3s,overlay .3s allow-discrete,display .3s allow-discrete;background:transparent}
   .sheet:popover-open::backdrop{background:var(--scrim)}
+  .sheet.going::backdrop{background:transparent}   /* paper.js가 내리는 동안 어둠도 함께 걷힘 */
   @starting-style{.sheet:popover-open::backdrop{background:transparent}}
 }
 @media (hover:hover) and (pointer:fine){
@@ -205,14 +209,25 @@ details[open]>summary .chev{rotate:225deg;translate:0 2px}
 .sec{padding-top:26px;scroll-margin-top:64px}
 .sec-t{font-size:19px;line-height:1.45}
 .dp{margin-top:10px;font-size:16.5px;line-height:1.75;color:var(--ink-2);text-wrap:pretty}
-/* 인용 번호: 누를 영역 44px, 보이는 칸은 그 안의 작은 테두리 칸 */
+/* 인용 번호: 보이는 배지는 글자에 맞춘 작은 테두리 칸(줄 높이를 벌리지 않음), 누를 영역은 보이지 않는 여백(::after)으로 44px.
+   배지가 늘 누를 영역 위에 있어 배지를 누르면 언제나 그 번호. 번호가 붙어 있으면 서로의 영역을 반씩 나눈다(앞 번호는 왼쪽으로, 뒤 번호는 오른쪽으로) */
 .cite{white-space:nowrap;scroll-margin-top:72px}
-.ref{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;margin:-8px 0 -8px -6px;
-  font-size:12.5px;line-height:1;color:var(--accent);text-decoration:none;vertical-align:middle;border-radius:8px;font-variant-numeric:tabular-nums}
-.ref::before{content:"";position:absolute;inset:8px 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line-2)}
-.cite+.cite .ref{margin-left:-10px}
-.ref:active::before{background:var(--press);box-shadow:var(--sh-in)}
-.ref>*{position:relative}
+.cite+.cite{margin-left:3px}
+.ref{--hit:44px;position:relative;display:inline-block;vertical-align:.12em;line-height:1;color:var(--accent);text-decoration:none;font-variant-numeric:tabular-nums;border-radius:4px}
+.ref>span{position:relative;z-index:1;display:inline-block;min-width:1.5em;padding:.2em .32em;font-size:max(10.5px,.66em);line-height:1.05;text-align:center;
+  border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-2)}
+/* 세로는 아래로 더 길게(위 34%·아래 66%): 위아래 줄에 번호가 겹쳐 있으면 뒤(아래) 번호가 위에 그려지므로, 위로 짧아야 경계가 두 번호 사이 가운데쯤에 온다 */
+.ref::after{content:"";position:absolute;left:50%;top:50%;width:var(--hit);height:var(--hit);margin:calc(var(--hit) * -.34) 0 0 calc(var(--hit) / -2)}
+.cite:has(+.cite)>.ref::after{left:auto;right:-1.5px;margin-left:0}
+.cite+.cite>.ref::after{left:-1.5px;margin-left:0}
+/* 셋이 붙으면 가운데 번호의 양옆 틈을 8px로(가운데 영역이 배지 + 틈 = 24px 이상) */
+.cite+.cite:has(+.cite),.cite+.cite:has(+.cite)+.cite{margin-left:8px}
+.cite:has(+.cite+.cite)>.ref::after{right:-4px}
+.cite+.cite:has(+.cite)>.ref::after{width:auto;left:-4px;right:-4px}
+.cite+.cite:has(+.cite)+.cite>.ref::after{left:-4px}
+.ref:active>span{background:var(--press);box-shadow:var(--sh-in)}
+.fig-l,.ev-t{overflow-x:clip}   /* 칸(수치 줄의 라벨 열·사건 흐름의 글 열) 끝의 번호: 누를 영역이 칸 밖으로 나가지 않게 가로만 자른다 */
+@media (hover:hover) and (pointer:fine){.ref{--hit:28px}}   /* 마우스: 정밀하니 28px(넓으면 글 위를 지나갈 때 툴팁이 엉뚱하게 뜬다) */
 /* 출처 툴팁: 마우스이고 CSS 앵커 위치를 지원할 때만. 0.15초 뒤 뜨고 0.6초 유지, 한 번에 하나. 터치·미지원은 번호를 누르면 출처 목록으로 */
 .tip{display:none}
 @supports (anchor-name:--a) and (position-try-fallbacks:flip-block){
@@ -252,7 +267,6 @@ details[open]>summary .chev{rotate:225deg;translate:0 2px}
 .dg-t{font-size:14.5px;font-weight:500;color:var(--ink);margin-bottom:8px}
 .dg-c{font-size:14px;color:var(--muted);margin:-4px 0 8px}
 .dg-s{margin-top:8px;font-size:13px;color:var(--muted)}
-.dg-s .ref{margin-top:-12px;margin-bottom:-12px}
 .bars{display:grid;gap:8px}
 .bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
 .bar-l{color:var(--ink-2)}
@@ -385,10 +399,10 @@ span.src-t{text-decoration:none}
 }
 
 /* ───────── 목록 위에 뜬 종이(같은 문서 안, 스크립트가 있을 때만 생김) ─────────
-   떠 있는 동안 뒤의 목록(#list)은 스크립트가 문서 맨 위 한 화면만 잘라 제자리에 얼리고, 종이(.ov)는 문서 흐름에 놓여 문서 스크롤이 곧 종이 스크롤이 된다
+   떠 있는 동안 뒤의 목록(#list)은 스크립트가 화면에 고정해 얼리고(폰은 앉아 있는 동안 위 틈만), 종이(.ov)는 문서 흐름에 놓여 문서 스크롤이 곧 종이 스크롤이 된다
    (아이폰 상태 막대 탭 = 종이 맨 위로, 읽는 동안 주소창 접힘). 바깥은 inert, 종이는 role=dialog */
 .ov{--gap:calc(72px + env(safe-area-inset-top));position:relative;z-index:20;display:block;padding-top:var(--gap)}
-.ov-s{position:absolute;left:0;right:0;top:0;height:100lvh;background:var(--scrim);opacity:0}
+.ov-s{position:fixed;left:0;right:0;top:0;height:100lvh;background:var(--scrim);opacity:0}   /* 뒤 목록과 함께 화면에 고정(폰에서 앉아 있는 동안 높이는 paper.js가 위 틈만큼) */
 html.up,html.up body{background:var(--lift)}   /* 종이가 뜬 동안 문서 바탕 = 종이색(아래 막대·당겨 늘어난 자리) */
 html.up #list{background:var(--floor)}
 .sh-in{position:relative;min-height:calc(100vh - var(--gap));max-width:1080px;margin:0 auto;background:var(--lift);border-radius:var(--r-3) var(--r-3) 0 0;
@@ -401,11 +415,8 @@ html.up #list{background:var(--floor)}
 @keyframes sk{to{opacity:.45}}
 /* 올라오는 동안만: 종이는 화면에 고정된 층. 아래는 보이는 화면 밖까지(아이폰 아래 막대 뒤로 뒤 목록이 비치지 않게) */
 .ov.fly{position:fixed;left:0;right:0;top:0;bottom:auto;height:calc(100lvh + 160px);overflow:hidden}
-.ov.fly .ov-s{height:100%}
 .ov.fly .sh-in{min-height:calc(100lvh + 160px - var(--gap))}
 @media (min-width:600px){
-  /* 종이가 화면보다 좁은 배치: 어둠막도 화면에 고정(뒤 목록은 paper.js가 fixed로 얼림). 종이를 스크롤해도 양옆 배경이 제자리 */
-  .ov-s{position:fixed;inset:0;height:auto}
   .ov{--gap:calc(64px + env(safe-area-inset-top));padding:var(--gap) var(--gut) 0}
   .ov .next{margin:12px 32px 0}
 }
