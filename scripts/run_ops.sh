@@ -31,8 +31,8 @@ else
     say "git 동기화 실패: 기존 코드로 계속"
     export TRENDSIT_PULL_FAILED=1
   fi
-  # 정확 동기화라 지정하지 않은 묶음을 지운다: 영상(video)과 임베딩 필터(embed) 둘 다
-  uv sync --extra video --extra embed >>"$log" 2>&1 || say "uv sync 실패: 기존 환경으로 계속"
+  # 정확 동기화라 지정하지 않은 묶음을 지운다: 영상(video), 임베딩 필터(embed), 알림(push), 관리 서버(admin) 모두
+  uv sync --extra video --extra embed --extra push --extra admin >>"$log" 2>&1 || say "uv sync 실패: 기존 환경으로 계속"
 fi
 say "ops $job 시작 ($(git rev-parse --short HEAD))"
 # exec: launchd의 SIGTERM이 ops까지 닿게(uv run은 신호를 자식에 전달함). 종료 코드와 단계 기록은 ops 로그·runs 행에 남음
