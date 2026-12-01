@@ -11,7 +11,7 @@ $('#stat').innerHTML = `<span class="${bad7 ? '' : 'ok'}"><a href="/admin/runs">
 const LABEL = { 'keywords.yaml': '키워드·제외어', 'sources.yaml': '소스', 'brief.yaml': '정렬·토픽 수', 'notify.yaml': '알림' };
 function pend(p) {
   $('#pend').innerHTML = p.length ? `<section class="pend" aria-labelledby="pd-h"><div class="bh"><h2 id="pd-h">적용 대기<span class="num">${p.length}</span></h2></div>
-    <ul class="pend-l">${p.slice(0, 6).map((x) => `<li><span class="w">${esc(LABEL[x.file] || x.file)} <span class="num">${esc(x.action)}</span></span><span class="e">${x.when === 'night' ? esc(when.nightly) + ' 수집부터' : esc(when.weekly) + ' 발행부터'}</span>
+    <ul class="pend-l">${p.slice(0, 6).map((x) => `<li><span class="w">${esc(LABEL[x.file] || x.file)} <span class="num">${esc(x.action)}</span></span><span class="e">${x.when === 'night' ? esc(when.nightly) + ' 실행부터' : esc(when.weekly) + ' 발행부터'}</span>
       <button class="btn sm" type="button" data-h="${esc(x.id)}">되돌리기</button></li>`).join('')}</ul></section>` : '';
 }
 $('#pend').addEventListener('click', async (e) => {
@@ -39,20 +39,20 @@ $('#flow').innerHTML = `
   <p class="st-n"><b class="num">${n(F.collected)}</b>건 수집</p><p class="st-s">글 ${F.text} · 영상 ${F.video} · 레포 ${F.repos}</p>
   ${bar([...top.map(([, v]) => [v, 'keep']), [rest, 'keep']])}
   <ul class="legend">${top.map(([s, v]) => li('keep', esc(s), v)).join('')}${rest ? li('keep', `기타 ${srcs.length - 3}곳`, rest) : ''}</ul>
-  <a class="st-go" href="/admin/sources"><span class="g">소스 관리</span><span class="v">글·영상 ${W.counts.sources_on} · 레포 ${W.counts.repos}</span><span class="chev" aria-hidden="true"></span></a>
+  <a class="st-go" href="/admin/sources"><span class="g">소스</span><span class="v">글·영상 ${W.counts.sources_on} · 레포 ${W.counts.repos}</span><span class="chev" aria-hidden="true"></span></a>
 </section>
 <div class="link" aria-hidden="true"></div>
 <section class="stage" aria-labelledby="s2"><h3 class="st-k" id="s2">내 기준으로 추리고</h3>
   <p class="st-n"><b class="num">${n(F.members)}</b>건 통과</p><p class="st-s">제외 ${n(out)}</p>
   ${bar([[F.members, 'keep'], [fa.kw || 0, ''], [fa.ex || 0, 'mid'], [(fa.rel || 0) + skip, 'lo']])}
   <ul class="legend">${li('keep', '통과', F.members)}${li('', '키워드 미일치', fa.kw || 0)}${li('mid', '제외어', fa.ex || 0)}${li('lo', '관련성 낮음·기타', (fa.rel || 0) + skip)}</ul>
-  <a class="st-go" href="/admin/rules"><span class="g">키워드 설정</span><span class="v">키워드 ${W.counts.keywords} · 제외어 ${W.counts.exclude}</span><span class="chev" aria-hidden="true"></span></a>
+  <a class="st-go" href="/admin/rules"><span class="g">키워드·제외어</span><span class="v">키워드 ${W.counts.keywords} · 제외어 ${W.counts.exclude}</span><span class="chev" aria-hidden="true"></span></a>
 </section>
 <div class="link" aria-hidden="true"></div>
 <section class="stage" aria-labelledby="s3"><h3 class="st-k" id="s3">한 묶음으로</h3>
   <p class="st-n"><b class="num">${F.published}</b>토픽</p><p class="st-s">묶음 ${n(F.clusters)} · 편집 후보 ${F.editor}</p>
   ${bar([[F.published, 'keep'], [notPicked, 'mid'], [below, 'lo']])}
-  <ul class="legend">${li('keep', '토픽', F.published)}${li('mid', '후보 중 미선정', notPicked)}${li('lo', '후보 밖', below)}</ul>
+  <ul class="legend">${li('keep', '토픽', F.published)}${li('mid', '편집 후보 · 미선정', notPicked)}${li('lo', '편집 후보 밖', below)}</ul>
   <a class="st-go" href="/admin/rules#r-h"><span class="g">정렬·토픽 수</span><span class="v">토픽 최대 ${W.topics.max} · ${W.topics.mode === 'weighted' ? '가중치 정렬' : '기본 정렬'}</span><span class="chev" aria-hidden="true"></span></a>
 </section>
 <div class="link" aria-hidden="true"></div>
@@ -60,7 +60,7 @@ $('#flow').innerHTML = `
   <p class="st-n"><b class="num">${pub ? md(pub) : '-'}</b>${pub ? hm(pub) : ''}</p><p class="st-s">${wk ? `발행 ${Math.round((wk.duration_sec || 0) / 60)}분 · $${(wk.cost_usd || 0).toFixed(2)}` : ''}</p>
   <ol class="wkr" aria-label="이번 주 진행">${days.map((d, i) => `<li class="${i === 6 ? 'arr' : i < doneN ? 'done' : ''}${doneN && i === doneN - 1 ? ' now' : ''}"><i></i>${d}</li>`).join('')}</ol>
   <p class="wk-k"><span><i></i>밤 실행 ${doneN}회</span><span><i class="a"></i>${esc(when.weekly)} 발행</span></p>
-  <a class="st-go" href="/admin/notify"><span class="g">알림 설정</span><span class="v">${W.push.devices ? `기기 ${W.push.devices}대` : '등록 기기 없음'}</span><span class="chev" aria-hidden="true"></span></a>
+  <a class="st-go" href="/admin/notify"><span class="g">알림</span><span class="v">${W.push.devices ? `등록 기기 ${W.push.devices}대` : '등록 기기 없음'}</span><span class="chev" aria-hidden="true"></span></a>
 </section>`;
 paint($('#flow'));
 })();

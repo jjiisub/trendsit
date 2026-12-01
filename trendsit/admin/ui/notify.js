@@ -37,7 +37,7 @@ async function register() {
     await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(N.vapid_key) });
-    await api(`${P}/api/subscribe`, { method: 'POST', body: { subscription: sub.toJSON(), label: ios ? 'iPhone' : '브라우저' } });
+    await api(`${P}/api/subscribe`, { method: 'POST', body: { subscription: sub.toJSON(), label: ios ? (standalone() ? 'iPhone 홈 화면 앱' : 'iPhone Safari') : (/Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Firefox\//.test(navigator.userAgent) ? 'Firefox' : /Safari\//.test(navigator.userAgent) ? 'Safari' : '브라우저') } });
     mine = await sid(sub.endpoint); toast('등록 완료'); load();
   } catch (err) { toast(`등록 실패: ${err.message}`); }
 }
@@ -61,7 +61,7 @@ async function load() {
   $('#rm-log').hidden = !removed.length;
   $('#rm-log').textContent = removed.length ? `만료로 정리 ${removed.length}건 · 최근 ${esc(removed[removed.length - 1].label || '기기')} ${ymd(removed[removed.length - 1].at)}` : '';
   $('#test').disabled = !subs.length;
-  $('#test-n').textContent = subs.length ? `${subs.length}대` : '';
+  $('#test-n').textContent = subs.length ? `등록 기기 ${subs.length}대` : '';
   drawMe(); draw();
 }
 $('#devs').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; b.disabled = true; unregister(b.dataset.rm, b.dataset.rm === mine); });
@@ -77,13 +77,13 @@ $('#test').addEventListener('click', async () => {
 });
 
 // ── 알림 항목
-const AL = [['on_publish', '브리핑 도착', '월요일 발행 완료 시'], ['on_nightly_failure', '실행 실패', '밤 실행 일부 실패·실패 시']];
+const AL = [['on_publish', '브리핑 도착', '월요일 발행 완료 시'], ['on_nightly_failure', '실행 실패', '밤 실행 실패 시']];
 const val = { on_publish: N.on_publish, on_nightly_failure: N.on_nightly_failure }, saved = { ...val };
 function draw() {
   const none = !subs.length;
   $('#al').innerHTML = AL.map(([k, l, h]) => `<li><div class="alr"><div><div class="n">${l}</div><div class="m">${none && !val[k] ? '기기 등록 후 사용 가능' : h}</div></div>
     <button class="sw" type="button" role="switch" data-k="${k}" aria-checked="${val[k]}" aria-label="${l}"${none && !val[k] ? ' disabled' : ''}><span class="t">${val[k] ? '사용' : '사용 안 함'}</span><i></i></button></div></li>`).join('');
-  $('#all-off').disabled = !AL.some(([k]) => val[k]);
+  $('#all-off').hidden = !AL.some(([k]) => val[k]);
   render?.();
 }
 $('#al').addEventListener('click', (e) => { const s = e.target.closest('.sw'); if (!s || s.disabled) return; val[s.dataset.k] = !val[s.dataset.k]; draw(); });

@@ -11,7 +11,7 @@ const srcs = D.sources.filter((s) => !s.fixed).map((s) => ({ ...s, on: s.enabled
 const PR = [['low', '낮음'], ['normal', '보통'], ['high', '높음']], PRN = Object.fromEntries(PR);
 const fixed = D.sources.filter((s) => s.fixed);
 const last = (s) => s.last_fetch ? `${s.last_fetch.day.slice(5).replace('-', '/')} ${s.last_fetch.status === 'ok' ? '정상' : '오류'}` : '';
-const cnt = (s) => s.week ? `${s.week.n}건${s.week.late ? ` (+늦게 ${s.week.late})` : ''} · 통과 ${s.week.pass}` : '0건';
+const cnt = (s) => s.week ? `${s.week.n}건${s.week.late ? ` · 발행 후 수집 ${s.week.late}` : ''} · 통과 ${s.week.pass}` : '0건';
 function draw() {
   $('#s-n').textContent = srcs.filter((s) => s.on).length;
   $('#srcs').innerHTML = srcs.map((s, i) => `<li class="${s.on !== s.saved || s.pr !== s.prSaved ? 'held' : ''}"><div class="srow${s.on ? '' : ' off'}"><div><div class="n">${esc(s.name)}</div>

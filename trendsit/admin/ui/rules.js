@@ -35,7 +35,7 @@ function drawK() {
     if (r.add) return `<li class="held"><div class="kw"><span class="kw-b"><span class="kw-n">${esc(r.nm)}</span><span class="kw-m">추가 예정</span></span>
       <button class="btn sm quiet" type="button" data-del="${r.j}">취소</button></div></li>`;
     const k = r.k, i = r.i, ch = k.on !== k.saved;
-    const meta = k.source === 'pending' ? '별칭 생성 대기' : `지난주 일치 ${k.st.matched}건${k.st.only ? ` · 단독 ${k.st.only}건` : ''}`;
+    const meta = k.source === 'pending' ? '별칭 생성 대기' : `지난주 일치 ${k.st.matched}건${k.st.only ? ` · 이 키워드만 일치 ${k.st.only}건` : ''}`;
     const al = k.st.aliasHits?.length ? `<details class="fold"><summary><span class="chev" aria-hidden="true"></span>별칭 ${k.aliases.length}개</summary>
         <ul class="al">${k.st.aliasHits.map(([a, c]) => `<li>${esc(a)}<span class="num">${c}</span></li>`).join('')}</ul></details>` : '';
     return `<li class="${open === i || ch ? 'held' : ''}"><div class="kw${k.on ? '' : ' off'}">
@@ -166,7 +166,7 @@ stepper($('#tc-p'), 1, (d) => { if (tc + d > T.hard_max) return; tc += d; estD()
 const list = () => {
   const l = [];
   added.forEach((nm) => l.push({ key: 'kw:' + nm, k: `키워드 '${nm}'`, v: '추가', when: 'night' }));
-  kws.filter((k) => k.on !== k.saved).forEach((k) => l.push({ key: 'kwon:' + k.id, k: `키워드 '${k.name}'`, v: k.on ? '사용' : '사용 안 함', e: !k.on && k.st.only ? `단독 일치 ${k.st.only}건 제외` : '', when: 'night' }));
+  kws.filter((k) => k.on !== k.saved).forEach((k) => l.push({ key: 'kwon:' + k.id, k: `키워드 '${k.name}'`, v: k.on ? '사용' : '사용 안 함', e: !k.on && k.st.only ? `이 키워드만 일치 ${k.st.only}건 제외` : '', when: 'night' }));
   exs.forEach((x) => { if (x.added && x.on) l.push({ key: 'exadd:' + x.w, k: `제외어 '${x.w}'`, v: '추가', when: 'night' });
     else if (!x.added && !x.on) l.push({ key: 'ex:' + x.w, k: `제외어 '${x.w}'`, v: '삭제', e: S.exclude[x.w] ? `지난주 기준 +${S.exclude[x.w]}건` : '', when: 'night' }); });
   if (moved()) l.push({ key: 'weights', k: '정렬 기준', v: KEYS.filter((k) => w[k] !== sw[k]).map((k) => `${NAME[k]} ${w[k]}`).join(', '), e: savedMode === 'weighted' ? '' : '기본 정렬 → 가중치 정렬', when: 'week' });

@@ -20,7 +20,7 @@ $('#runs').innerHTML = groups.map(({ rs }) => {
   const what = wk ? '주간 발행' : `밤 실행${r.mode === 'manual' ? '(수동)' : ''}`;
   const cost = rs.reduce((s, x) => s + (x.cost_usd || 0), 0), sec = rs.reduce((s, x) => s + (x.duration_sec || 0), 0);
   if (ok) {
-    const s = r.summary || {}, m = wk ? `토픽 ${s.topics ?? '-'}${dot}묶음 ${n(s.clusters ?? 0)}` : many ? `${rs.length}회${dot}수집 ${rs.reduce((a, x) => a + (x.summary?.collected || 0), 0)}` : `수집 ${s.collected ?? 0}${dot}통과 ${s.filter_keep ?? 0}${dot}요약 ${s.cards ?? 0}`;
+    const s = r.summary || {}, m = wk ? `토픽 ${s.topics ?? '-'}` : many ? `${rs.length}회${dot}수집 ${rs.reduce((a, x) => a + (x.summary?.collected || 0), 0)}` : `수집 ${s.collected ?? 0}${dot}통과 ${s.filter_keep ?? 0}${dot}요약 ${s.cards ?? 0}`;
     return `<li><div class="rr"><span class="w">${when}${dot}${what}</span><span class="s">${mins(sec)}${dot}$${cost.toFixed(2)}</span><span class="m">${m}</span></div></li>`;
   }
   return `<li><div class="rr bad"><span class="w">${when}${dot}${what}${many ? ` ${rs.length}회` : ''}<span class="st">${r.status === 'partial' ? '일부 실패' : r.status === 'stopped' ? '중단' : '실패'}</span></span><span class="s">${mins(sec)}</span>

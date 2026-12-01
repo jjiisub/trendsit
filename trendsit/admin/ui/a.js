@@ -24,9 +24,9 @@ function paint(root = document) {
   root.querySelectorAll('[data-l]').forEach((e) => { e.style.left = e.dataset.l + '%'; });
 }
 
-let WHEN = { night: '다음 수집부터', week: '다음 발행부터' }, when = null;
+let WHEN = { night: '다음 밤 실행부터', week: '다음 발행부터' }, when = null;
 async function loadWhen() {
-  try { const j = await api('notify'); when = j.when; WHEN = { night: `${when.nightly} 수집부터`, week: `${when.weekly} 발행부터` }; } catch { /* 문구만 일반형 */ }
+  try { const j = await api('notify'); when = j.when; WHEN = { night: `${when.nightly} 실행부터`, week: `${when.weekly} 발행부터` }; } catch { /* 문구만 일반형 */ }
   return when;
 }
 
@@ -70,7 +70,7 @@ function saveFlow({ list, onSave, sum = null, note = null }) {
     const ws = [...new Set(l.map((x) => x.when))];
     $('#sb-w').textContent = (sum && sum()) || ws.map((w) => WHEN[w]).join(', ') + ' 적용';
     $('#cf-l').innerHTML = l.map((x) => `<li><span class="k">${esc(x.k)}</span><span class="v">${esc(x.v)}</span>${x.e ? `<span class="e">${esc(x.e)}</span>` : ''}</li>`).join('');
-    $('#cf-w').innerHTML = ws.map((w) => w === 'night' ? `<b>${esc(when?.nightly || '다음 밤')}</b> 수집부터 적용`
+    $('#cf-w').innerHTML = ws.map((w) => w === 'night' ? `<b>${esc(when?.nightly || '다음 밤')}</b> 실행부터 적용`
       : `<b>${esc(when?.weekly || '다음 월요일')}</b> 발행부터 적용`).join('<br>');
     const nt = note && note(l); $('#cf-n').hidden = !nt; $('#cf-n').textContent = nt || '';
   };

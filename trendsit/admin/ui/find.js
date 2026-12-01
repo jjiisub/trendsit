@@ -15,8 +15,8 @@ const extra = new Map();   // 담은 조정(제외어 빼기, 키워드 더하�
 let sel = null, filt = 'all', showAll = false;
 const STAGE = { kw: 1, ex: 1, rel: 1, none: 1, late: 1, tier: 2, rank: 2, cand: 2, pub: 3 };
 const FL = { kw: '키워드 미일치', ex: '제외어', rel: '관련성 낮음', none: '판정 없음', late: '발행 후 수집', tier: '후보 밖', rank: '후보 밖', cand: '미선정', pub: '토픽' };
-const label = (o) => o.f === 'ex' ? `제외어 '${o.w}'` : o.f === 'rank' ? `${o.n}위` : o.f === 'tier' ? `${o.n[0]}~${o.n[1]}위` : o.f === 'cand' ? (o.n ? `${o.n}위 · 미선정` : '미선정') : FL[o.f];
-const FILT = [['all', '전체', () => true], ['s1', '기준에서 제외', (o) => STAGE[o.f] === 1], ['s2', '정렬에서 제외', (o) => STAGE[o.f] === 2], ['s3', '토픽', (o) => o.f === 'pub']];
+const label = (o) => o.f === 'ex' ? `제외어 '${o.w}'` : o.f === 'rank' ? `정렬 ${o.n}위` : o.f === 'tier' ? `정렬 ${o.n[0]}~${o.n[1]}위` : o.f === 'cand' ? (o.n ? `${o.n}위 · 미선정` : '미선정') : FL[o.f];
+const FILT = [['all', '전체', () => true], ['s1', '키워드 단계 제외', (o) => STAGE[o.f] === 1], ['s2', '편집 후보 밖', (o) => STAGE[o.f] === 2], ['s3', '토픽', (o) => o.f === 'pub']];
 $('#chips').innerHTML = FILT.map(([k, l, fn]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${k === filt}">${l}<span class="num">${IT.filter(fn).length}</span></button>`).join('');
 $('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; filt = b.dataset.f; showAll = false;
   document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.f === filt)); search(); });
