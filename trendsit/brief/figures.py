@@ -113,9 +113,19 @@ def check_figure(f: Figure, sec: Section, body: list[tuple[str, list[str]]], til
     else:
         errs += [f"V5 값 '{v}'가 인용 글자 그대로가 아님" for r in f.rows for v in r.values if v.strip() not in qs]
     errs += [f"V3 근거 {r}가 인용 단락의 근거 밖" for r in f.refs if r not in ok_refs]
-    if f.kind != "facts" and tiles and {v.strip() for r in f.rows for v in r.values} <= tiles:
+    vals = {v.strip() for r in f.rows for v in r.values}
+    if f.kind != "facts" and tiles and vals <= tiles:
         errs.append("V4 핵심 수치(head_tiles)와 같은 값만")
+    if f.kind not in ("facts", "date") and vals and all(any(v in c for c in _visual_cells(sec)) for v in vals):
+        errs.append("V4 그 절의 표·막대·타일과 같은 값만")
     return errs
+
+
+def _visual_cells(sec: Section) -> list[str]:
+    """그 절 visual(표·막대·타일)에 이미 찍힌 칸 글자들(같은 값을 그림으로 다시 그리지 않게)."""
+    out = [c for row in (sec.table.rows if sec.table else []) for c in row]
+    out += [str(it.value) for it in (sec.bars.items if sec.bars else [])]
+    return out + [t.value for t in sec.tiles]
 
 
 def check_glance(g: GlanceLine, body: list[tuple[str, list[str]]], tiles: set[str]) -> list[str]:

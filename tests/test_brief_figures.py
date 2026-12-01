@@ -96,6 +96,15 @@ def test_v4_shape_errors_are_dropped():
     assert [len(s.figures) for s in out.sections] == [0, 0, 0] and len(dropped) == 2
 
 
+def test_v4_same_values_as_section_table_are_dropped():
+    tbl = {"title": "표", "note": "", "columns": ["모델", "성공률", "비용"], "rows": [["GPT-6 Astra", "62.5%", "1.10달러"],
+                                                                           ["GPT-6.1 Sol", "61.4%", "0.19달러"]], "refs": ["it:1#s1"]}
+    p = TopicPage.model_validate({"head_tiles": [], "sections": [sec(P0, visual="table", table=tbl, figures=[compare()])],
+                                  "summary": "s", "title": "t", "log": "l", "attention": False})
+    out, dropped = fg.screen(p, 3, 4)
+    assert out.sections[0].figures == [] and "표·막대" in dropped[0]["errors"][0]
+
+
 def test_v5_value_not_verbatim_is_dropped():
     """'1.10달러'를 '$1.10'으로 바꾼 값(숫자는 같아 V2는 통과)을 V5가 잡는다."""
     rows = [{"label": "GPT-6 Astra", "values": ["62.5%", "$1.10"], "em": False},
