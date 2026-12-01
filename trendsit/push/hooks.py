@@ -42,7 +42,7 @@ def nightly_failed(cfg: Any, status: str, bad: list[dict[str, Any]], day: str) -
     try:
         p = cfg.push
         names = ", ".join(dict.fromkeys(str(s.get("name")) for s in bad)) or status
-        data = _send_mod.payload("TrendsIT 밤 실행 실패", f"{day} 실패 단계 {len(bad)}개: {names}", "/runs/", f"nightly-{day}")
+        data = _send_mod.payload("TrendsIT 밤 실행 실패", f"{day} 실패 단계 {len(bad)}개: {names}", "/admin/runs/", f"nightly-{day}")
     except Exception as e:  # noqa: BLE001
         print(f"알림 실패(무시): {type(e).__name__}"[:300], file=sys.stderr)
         return

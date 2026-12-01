@@ -1,6 +1,6 @@
 // 기준 설정: 키워드·제외어(+지난주 기준 미리보기), 정렬 기준(항목별 독립 가중치 + 정렬 미리보기), 토픽 수(+예상 시간·비용)
 (async () => {
-const { api, esc, $, n, motion, paint, saveFlow, toast, debounce, loadWhen, stepper } = window.ADM;
+const { api, esc, $, n, paint, saveFlow, toast, debounce, loadWhen, stepper } = window.ADM;
 const qs = new URLSearchParams(location.search);
 let K, S, R, T;
 try { [K, S, R, T] = await Promise.all([api('keywords'), api('keywords/stats'), api('rank'), api('topics'), loadWhen()]); }
@@ -127,8 +127,7 @@ $('#w-reset').addEventListener('click', () => { w = { ...sw }; updW(); render();
 $('#v-k').textContent = R.has_features ? `지난주 묶음 ${R.clusters.length}` : '';
 function preview2() {
   if (!RK) { $('#pv-s').innerHTML = '<span>정렬 데이터 없음</span>'; $('#pv').innerHTML = ''; return; }
-  const before = RK.rank(savedMode === 'weighted' ? sw : null), b = before.pos, r = RK.rank(moved() || savedMode === 'weighted' ? w : null), first = {};
-  if (motion) document.querySelectorAll('#pv li[data-id]').forEach((li) => { first[li.dataset.id] = li.getBoundingClientRect().top; });
+  const before = RK.rank(savedMode === 'weighted' ? sw : null), b = before.pos, r = RK.rank(moved() || savedMode === 'weighted' ? w : null);
   const show = (c, i) => c.id === hl || (b[c.id] <= CUT) !== (i + 1 <= CUT);
   const out = []; let grp = [];
   const flush = () => { if (grp.length) out.push(`<li class="grp"><span class="r num">${grp[0]}${grp.length > 1 ? '~' + grp[grp.length - 1] : ''}</span><span>그대로 ${grp.length}개</span></li>`); grp = []; };
@@ -146,8 +145,6 @@ function preview2() {
   const into = r.order.filter((c, i) => i < CUT && b[c.id] > CUT).length, pubs = RK.C.filter((c) => c.pub), kept = pubs.filter((c) => r.pos[c.id] <= CUT).length;
   $('#pv-s').innerHTML = !moved() ? `<span>변경 없음 · 지난주 토픽 ${pubs.filter((c) => b[c.id] <= CUT).length}/${pubs.length} 후보 포함</span>`
     : `<span>후보 변경 <b>+${into} / −${into}</b></span><span>지난주 토픽 <b>${kept}/${pubs.length}</b> 유지</span>`;
-  if (motion) document.querySelectorAll('#pv li[data-id]').forEach((li) => { const f = first[li.dataset.id]; if (f === undefined) return;
-    const dy = f - li.getBoundingClientRect().top; if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' }); });
 }
 
 // ── 토픽 수 → 예상 시간·비용·도착(최근 주간 발행의 토픽당 실측 × 개수)

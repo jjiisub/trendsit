@@ -126,19 +126,27 @@ def is_internal(href):
 
 def _check_markup_links(site, data, pages, files):
     """A7 페이지 존재, M-1 마크업, M-2 근거 id 노출, C-3 내부 링크, A5 링크 규칙. 계속 돌아도 되면 True."""
-    runs_pages = ["runs/index.html", *(f'runs/{w["week"]}/index.html' for w in data["run_weeks"]),
-                  *(f'runs/{r["week"]}/{r["id"]}/index.html' for r in data["runs"] if r["kind"] != "steps")]
-    missing = [p for p in ("index.html", "404.html", "week/index.html", "about/index.html", "sources/index.html", "keywords/index.html", *runs_pages) if not (site / p).exists()]
-    stale = (site / "runs" / "weeks").exists()
-    n_run_pages = len([f for f in files if f.relative_to(site).parts[0] == "runs"])
-    check("A7 페이지 존재: 홈, 404, 전체 주차, 소개, 소스, 키워드, 실행 기록(주차별·주마다 run 목록·run 1건마다, C-3), runs/weeks/ 없음",
-          not missing and not stale and n_run_pages == len(runs_pages), f"html {len(files)}개, 없는 것 {missing[:2]}, runs 쪽 {n_run_pages}/{len(runs_pages)}")
+    missing = [p for p in ("index.html", "404.html", "week/index.html", "about/index.html") if not (site / p).exists()]
+    check("A7 페이지 존재: 홈, 404, 전체 주차, 소개", not missing, f"html {len(files)}개, 없는 것 {missing[:2]}")
+    moved = [f for f in files if f.relative_to(site).parts[0] in ("runs", "sources", "keywords")]
+    not_stub = [page_url(site, f) for f in moved if f.name != "index.html" or len(f.relative_to(site).parts) != 2
+                or 'http-equiv="refresh" content="0; url=/"' not in f.read_text(encoding="utf-8")]
+    check("공개 사이트의 옛 관리 주소(/runs/·/sources/·/keywords/)는 /로 보내는 쪽 하나씩만(12/1 관리 영역으로 옮김)",
+          len(moved) == 3 and not not_stub, f"{len(moved)}쪽, 아닌 것 {not_stub[:2]}")
+    admin = site.parent / "site_admin"
+    if admin.is_dir():
+        runs_pages = ["runs/index.html", *(f'runs/{w["week"]}/index.html' for w in data["run_weeks"]),
+                      *(f'runs/{r["week"]}/{r["id"]}/index.html' for r in data["runs"] if r["kind"] != "steps")]
+        miss = [p for p in runs_pages if not (admin / p).exists()]
+        n_admin = len(list((admin / "runs").rglob("*.html"))) if (admin / "runs").is_dir() else 0
+        check("A7 관리 영역 실행 기록(site_admin/runs: 주차별·주마다 run 목록·run 1건마다, C-3), runs/weeks/ 없음",
+              not miss and not (admin / "runs" / "weeks").exists() and n_admin == len(runs_pages), f"없는 것 {miss[:2]}, {n_admin}/{len(runs_pages)}")
     broken = [f"{page_url(site, f)} 중첩 어긋남 {p.mismatch}" for f, p in pages.items() if p.mismatch or p.open]
     # 빌드가 만든 깨짐만: 엔티티가 태그로 쪼개짐(&#<span ..>x27</span>;). 데이터 원문 글자(<span, &amp;)는 &lt;span, &amp;amp;로 나가므로 걸리지 않음
     broken += [f"{page_url(site, f)} 엔티티가 태그로 쪼개짐" for f in pages if re.search(r"&#?\w*<", f.read_text(encoding="utf-8"))]
     check("M-1 마크업 무결성: 태그 중첩 어긋남 0, 엔티티가 태그로 쪼개진 곳 0", not broken, "; ".join(broken[:3]))
     leak = [page_url(site, f) for f, p in pages.items() if re.search(r"\[(?:it|og|vd|rp|sl):[\w./#@:-]+|#q\d+|#f\d+", f.read_text(encoding="utf-8"))
-            or ("/runs/" not in page_url(site, f) and re.search(r"(?<![\w/])(?:it|og|vd|rp|sl):\d", "".join(p.plain)))]
+            or ("/admin/runs/" not in page_url(site, f) and re.search(r"(?<![\w/])(?:it|og|vd|rp|sl):\d", "".join(p.plain)))]
     check("M-2 내부 근거 id([it:8#q2]·sl:·vd:·rp:#f·, 공개 쪽은 괄호 없는 it:3167도) 노출 0", not leak, "; ".join(leak[:3]))
     eq = [page_url(site, f) for f, p in pages.items() if "==" in "".join(p.plain)]
     check("M-3 짝 없는 형광 표시(==) 노출 0(코드 안 제외, U2-02)", not eq, "; ".join(eq[:3]))
@@ -260,6 +268,9 @@ def static_checks(site, data, pages):
     cp.check_public_links(check, site, pages, page_url)
     cp.check_about(check, site, pages, page_url)
     _check_s7a_runs(site, data, pages)
+    admin = site.parent / "site_admin"
+    if admin.is_dir():  # 실행 기록 쪽(관리 영역): 같은 S7a 검사를 그 폴더에
+        _check_s7a_runs(admin, data, {f: parse(f) for f in sorted(admin.rglob("*.html"))})
 
 
 def data_strings(data):
@@ -298,7 +309,7 @@ def find_playwright():
 
 def pick_pages(data):
     """측정할 페이지: 홈, 토픽 3(제목이 가장 긴 것, 출처 가장 많은 것, 출처 가장 적은 것) + 핵심 수치 1~4개·표·슬라이드·
-    영상 구간 토픽 각 1개(있으면, 5.9), 소스, 키워드, 실행 기록 1건. 첫 토픽은 종이(P-1)의 '바로 연 상세'에도 쓴다."""
+    영상 구간 토픽 각 1개(있으면, 5.9). 실행 기록은 관리 영역으로 옮겨(12/1) 여기서 재지 않는다. 첫 토픽은 종이(P-1)의 '바로 연 상세'에도 쓴다."""
     ts = data["topics"]
     chosen = []
     for key in (lambda t: len(t["title"]), lambda t: len(t["sources"]), lambda t: -len(t["sources"])):
@@ -318,16 +329,6 @@ def pick_pages(data):
     most = max(ts, key=lambda t: len(t["sources"]))
     pages = [{"name": "home", "path": "/"}]
     pages += [{"name": f'topic {t["id"]}', "path": f'/topic/{t["id"]}/', "topic": True, "longTopic": t is most} for t in chosen]
-    pages += [{"name": "sources", "path": "/sources/"}, {"name": "keywords", "path": "/keywords/"}, {"name": "runs", "path": "/runs/"}]
-    if data["runs"]:  # run 목록 1쪽(run이 가장 많은 주), weekly from cluster 1건(단계가 가장 많은 것), nightly 1건
-        busiest = max(data["run_weeks"], key=lambda w: sum(r["week"] == w["week"] for r in data["runs"]))
-        pages.append({"name": "run list", "path": f'/runs/{busiest["week"]}/'})
-    full = [r for r in data["runs"] if r["kind"] == "weekly" and r["label"] == "from cluster"]
-    night = [r for r in data["runs"] if r["kind"] == "nightly"]
-    for name, rs in (("run weekly", full), ("run nightly", night)):
-        if rs:
-            r = max(rs, key=lambda r: len(r["steps"]))
-            pages.append({"name": name, "path": f'/runs/{r["week"]}/{r["id"]}/'})
     return pages
 
 

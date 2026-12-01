@@ -150,6 +150,25 @@ def test_features_values():
     assert f[1].recency == 1.0 and f[2].recency == pytest.approx(1 / 7, abs=1e-4) and f[2].interest == 1.0
 
 
+def test_mentions_include_same_url_posts():
+    """원문 1 + 같은 원문을 링크한 커뮤니티 글 2 = 언급한 곳 3(지금 규칙의 묶기 점수는 이 값을 쓰지 않는다)."""
+    one = [sel.Candidate(1, "a", ["m1"], {"text": 1}, 3119, [], 9, sim=0.5)]
+    f0 = rank.features(one, MEMBERS, date(2026, 11, 29))[0]
+    f1 = rank.features(one, MEMBERS, date(2026, 11, 29), extra_sites={"m1": ["GeekNews", "Hacker News"]})[0]
+    assert f0.sources == pytest.approx(1 / 3) and f1.sources == 1.0 and f1.sites == ["A", "GeekNews", "Hacker News"]
+    assert f0.score == f1.score
+
+
+def test_same_as_sites_query(tmp_path):
+    db = DB(tmp_path / "t.db")
+    with db.conn:
+        db.conn.execute("INSERT INTO sources(id, channel, name) VALUES ('openai','text','OpenAI'),('geeknews','text','GeekNews')")
+        for iid, src in ((1, "openai"), (2, "geeknews")):
+            db.conn.execute("INSERT INTO items(id, source_id, channel, external_id, week) VALUES (?,?,'text',?,?)", (iid, src, f"e{iid}", WEEK))
+        db.conn.execute("INSERT INTO item_same_as(item_id, canonical_id, reason) VALUES (1,1,'x'),(2,1,'same_url:x')")
+    assert rank.same_as_sites(db.conn, WEEK) == {"it:1": ["GeekNews"]}
+
+
 def test_features_file_roundtrip(tmp_path):
     feats = rank.features(cands(), MEMBERS, date(2026, 11, 29))
     rank.save(WEEK, feats, {"limit": 20}, tmp_path)

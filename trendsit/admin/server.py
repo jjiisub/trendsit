@@ -37,7 +37,7 @@ PAGES = {"/admin/": ("home", "브리핑 관리"), "/admin/find": ("find", "글 �
 STATIC = {f: ("text/javascript; charset=utf-8" if f.endswith(".js") else "text/css; charset=utf-8")
           for f in ("a.js", "rank.js", "home.js", "find.js", "rules.js", "sources.js", "runs.js", "notify.js", "admin.css")}
 FONT_FILE = re.compile(r"^/admin/static/fonts/(Pretendard-(?:Regular|Medium)\.(?:core|rest)\.woff2)$")
-RUNS_DIR = config.ROOT / "site_admin" / "runs"
+RUNS_DIR = config.ROOT / "site_admin" / "runs"  # build.py가 site 옆에 만든다. TRENDSIT_ADMIN_RUNS_DIR로 바꿀 수 있음
 PUSH_PREFIX = "/admin/push"
 WRITE = {"POST", "PUT", "PATCH", "DELETE"}
 SEG = r"([A-Za-z0-9_-]{1,40})"  # 경로의 id 한 칸(디코딩 전 원문에서 본다: %2F·.. 같은 것은 여기서 걸러진다)
@@ -341,12 +341,13 @@ def build_settings(port: int, env: dict[str, str] | None = None) -> Settings:
 
     env = env if env is not None else dict(os.environ)
     origin = env.get("TRENDSIT_ADMIN_ORIGIN", DEFAULT_ORIGIN).rstrip("/")
+    runs_dir = Path(env["TRENDSIT_ADMIN_RUNS_DIR"]) if env.get("TRENDSIT_ADMIN_RUNS_DIR") else RUNS_DIR
     if auth.access_disabled(env):
         banner = "!" * 72
         print(f"{banner}\n!! 관리 서버: Access JWT 검증 꺼짐({auth.NO_ACCESS_ENV}=1). 로컬 개발·테스트 전용.\n"
               f"!! 이 상태로 터널에 붙이지 말 것.\n{banner}", file=sys.stderr)
         local = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
-        return Settings(None, {origin} | local, secure_cookie=False)
+        return Settings(None, {origin} | local, secure_cookie=False, runs_dir=runs_dir)
     s = auth.access_settings(env)
     if s is None:
         raise SystemExit("관리 서버 시작 거부: Access 설정 없음(TRENDSIT_ADMIN_ACCESS_TEAM·TRENDSIT_ADMIN_ACCESS_AUD "
@@ -355,7 +356,7 @@ def build_settings(port: int, env: dict[str, str] | None = None) -> Settings:
         verifier = auth.AccessVerifier(s)
     except ImportError as e:
         raise SystemExit("관리 서버 시작 거부: pyjwt[crypto]가 없음(uv sync --extra admin)") from e
-    return Settings(verifier, {origin})
+    return Settings(verifier, {origin}, runs_dir=runs_dir)
 
 
 def serve(port: int = DEFAULT_PORT, admin_dir: Path | None = None, db_path: Path | None = None,

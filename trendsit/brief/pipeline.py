@@ -91,7 +91,7 @@ def _rank_features(db: Any, week: str, pool: list[sel.Candidate], ev: WeekEviden
         prio = {names.get(s.id, s.name): s.priority for s in [*src.text, *src.video]}
     except Exception:  # noqa: BLE001 - 우선순위를 못 읽으면 모두 보통
         prio = {}
-    feats = rank.features(pool, ev.members, week_days(week)[1], prio)
+    feats = rank.features(pool, ev.members, week_days(week)[1], prio, rank.same_as_sites(db.conn, week))
     try:
         lexi = [f.cluster_id for f in rank.order(feats, "lexicographic", None)]
         rank.save(week, feats, {"limit": cfg.select.max_candidates, "lexicographic": lexi,

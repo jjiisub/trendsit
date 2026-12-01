@@ -5,7 +5,8 @@ mode weighted = 관리 화면에서 저장할 때만: 다섯 기준을 0~1로 �
 
 기준(0~1)
 - relevance 관련성: 구성원 관련성 등급의 최고(높음 1, 중간 0.5, 낮음 0)
-- sources 독립 출처: 구성원의 서로 다른 출처(사이트) 수, 3곳 이상 1
+- sources 언급한 곳 수: 구성원의 서로 다른 출처(사이트) 수 + 같은 원문 URL이라 구성원에서 빠진 글(item_same_as, 예:
+  원문을 링크한 GeekNews 글)의 출처. 3곳 이상 1. 지금 규칙(묶기 점수)은 이 값을 쓰지 않는다(가중치 정렬에서만)
 - interest 관심 유사도: (코사인 − 0.45) / 0.20, 0~1로 자름
 - recency 최신성: 1 − (주 마지막 날 − 가장 새 구성원 날짜) / 7일
 - priority 소스 우선순위: 구성원 소스 중 최고(높음 1, 보통 0.5, 낮음 0)
@@ -47,14 +48,26 @@ def _clamp(x: float) -> float:
     return max(0.0, min(1.0, x))
 
 
+def same_as_sites(conn: Any, week: str) -> dict[str, list[str]]:
+    """구성원 키(it:<기준 글>) → 같은 원문 URL이라 구성원에서 빠진 글들의 출처 이름(filter/dedupe.py item_same_as)."""
+    out: dict[str, list[str]] = {}
+    for r in conn.execute("SELECT s.canonical_id, COALESCE(src.name, i.source_id) AS site FROM item_same_as s "
+                          "JOIN items i ON i.id=s.item_id LEFT JOIN sources src ON src.id=i.source_id "
+                          "WHERE i.week=? AND s.item_id != s.canonical_id", (week,)):
+        out.setdefault(f"it:{r[0]}", []).append(r[1])
+    return out
+
+
 def features(cands: Sequence[Any], members: dict[str, Any], week_end: date,
-             priority_of: dict[str, str] | None = None) -> list[Features]:
-    """후보(select.Candidate) 전부의 특징. priority_of = 사이트 이름 → high/normal/low(없으면 보통)."""
-    priority_of = priority_of or {}
+             priority_of: dict[str, str] | None = None, extra_sites: dict[str, list[str]] | None = None) -> list[Features]:
+    """후보(select.Candidate) 전부의 특징. priority_of = 사이트 이름 → high/normal/low(없으면 보통).
+    extra_sites = same_as_sites()(언급한 곳 수에 더할 출처)."""
+    priority_of, extra_sites = priority_of or {}, extra_sites or {}
     out = []
     for c in cands:
         ms = [members[k] for k in c.members if k in members]
-        sites = sorted({str((m.source or {}).get("site") or m.channel) for m in ms if m.channel != "github"})
+        sites = sorted({str((m.source or {}).get("site") or m.channel) for m in ms if m.channel != "github"}
+                       | {s for k in c.members for s in extra_sites.get(k, [])})
         dates = sorted(str(d)[:10] for m in ms if (d := (m.source or {}).get("date")))
         latest = dates[-1] if dates else None
         rec = 0.0

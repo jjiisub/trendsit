@@ -25,7 +25,7 @@ from .api_common import EXAMPLES, ApiError, _bool, _obj, _text, _validation
 
 CRITERIA = [  # 화면 이름과 보조 글씨
     ["relevance", "관련성", "요약 단계의 관련성 등급"],
-    ["sources", "출처 수", "같은 소식을 다룬 사이트 수"],
+    ["sources", "언급한 곳 수", "같은 소식을 다룬 사이트 수(커뮤니티 포함)"],
     ["interest", "키워드 유사도", "키워드 설명과의 유사도"],
     ["recency", "최신성", "가장 최근 글 날짜"],
     ["priority", "소스 우선순위", "소스별 우선순위"],

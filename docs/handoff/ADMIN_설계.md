@@ -251,3 +251,20 @@ nightly가 시작할 때 쓴 덮어쓰기 파일들의 해시를 `runs.summary_j
 | 소스 덮어쓰기 `added: [...]` | `added_text`, `added_video`, `options`(유형별 설정), `tracked: {add, remove}` | 프로브 제안이 글·영상·추적 레포 세 모양 |
 | `sync_sources`가 꺼진 소스에 `enabled=0` | 그대로(이미 DB에 있는 행만, 다시 켜면 1). 영상 소스에도 `enabled`·`priority` 칸 추가 | 레인 S가 꺼진 새 유형은 DB에 올리지 않기로 한 것 유지 |
 | 적용 대기 = 마지막 nightly 해시 | 범위가 있는(days가 빈 것이 아닌) 마지막 nightly의 `config_overlay.hash`와 비교. 덮어쓰기가 없으면 기록하지 않음 | 주간 실행 앞의 범위 없는 nightly는 아무것도 적용하지 않음 |
+
+## 13. B단계에서 정한 것·바뀐 것 (12/1, 브랜치 `final-admin2`)
+
+| 항목 | 내용 |
+|---|---|
+| 화면 | 6개(`trendsit/admin/ui/`): 관리 홈(네 단계 흐름), 글 찾기, 기준 설정(키워드·제외어·정렬·토픽 수), 소스(사용·우선순위·시험 수집·등록), 실행 기록, 알림. 낱말·움직임 규칙은 DESIGN.md 4.6 |
+| 정렬 기본 | `select.rank.mode: lexicographic`(설정 모델 기본값, `config/brief.yaml`은 그대로). 덮어쓰기가 없으면 `select.top_candidates`가 지금의 `score_key` 정렬 그대로(회귀 테스트 `test_admin_b.py`) |
+| 가중치 정렬 | 관리 화면에서 저장할 때만 `data/admin/brief.yaml`에 `rank: {mode: weighted, weights}`. 가중치는 항목마다 독립(0~100), 저장값 그대로 두고 계산할 때 비율(÷합). 동점은 지금 규칙 순. 대체 계획(`fallback_plan`)도 같은 순서(`Candidate.rank_pos`) |
+| 언급한 곳 수 | `brief/rank.py features`: 구성원의 서로 다른 출처(사이트) + 같은 원문 URL이라 구성원에서 빠진 글(`item_same_as`, 예: 원문을 링크한 GeekNews 글)의 출처. 3곳 이상 1. 지금 규칙의 묶기 점수(`cluster.score`)는 채널 수·근거 수를 쓰고 이 값은 쓰지 않는다 → 새 셈법은 가중치 정렬에서만 |
+| 소스 우선순위 | 소스 화면에서 소스마다 낮음·보통·높음(`sources.yaml` 덮어쓰기 `priority`). 정렬 기준 "소스 우선순위" = 구성원 소스 중 최고(높음 1·보통 0.5·낮음 0). 영상 소스를 높음으로 두면 가중치 정렬에서 앞으로 |
+| 특징 파일 | weekly 선별 단계가 `data/admin/rank_features/<주>.json`(묶음 전체의 다섯 기준·지금 순서)을 남긴다. 지난 주차는 `trendsit admin features --week`(로컬 임베딩, LLM 없음) |
+| 관련성 판정 정의 | 키워드를 끄면 `relevance_v2.interests`·`extra_aliases`에서도 빠지고, 이름을 바꾸거나 더하면 판정 정의 = 시스템 정의(없으면 이름 문장), 뺀 별칭은 보강 별칭에서도 뺀다. 이미 판정한 글은 다시 묻지 않으므로 비용은 그대로 |
+| 토픽 수 | `data/admin/brief.yaml topics_max`(4~편집 후보 수). 예상 시간·비용 = 최근 주간 발행의 토픽당 실측 × 개수 |
+| 알림 | `data/admin/notify.yaml`(브리핑 도착·실행 실패). 등록 기기가 없으면 켤 수 없음. 기기별 마지막 발송 성공·실패, 만료(404·410) 자동 정리 기록(`push/store.py`) |
+| 실행 기록 이전 | `site_src/build.py`가 `site` 옆 `site_admin/runs`에 만들고(관리 서버가 `/admin/runs/…`로 냄), 공개 `site/`의 `/runs/`·`/sources/`·`/keywords/`는 `/`로 보내는 쪽 하나씩. 소스·키워드 v1 쪽은 관리 화면이 대신해 지움. `check.py` A7·S7a 검사를 두 폴더에 나눠 적용 |
+| 소스 건수 | 지난주(발행된 주) 글 중 주간 발행 시작 전까지 들어온 글 + "늦게 온 글" 따로 |
+| 화면 문구 | 짧은 명사형, 설명 문장 없음, 구현 사정은 문서에만(12/1 사용자 지적) |

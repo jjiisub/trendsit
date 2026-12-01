@@ -248,7 +248,9 @@ def test_f75_approx_week_home_note_and_no_week_stars_and_empty_notes(site):
     assert w39.count("주간 기록이 없어 월간 목록으로 대신한다") == 1 and "monthly-a" in w39
     assert "이번 주 별" not in w39  # 별 수가 없는 레포에는 "이번 주 별"이 없음
     assert "이 주는 트렌딩 기록이 없다" in (site / "week/2026-w41/index.html").read_text(encoding="utf-8")  # 레포 0개 주
-    assert not (site / "runs/weeks").exists() and (site / "runs/2026-w41/index.html").is_file()  # S7a: /runs/가 주차별 표(옛 /runs/weeks/ 없음)
+    adm = site.parent / "site_admin"  # 12/1: 실행 기록은 관리 영역(/admin/runs/), 공개 /runs/는 /로 보내는 쪽 하나
+    assert not (adm / "runs/weeks").exists() and (adm / "runs/2026-w41/index.html").is_file()
+    assert not (site / "runs/2026-w41").exists() and 'url=/"' in (site / "runs/index.html").read_text(encoding="utf-8")
 
 
 def test_f79_site_old_not_restored_when_input_invalid(tmp_path):
@@ -342,7 +344,7 @@ def test_f12_second_rename_failure_restores_old_site(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         b.build(FIXTURE, out)
     monkeypatch.undo()
-    assert tree_hash(out) == before and [p.name for p in tmp_path.iterdir()] == ["site"]
+    assert tree_hash(out) == before and sorted(p.name for p in tmp_path.iterdir()) == ["site", "site_admin"]
 
 
 # ---------- F25 엔티티 ----------
@@ -481,9 +483,10 @@ def test_f39_only_http_urls_become_links(tmp_path):
 
 # ---------- F29 실행 1건: 수치 한 줄 글 + 단계 목록(긴 표만 접힘, B2) ----------
 def test_f29_run_page_rails_and_steps_list(site):
-    d = dom(site, "runs/2026-w41/r41")
+    adm = site.parent / "site_admin"
+    d = dom(adm, "runs/2026-w41/r41")
     assert len(d.find("p", "flow")) == 2 and len(d.find("li", "st")) == 6  # 픽스처 r41: 수치 글 2줄(흐름·검수), 단계 6
-    html = (site / "runs/2026-w41/r41/index.html").read_text(encoding="utf-8")
+    html = (adm / "runs/2026-w41/r41/index.html").read_text(encoding="utf-8")
     assert html.count("<details") == html.count("<summary>") and html.count('<span class="check">확인 필요</span>') == 2 and "<h2>단계 6 " in html
     assert "묶음 <b>143</b>" in html and "발행 <b>3</b>" in html
 

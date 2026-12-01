@@ -1,64 +1,98 @@
-// 알림: 기기 등록(/admin/push/api/*), 알림 항목(PUT /admin/api/notify), 시험 알림
+// 알림: 이 기기 상태(등록됨·등록 안 됨·권한 차단·미지원), 등록 기기(해제·마지막 발송), 알림 항목, 시험 알림
 (async () => {
 const { api, esc, $, dot, saveFlow, toast, loadWhen } = window.ADM;
 const P = '/admin/push';
-let N, subs = [];
+let N, subs = [], removed = [], mine = null;   // mine = 이 기기 구독의 id(서버와 같은 sha256 앞 12자)
 try { [N] = await Promise.all([api('notify'), loadWhen()]); } catch (e) { $('#devs').innerHTML = `<li><p class="bp err">불러오기 실패: ${esc(e.message)}</p></li>`; return; }
 $('#nt-b').textContent = `${N.when.weeklyLabel} 브리핑`;
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const ios = /iPhone|iPad/.test(navigator.userAgent);
-if (!supported()) $('#d-note').textContent = ios && !standalone() ? 'iPhone: 홈 화면에 추가한 앱에서 등록' : '이 브라우저는 알림 미지원';
 const u8 = (b64) => { const s = (b64 + '==='.slice((b64.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/'); const r = atob(s); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
-
-async function loadDevs() {
-  try { subs = (await api(`${P}/api/subscriptions`)).subscriptions || []; } catch { subs = []; }
-  $('#d-n').textContent = subs.length;
-  $('#devs').innerHTML = subs.length ? subs.map((d) => `<li><div class="alr"><div><div class="n">${esc(d.label)}</div><div class="m">${esc(d.host)}${dot}${esc((d.created_at || '').slice(0, 10))}</div></div>
-    <button class="btn sm quiet" type="button" data-rm="${esc(d.id)}">삭제</button></div></li>`).join('') : '<li><p class="bp note pt2">등록 기기 없음</p></li>';
-  $('#test').disabled = !subs.length;
-  $('#test-n').textContent = subs.length ? `${subs.length}대` : '';
-  draw();
+const sid = async (ep) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+const ymd = (s) => (s || '').slice(0, 10).replace(/-/g, '.');
+async function browserSub() {
+  if (!supported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) return null;
+  return reg.pushManager.getSubscription();
 }
-$('#devs').addEventListener('click', async (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; b.disabled = true;
-  try { await api(`${P}/api/unsubscribe`, { method: 'POST', body: { id: b.dataset.rm } }); toast('삭제 완료'); } catch (err) { toast(`삭제 실패: ${err.message}`); }
-  loadDevs(); });
-$('#reg').addEventListener('click', async () => {
-  if (!supported()) { toast($('#d-note').textContent || '알림 미지원'); return; }
+
+// ── 이 기기
+async function drawMe() {
+  let st, acts = '';
+  if (!supported()) st = ios && !standalone() ? ['미지원', 'iPhone: 홈 화면 앱에서 등록'] : ['미지원', '이 브라우저는 알림 미지원'];
+  else if (Notification.permission === 'denied') st = ['권한 차단', '브라우저 설정에서 알림 허용 필요'];
+  else if (mine && subs.some((d) => d.id === mine)) { st = ['등록됨', '']; acts = '<button class="btn" type="button" id="me-off">이 기기 해제</button>'; }
+  else { st = ['등록 안 됨', '']; acts = '<button class="btn pri" type="button" id="reg">이 기기 등록</button>'; }
+  $('#me').innerHTML = `<b class="${st[0] === '등록됨' ? 'on' : ''}">${st[0]}</b>${st[1] ? `<span>${esc(st[1])}</span>` : ''}`;
+  $('#me-a').innerHTML = acts;
+  $('#reg')?.addEventListener('click', register);
+  $('#me-off')?.addEventListener('click', () => unregister(mine, true));
+}
+async function register() {
   if (!N.vapid_key) { toast('알림 키 없음'); return; }
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast('알림 권한 거부됨'); return; }
+    if (perm !== 'granted') { toast('알림 권한 거부'); drawMe(); return; }
     await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(N.vapid_key) });
     await api(`${P}/api/subscribe`, { method: 'POST', body: { subscription: sub.toJSON(), label: ios ? 'iPhone' : '브라우저' } });
-    toast('등록 완료'); loadDevs();
+    mine = await sid(sub.endpoint); toast('등록 완료'); load();
   } catch (err) { toast(`등록 실패: ${err.message}`); }
-});
+}
+async function unregister(id, here) {
+  try {
+    await api(`${P}/api/unsubscribe`, { method: 'POST', body: { id } });
+    if (here) { const s = await browserSub(); if (s) await s.unsubscribe(); mine = null; }
+    toast('해제 완료');
+  } catch (err) { toast(`해제 실패: ${err.message}`); }
+  load();
+}
+
+// ── 등록 기기
+async function load() {
+  try { const j = await api(`${P}/api/subscriptions`); subs = j.subscriptions || []; removed = j.removed || []; } catch { subs = []; }
+  try { const s = await browserSub(); mine = s ? await sid(s.endpoint) : null; } catch { mine = null; }
+  $('#d-n').textContent = subs.length;
+  $('#devs').innerHTML = subs.length ? subs.map((d) => `<li><div class="alr"><div><div class="n">${esc(d.label)}${d.id === mine ? ' <span class="me-tag">이 기기</span>' : ''}</div>
+    <div class="m">등록 ${ymd(d.created_at)}${dot}${d.last_ok_at ? `마지막 발송 ${ymd(d.last_ok_at)}` : '발송 기록 없음'}${d.last_error ? `${dot}실패 ${esc(d.last_error.why)}` : ''}</div></div>
+    <button class="btn sm quiet" type="button" data-rm="${esc(d.id)}">해제</button></div></li>`).join('') : '<li><p class="bp note pt2">등록 기기 없음</p></li>';
+  $('#rm-log').hidden = !removed.length;
+  $('#rm-log').textContent = removed.length ? `만료로 정리 ${removed.length}건 · 최근 ${esc(removed[removed.length - 1].label || '기기')} ${ymd(removed[removed.length - 1].at)}` : '';
+  $('#test').disabled = !subs.length;
+  $('#test-n').textContent = subs.length ? `${subs.length}대` : '';
+  drawMe(); draw();
+}
+$('#devs').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; b.disabled = true; unregister(b.dataset.rm, b.dataset.rm === mine); });
 $('#code').addEventListener('click', async () => {
   try { const j = await api(`${P}/api/code`, { method: 'POST', body: {} });
     $('#code-v').hidden = false; $('#code-v').textContent = `코드 ${j.code} · ${new Date(j.expires * 1000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}까지 · ${location.host}${P}/claim/`; }
   catch (err) { toast(`발급 실패: ${err.message}`); }
 });
 $('#test').addEventListener('click', async () => {
-  try { const j = await api(`${P}/api/test`, { method: 'POST', body: {} }); toast(j.sent ? `시험 알림 ${j.sent}대 발송` : `발송 실패 ${j.failed || 0}건`); } catch (err) { toast(`발송 실패: ${err.message}`); }
+  try { const j = await api(`${P}/api/test`, { method: 'POST', body: {} });
+    toast(j.sent ? `시험 알림 ${j.sent}대 발송${j.removed ? ` · 만료 ${j.removed}대 정리` : ''}` : `발송 실패${j.removed ? ` · 만료 ${j.removed}대 정리` : ''}`); load(); }
+  catch (err) { toast(`발송 실패: ${err.message}`); }
 });
 
-const AL = [['on_publish', '브리핑 발행', '월요일 발행 완료 시'], ['on_nightly_failure', '밤 실행 실패', '일부 실패·실패 시']];
+// ── 알림 항목
+const AL = [['on_publish', '브리핑 도착', '월요일 발행 완료 시'], ['on_nightly_failure', '실행 실패', '밤 실행 일부 실패·실패 시']];
 const val = { on_publish: N.on_publish, on_nightly_failure: N.on_nightly_failure }, saved = { ...val };
 function draw() {
   const none = !subs.length;
   $('#al').innerHTML = AL.map(([k, l, h]) => `<li><div class="alr"><div><div class="n">${l}</div><div class="m">${none && !val[k] ? '기기 등록 후 사용 가능' : h}</div></div>
     <button class="sw" type="button" role="switch" data-k="${k}" aria-checked="${val[k]}" aria-label="${l}"${none && !val[k] ? ' disabled' : ''}><span class="t">${val[k] ? '사용' : '사용 안 함'}</span><i></i></button></div></li>`).join('');
+  $('#all-off').disabled = !AL.some(([k]) => val[k]);
   render?.();
 }
 $('#al').addEventListener('click', (e) => { const s = e.target.closest('.sw'); if (!s || s.disabled) return; val[s.dataset.k] = !val[s.dataset.k]; draw(); });
+$('#all-off').addEventListener('click', () => { AL.forEach(([k]) => { val[k] = false; }); draw(); });
 const list = () => AL.filter(([k]) => saved[k] !== val[k]).map(([k, l]) => ({ key: 'push:' + k, k: `알림 '${l}'`, v: val[k] ? '사용' : '사용 안 함', when: 'night' }));
 let render = null;
 render = saveFlow({ list, onSave: async () => {
   const body = Object.fromEntries(AL.filter(([k]) => saved[k] !== val[k]).map(([k]) => [k, val[k]]));
   await api('notify', { method: 'PUT', body }); Object.assign(saved, val); draw();
 } });
-loadDevs();
+load();
 })();

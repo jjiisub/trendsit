@@ -45,7 +45,7 @@ def cmd_features(args: argparse.Namespace) -> int:
     src = config.load("sources.yaml")
     names = {r["id"]: r["name"] for r in db.conn.execute("SELECT id, name FROM sources")}
     prio = {names.get(s.id, s.name): s.priority for s in [*src.text, *src.video]}
-    feats = rank.features(pool, ev.members, week_days(args.week)[1], prio)
+    feats = rank.features(pool, ev.members, week_days(args.week)[1], prio, rank.same_as_sites(db.conn, args.week))
     lexi = [f.cluster_id for f in rank.order(feats, "lexicographic", None)]
     out = rank.save(args.week, feats, {"limit": cfg.select.max_candidates, "lexicographic": lexi, "backfill": True},
                     Path(args.out) if args.out else None)

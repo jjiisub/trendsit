@@ -1,4 +1,4 @@
-// 찾아서 조정하기: 지난주 글 찾기 → 흐름의 어디서 빠졌나 → 가장 작은 조정 → 담아서 저장
+// 글 찾기: 지난주 글 검색 → 제외 단계 → 추천 조정 → 적용 목록 → 저장
 (async () => {
 const { api, esc, $, n, dot, motion, saveFlow, toast, debounce, loadWhen } = window.ADM;
 const qs = new URLSearchParams(location.search);
@@ -43,7 +43,7 @@ const kwCount = debounce(async (name, el) => {
 }, 300);
 function why() {
   const box = $('#why-b'), o = IT[sel];
-  if (!o) { box.innerHTML = '<p class="note">글을 선택하면 제외 단계와 추천 조정 표시</p>'; return; }
+  if (!o) { box.innerHTML = '<p class="note">선택한 글 없음</p>'; return; }
   const at = STAGE[o.f], words = ['모으고', '내 기준으로 추리고', '한 묶음으로', '도착'];
   const here = { kw: '키워드 미일치', ex: `제외어 '${esc(o.w)}'`, rel: '관련성 낮음', none: '판정 없음', late: '발행 후 수집', tier: `${o.n?.[0]}~${o.n?.[1]}위`, rank: `${o.n}위`, cand: '미선정', pub: `토픽 ${o.p}` }[o.f];
   const stops = words.map((wd, i) => `<li class="${o.f === 'pub' ? 'ok' + (i === 3 ? ' pub' : '') : i < at ? 'ok' : i === at ? 'here' : ''}"><i></i><span>${wd}${i === at && o.f !== 'pub' ? `<b>${here}</b>` : ''}</span></li>`).join('');
