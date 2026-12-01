@@ -497,3 +497,13 @@ def test_long_middle_dot_group_can_break_after_dot():
     assert '<span class="nb">PDF·PowerPoint' not in long
     assert long.count("·<wbr>") == 3 and '<span class="nb">Excel에</span>' in long
     assert build.nb_tokens("글·영상·레포 401건").startswith('<span class="nb">글·영상·레포</span>')
+
+
+def test_checker_treats_wbr_as_void():
+    """줄바꿈 자리 <wbr>은 닫는 태그가 없는 요소다. 검사기가 이를 열린 태그로 세면 M-1이 멀쩡한 쪽을 실패로 본다(2026-12-01)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "site_src"))
+    import check
+
+    p = check.Page()
+    p.feed('<ul><li><span class="nb">a</span>·<wbr><span class="nb">b</span></li></ul>')
+    assert p.mismatch == 0 and not p.open

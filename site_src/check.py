@@ -28,7 +28,7 @@ BANNED = re.compile(r"Traceback|/Users/|(?<![A-Za-z0-9_])data/|\.py:|Bearer|loca
 STATE_WORDS = {"정상", "일부 실패", "실패", "건너뜀", "중단", "실행 중", "발행됨", "끝 기록 없음", "꺼짐"}
 INTERNAL_WORDS = ("weeks.published_at", ".yaml", "attention", "exit≠0", "current", "check_topics", "code_rejects")
 MAX_SITE_JSON = 3 * 1024 * 1024  # C-6
-VOID = {"meta", "link", "br", "img", "input", "hr", "source", "col"}
+VOID = {"meta", "link", "br", "wbr", "img", "input", "hr", "source", "col"}
 results = []
 
 
