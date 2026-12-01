@@ -251,3 +251,17 @@ def test_hidden_topic_page_only(tmp_path):
 
 def test_no_hidden_field_no_noindex(sites):
     assert not any("noindex" in p.read_text(encoding="utf-8") for p in sites["base"].rglob("*.html"))
+
+
+def test_check_detail_figs_catches_unsorted_bars_and_repeated_segments(tmp_path):
+    import check_public as cp
+
+    def run(html):
+        (tmp_path / "topic" / "x").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "topic" / "x" / "index.html").write_text(html, encoding="utf-8")
+        res = []
+        cp.check_detail_figs(lambda n, ok, d="": res.append(ok), tmp_path, {"topics": [{"id": "x"}]}, lambda s, f: str(f))
+        return res[0]
+    bar = '<figure class="dg dg-bars"><li class="fg-rk"><span class="fg-rk-v num">{}</span></li><li class="fg-rk"><span class="fg-rk-v num">{}</span></li></figure>'
+    vs = '<a class="vs-a" href="u&amp;t=110s"></a>'
+    assert run(bar.format("9%", "3%")) and not run(bar.format("3%", "9%")) and not run(vs + vs)

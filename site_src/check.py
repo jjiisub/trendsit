@@ -269,6 +269,7 @@ def static_checks(site, data, pages):
     cp.check_scripts(check, site, pages, (SRC / "paper.js").read_text(encoding="utf-8"), page_url, (SRC / "landing.js").read_text(encoding="utf-8"))
     cp.check_public_links(check, site, pages, page_url)
     cp.check_about(check, site, pages, page_url)
+    cp.check_detail_figs(check, site, data, page_url)
     _check_s7a_runs(site, data, pages)
     admin = site.parent / "site_admin"
     if admin.is_dir():  # 실행 기록 쪽(관리 영역): 같은 S7a 검사를 그 폴더에

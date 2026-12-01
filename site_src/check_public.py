@@ -232,3 +232,19 @@ def judge_about(check, out):
     bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
     check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음",
           bool(mo) and not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 튐 {r['pileJump']}·띠 {r['beamY']}·최대 걸음 {r['bundleWorst']}" for k, r in mo.items()))
+
+
+def check_detail_figs(check, site, data, page_url):
+    """상세 본문 1단계(2026-12-02): 막대는 값 큰 순서(전후 쌍 = 기준 막대가 있는 묶음은 원래 순서), 영상 구간은 한 쪽에서 한 번만."""
+    unsorted, dup = [], []
+    for t in data["topics"]:
+        f = site / "topic" / t["id"] / "index.html"
+        raw = f.read_text(encoding="utf-8")
+        for fig in re.findall(r'<figure class="dg (?:dg-bars|fg-rank)">.*?</figure>', raw, re.S):
+            vals = [float(m) for m in re.findall(r'fg-rk-v num">[^<\d-]*(-?\d+(?:\.\d+)?)', fig.replace(",", ""))]
+            if 'class="fg-rk base' not in fig and 'class="fg-rk em base' not in fig and vals != sorted(vals, reverse=True):
+                unsorted.append(f"{page_url(site, f)} {vals}")
+        secs = re.findall(r'class="vs-a[^"]*" href="[^"]*&amp;t=(\d+)s"', raw)
+        if len(secs) != len(set(secs)):
+            dup.append(page_url(site, f))
+    check("A9 상세 막대 값 큰 순서(전후 쌍 제외)·영상 구간 쪽마다 한 번(2026-12-02)", not unsorted and not dup, "; ".join((unsorted + dup)[:3]))
