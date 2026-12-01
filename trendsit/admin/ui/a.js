@@ -87,9 +87,23 @@ function saveFlow({ list, onSave, sum = null, note = null }) {
   document.body.append(sh);
   drag(sh);
   let saved = false;
+  // 막대가 처음 나타날 때 방금 누른 조작이 막대 밑에 깔리면 그만큼 올림(− / + 연타가 "저장"을 누르지 않게)
+  let hit = null;
+  addEventListener('pointerdown', (e) => { const t = e.target.closest?.('button, [role=slider], input, a'); hit = t && !bar.contains(t) ? { r: t.getBoundingClientRect(), at: Date.now() } : null; }, true);
+  const unhide = () => {
+    const r = hit && Date.now() - hit.at < 1500 ? hit.r : document.activeElement && !bar.contains(document.activeElement) && document.activeElement !== document.body ? document.activeElement.getBoundingClientRect() : null;
+    const top = bar.firstElementChild.getBoundingClientRect().top;
+    if (r && r.bottom > top - 8 && r.top < innerHeight) scrollBy(0, r.bottom - top + 16);
+    guard = Date.now() + 700;
+  };
+  // 나타난 직후 같은 자리 연타는 저장으로 받지 않음(손가락은 그대로라 올린 단추 대신 막대를 누름)
+  let guard = 0;
+  bar.addEventListener('pointerdown', () => { if (Date.now() < guard) guard = Date.now() + 400; }, true);
+  bar.addEventListener('click', (e) => { if (Date.now() < guard) { e.preventDefault(); e.stopPropagation(); } }, true);
   const render = () => {
-    const l = list();
+    const l = list(), was = bar.hidden;
     bar.hidden = !l.length; document.body.classList.toggle('has-bar', !!l.length);
+    if (was && !bar.hidden) unhide();
     $('#sb-c').textContent = `변경 ${l.length}건`;
     const ws = [...new Set(l.map((x) => x.when))];
     $('#sb-w').textContent = (sum && sum()) || ws.map((w) => WHEN[w]).join(', ') + ' 적용';

@@ -40,7 +40,7 @@ function drawK() {
         <ul class="al">${k.st.aliasHits.map(([a, c]) => `<li>${esc(a)}<span class="num">${c}</span></li>`).join('')}</ul></details>` : '';
     return `<li class="${open === i || ch ? 'held' : ''}"><div class="kw${k.on ? '' : ' off'}">
       <button class="kw-b" type="button" data-o="${i}" aria-expanded="${open === i}"><span class="kw-n">${esc(k.name)}</span><span class="kw-m">${meta}</span></button>
-      <button class="sw" type="button" role="switch" data-i="${i}" aria-checked="${k.on}" aria-label="${esc(k.name)} ${k.on ? '켜짐' : '꺼짐'}"><span class="t">${k.on ? '켜짐' : '꺼짐'}</span><i></i></button>
+      <button class="sw" type="button" role="switch" data-i="${i}" aria-checked="${k.on}" aria-label="${esc(k.name)}"><span class="t">${k.on ? '사용' : '사용 안 함'}</span><i></i></button>
       <div class="kw-x" ${open === i ? '' : 'hidden'}>${k.note ? `<p class="note">${esc(k.note)}</p>` : ''}${al}</div></div></li>`;
   }).join(''); });
   $('#e-n').textContent = exs.filter((e) => e.on).length;

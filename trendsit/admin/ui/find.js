@@ -86,7 +86,7 @@ function why() {
   else sug = `<div class="sug on"><span class="k">포함됨 · ${o.p}번째 토픽</span></div>`;
   box.innerHTML = `<ol class="stops" aria-label="${words[Math.min(at, 3)]}에서 ${o.f === 'pub' ? '도착' : '멈춤'}">${stops}</ol><p class="why-t">${esc(o.t)}</p><p class="why-l">${line}</p>${sug}`;
   $('#w-add')?.addEventListener('click', () => { if (extra.has('weights')) extra.delete('weights'); else { const s = box._s;
-    extra.set('weights', { k: '정렬 기준', v: RK.KEYS.filter((k) => s.w[k] !== w[k]).map((k) => `${NAME[k]} ${s.w[k]}`).join(', '), e: savedMode !== 'weighted' ? '기본 정렬 → 가중치 정렬' : '', when: 'week', w: s.w }); }
+    extra.set('weights', { k: '정렬 기준', v: RK.KEYS.filter((k) => s.w[k] !== w[k]).map((k) => `${NAME[k]} ${s.w[k]}`).join(', '), e: savedMode !== 'weighted' ? '정렬 기본값 → 직접 설정' : '', when: 'week', w: s.w }); }
     why(); render(); });
   $('#ex-tg')?.addEventListener('click', (e) => { const word = e.currentTarget.dataset.w, k = 'ex:' + word; extra.has(k) ? extra.delete(k)
     : extra.set(k, { k: `제외어 '${word}'`, v: '삭제', e: `지난주 기준 +${e.currentTarget.dataset.c}건`, when: 'night', word }); why(); render(); });
