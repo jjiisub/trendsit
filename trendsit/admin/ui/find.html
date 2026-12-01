@@ -1,0 +1,28 @@
+{{HEAD}}
+<script nonce="{{NONCE}}" src="/admin/static/rank.js"></script>
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="back" href="/admin/"><span class="arr" aria-hidden="true"></span>관리</a><span class="crumb">trends<span class="wm-dot">:</span>IT</span></div></header>
+<main class="desk sub-desk">
+  <div class="ah">
+    <h1 class="ah-t">글 찾기</h1>
+  </div>
+  <div class="cols">
+    <div class="side">
+      <section class="bd mt0" aria-labelledby="f-h">
+        <div class="bh"><h2 id="f-h">지난주 글</h2><span class="k" id="f-k"></span></div>
+        <div class="bp"><label class="sr" for="q">제목으로 찾기</label><input class="inp" id="q" type="search" placeholder="제목 검색" autocomplete="off" enterkeyhint="search"></div>
+        <div class="chips" id="chips" role="group" aria-label="단계별 보기"></div>
+        <ul class="lst res" id="res" aria-live="polite"></ul>
+      </section>
+    </div>
+    <div>
+      <section class="bd" id="why" aria-labelledby="w-h">
+        <div class="bh"><h2 id="w-h">글 경로</h2></div>
+        <div class="bp" id="why-b"><p class="note">불러오는 중</p></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script nonce="{{NONCE}}" src="/admin/static/find.js"></script>
+</body></html>

@@ -173,6 +173,27 @@ def test_send_removes_404_410_keeps_others(pdir):
     assert "만료 제거 2건" in res.line() and "실패 1건" in res.line()
 
 
+def test_send_records_last_ok_failure_and_expired_log(pdir):
+    """관리 화면 알림: 기기별 마지막 발송 성공·실패, 만료 정리 기록(12/1)."""
+    st = Store()
+    for i, host in enumerate(["ok.example", "gone.example", "err.example"]):
+        st.add(sub(i, host), label=host.split(".")[0])
+    keyed(pdir)
+    codes = {"gone.example": 410, "err.example": 500}
+
+    def fake(**kw):
+        host = kw["subscription_info"]["endpoint"].split("/")[2]
+        if host in codes:
+            raise PushErr(codes[host])
+
+    send.send_all({"x": 1}, webpush=fake)
+    by = {s["label"]: s for s in st.list()}
+    assert by["ok"].get("last_ok_at") and "last_error" not in by["ok"]
+    assert by["err"]["last_error"]["why"] == "500" and "gone" not in by
+    log = st.removed_log()
+    assert [(x["label"], x["why"]) for x in log] == [("gone", "만료 410")]
+
+
 def test_send_never_raises(pdir):
     st = Store()
     assert send.send_all({"x": 1}, webpush=lambda **kw: 1 / 0).sent == 0  # 구독 없음 → 호출 없음

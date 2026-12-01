@@ -1,4 +1,4 @@
-# 관리 화면: 소스·키워드, 실행 기록 3쪽(S7a): /runs/ 주차별 표 → /runs/<주>/ 날 → run 표 → /runs/<주>/<run>/ 수치 한 줄 + 단계 목록(JS 0).
+# 실행 기록 3쪽(S7a, 12/1부터 관리 영역 /admin/runs/ 아래. 소스·키워드는 관리 화면 /admin/sources·/admin/rules가 대신): /admin/runs/ 주차별 표 → /admin/runs/<주>/ 날 → run 표 → /admin/runs/<주>/<run>/ 수치 한 줄 + 단계 목록(JS 0).
 # build.py가 render_all(b)로 부른다. b = build 모듈(page·esc·write·C 등 공용 도구를 인자로 받아 순환 import를 피함).
 # 화면에 나가는 이름은 아래 표시 이름 사전 한곳에서 고른다(B1, S7a D-10·D-11 변경). 긴 표는 <details>로 접는다(B2, S7a D-14 변경).
 import re
@@ -61,7 +61,7 @@ def cell_text(b, c):
 
 
 def run_path(r):
-    return f'/runs/{r["week"]}/{r["id"]}/'
+    return f'/admin/runs/{r["week"]}/{r["id"]}/'
 
 
 def dur_text(sec):
@@ -131,66 +131,20 @@ def table(b, heads, rows, nums=(), cls="stack2"):
     return f'<div class="dtable-wrap"><table class="dtable {cls}"><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
 
 
-def state(b, label, alert=False):
-    return f'<span class="state {"check" if alert else "quiet"}">{b.esc(label)}</span>'
-
-
-def render_sources(b):
-    wid = b.C.latest["id"]
-    rows, bad = [], 0
-    for s in sorted(b.C.d["sources"], key=lambda s: (b.CH_ORDER.index(s["channel"]), s["name"])):
-        last, wk = s.get("last"), s["weeks"].get(wid, {})
-        if not s["enabled"]:
-            st = state(b, "꺼짐")
-        elif last and last["status"] != "ok":
-            st, bad = state(b, b.STATUS_LABELS.get(last["status"], last["status"]), True), bad + 1
-        else:
-            st = state(b, "정상") + ('<span class="dim"> / 이 주 0건</span>' if not wk.get("collected") else "")  # U3-F-10
-        name = f'<a href="{b.esc(s["url"])}">{b.esc(s["name"])}</a>' if b.link(s.get("url")) else b.esc(s["name"])
-        lastc = "-" if not last else f'<span class="nb">{b.mdhm(last["at"])}</span>, 새 글 {last["count"]}건'
-        if s.get("last_error"):
-            lastc += f'<br><span class="dim">{b.esc(s["last_error"])}</span>'
-        rows.append([name, b.C.d["meta"]["channel_labels"][s["channel"]], st, wk.get("collected", 0), wk.get("used_in_topics", 0), lastc])
-    todo = (f'<p class="todo"><b>확인할 것</b> 마지막 수집이 정상이 아닌 소스 {bad}개</p>' if bad
-            else '<p class="meta allok">모든 소스의 마지막 수집 정상</p>')
-    n_on = sum(s["enabled"] for s in b.C.d["sources"])
-    lw = b.C.latest
-    return ops_page(b, "소스", "sources", "/sources/", f'켜진 소스 {n_on} {b.SEP} 전체 {len(b.C.d["sources"])} {b.SEP} 수집 수는 {b.esc(lw["label"])}(<span class="nb">{b.esc(lw["range"])}</span>) 기준',
-                    todo + table(b, ["이름", "채널", "상태", "이번 주 수집", "토픽에 쓰인 수", "마지막 수집"], rows, nums=(3, 4)))
-
-
-KEYWORD_TOPIC_LINKS_MAX = 5
-
-
-def render_keywords(b):
-    """최근 주부터(U3-F-14): 관련 토픽은 최근 토픽부터, 언급 수는 주 이름과 함께."""
-    kw = b.C.d["keywords"]
-    rows = []
-    for k in kw["items"]:
-        ids = sorted((i for i in k["topics"] if i in b.C.topics), key=lambda i: (b.C.topics[i]["week"], -b.C.topics[i].get("rank", 0)), reverse=True)
-        shown = ", ".join(f'<a href="{b.topic_path(b.C.topics[i])}">{b.title_html(b.C.topics[i]["title"])}</a>' for i in ids[:KEYWORD_TOPIC_LINKS_MAX])
-        extra = len(ids) - KEYWORD_TOPIC_LINKS_MAX
-        links = (shown + (f', 외 {extra}개' if extra > 0 else "")) if ids else "-"
-        ments = b.SEP.join(f'<span class="nb">{b.esc(b.C.weeks[w]["label"] if w in b.C.weeks else w)} {m}</span>' for w, m in reversed(list(zip(kw["weeks"], k["mentions"], strict=False))))
-        rows.append([b.esc(k["name"]), b.esc(", ".join(k["aliases"])) or "-", ments, links])
-    return ops_page(b, "키워드", "keywords", "/keywords/", f'관심 키워드 {len(rows)}개 {b.SEP} 언급 수와 관련 토픽은 최근 주부터',
-                    table(b, ["이름", "별칭", "최근 4주 언급 수", "관련 토픽"], rows))
-
-
-# ---------------------------------------------------------------- /runs/ 주차별 표
+# ---------------------------------------------------------------- /admin/runs/ 주차별 표
 def render_weeks(b):
     rows = []
     for rw in b.C.d["run_weeks"]:
         w = rw["weekly"]
         extra = ", ".join(x for x in (f'일부 단계 {w["partial"]}' if w["partial"] else "", f'토픽 다시 쓰기 {w["topic"]}' if w["topic"] else "") if x)
         weekly = str(w["total"]) + (f' <span class="dim">({extra})</span>' if extra else "")
-        rows.append([f'<a href="/runs/{rw["week"]}/">{b.esc(rw["label"])}</a>', f'<span class="nb">{b.esc(rw["range"])}</span>', f'{rw["nightly_days"]}/7', weekly,
+        rows.append([f'<a href="/admin/runs/{rw["week"]}/">{b.esc(rw["label"])}</a>', f'<span class="nb">{b.esc(rw["range"])}</span>', f'{rw["nightly_days"]}/7', weekly,
                      f'<span class="nb">{b.mdhm(rw["published_at"])}</span>' if rw["published_at"] else "-"])
-    return ops_page(b, "실행 기록", "runs", "/runs/", "매일 02:00 매일 분석, 월요일 07:00 주간 브리핑. 주차마다 날짜별 실행",
+    return ops_page(b, "실행 기록", "runs", "/admin/runs/", "매일 02:00 매일 분석, 월요일 07:00 주간 브리핑. 주차마다 날짜별 실행",
                     table(b, ["주차", "기간", "매일 분석", "주간 브리핑", "발행"], rows, nums=(2,)))
 
 
-# ---------------------------------------------------------------- /runs/<주>/
+# ---------------------------------------------------------------- /admin/runs/<주>/
 def result_text(b, r):
     """결과 열을 이름 붙은 글로(U3-F-03, 범례 없음)."""
     res, s = r["result"], r["summary"] or {}
@@ -259,18 +213,18 @@ def render_week(b, rw, idx):
     rws = b.C.d["run_weeks"]
     nav = []
     if idx + 1 < len(rws):
-        nav.append(f'<a href="/runs/{rws[idx + 1]["week"]}/">← {b.esc(rws[idx + 1]["label"])}</a>')
+        nav.append(f'<a href="/admin/runs/{rws[idx + 1]["week"]}/">← {b.esc(rws[idx + 1]["label"])}</a>')
     if idx:
-        nav.append(f'<a href="/runs/{rws[idx - 1]["week"]}/">{b.esc(rws[idx - 1]["label"])} →</a>')
+        nav.append(f'<a href="/admin/runs/{rws[idx - 1]["week"]}/">{b.esc(rws[idx - 1]["label"])} →</a>')
     total = sum(r["cost_usd"] or 0 for r in runs)
     meta = b.SEP.join([f'<span class="nb">{b.esc(rw["range"])}</span>', f'매일 분석 {rw["nightly_days"]}/7', f"이 주 비용 합계 {cost_text(total)}"])
-    inner = (f'<div class="ph"><p class="meta crumb"><a href="/runs/">실행 기록</a>{b.SEP}{b.esc(rw["label"])}</p><h1>{b.esc(rw["label"])}</h1><p class="meta">{meta}</p></div>'
+    inner = (f'<div class="ph"><p class="meta crumb"><a href="/admin/runs/">실행 기록</a>{b.SEP}{b.esc(rw["label"])}</p><h1>{b.esc(rw["label"])}</h1><p class="meta">{meta}</p></div>'
              f'<div class="rt-wrap"><table class="rt v1">{head}<tbody>{body}</tbody></table></div>'
              + (f'<nav class="wk-nav" aria-label="주 이동">{"".join(nav)}</nav>' if nav else ""))
-    return b.page(f'실행 기록 {rw["label"]} - TrendsIT', f'<main class="wrap ops">{inner}</main>', "runs", f'/runs/{rw["week"]}/')
+    return b.page(f'실행 기록 {rw["label"]} - TrendsIT', f'<main class="wrap ops">{inner}</main>', "runs", f'/admin/runs/{rw["week"]}/')
 
 
-# ---------------------------------------------------------------- /runs/<주>/<run>/
+# ---------------------------------------------------------------- /admin/runs/<주>/<run>/
 def flow_html(b, r):
     """수치 레일 대신 한 줄 글(U3-F-11): 묶음 → 후보 → 선정 → 토픽 → 발행 / 검수 요약. 값이 없는 칸은 뺀다."""
     s = r["summary"]
@@ -405,7 +359,7 @@ def render_run(b, r):
     b.C.cur_run = r["id"]
     rw = b.C.rws[r["week"]]
     title = run_title(b, r, rw)
-    crumb = b.SEP.join(['<a href="/runs/">실행 기록</a>', f'<a href="/runs/{r["week"]}/">{b.esc(rw["label"])}</a>', KIND.get(r["kind"], r["kind"])])
+    crumb = b.SEP.join(['<a href="/admin/runs/">실행 기록</a>', f'<a href="/admin/runs/{r["week"]}/">{b.esc(rw["label"])}</a>', KIND.get(r["kind"], r["kind"])])
     st = status_of(b, r)
     sub = [*([b.esc(stage_text(r["label"]))] if r["kind"] == "weekly" and not r["topic_id"] else []), f'실행 <span class="nb">{day_text(r["day"])} {hm(r["at"])}</span>',
            mode_text(r["mode"]), dur_text(r["duration_sec"]), cost_text(r["cost_usd"]), status_html(b, st)]
@@ -432,8 +386,6 @@ def render_all(b):
         if r["week"] not in b.C.rws:
             raise b.BuildError(f'runs[{r["id"]}]: week {r["week"]}가 run_weeks에 없음')
     b.C.src_names = {s["id"]: s["name"] for s in b.C.d["sources"] if s.get("id")}  # 수집 목록의 소스 id → 이름(U3-F-15)
-    b.write("sources/index.html", render_sources(b))
-    b.write("keywords/index.html", render_keywords(b))
     b.write("runs/index.html", render_weeks(b))
     for i, rw in enumerate(b.C.d["run_weeks"]):
         b.write(f'runs/{rw["week"]}/index.html', render_week(b, rw, i))

@@ -50,27 +50,6 @@ def test_tab_anchor_spans_above_tabs_nav(site):
     assert '<a class="tab t-topics" href="#topics">' in html and '<a class="tab t-repos" href="#repos">' in html
 
 
-# ---------- 5.1-2 키워드 ----------
-def test_keyword_topic_links_capped_at_5_with_overflow_count(site):
-    html = (site / "keywords/index.html").read_text(encoding="utf-8")
-    # 픽스처는 토픽 링크가 5개 미만이라 "외 n개"가 없음을 먼저 확인하고, 6개짜리를 따로 만들어 캡을 확인
-    assert "외" not in html or "개</td>" not in html
-    sys.path.insert(0, str(ROOT / "site_src"))
-    import build as b
-
-    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    topic_ids = [t["id"] for t in data["topics"]]
-    many = (topic_ids * 3)[:7]
-    data["keywords"]["items"].append({"id": "many", "name": "많은 키워드", "aliases": [], "mentions": [0, 0, 0], "topics": many})
-    b.load(data)
-    b.C.css_name = "x.css"
-    import build_runs
-
-    out = build_runs.render_keywords(b)
-    assert out.count('<a href="/topic/') >= 5
-    assert ", 외 2개" in out
-
-
 # ---------- 5.1-3 실행 1건(S7a): 머리 레일 published와 run_weeks current ----------
 def test_run_rail_published_and_run_weeks_current(tmp_path):
     db = make_db(tmp_path, published=("2026-W41",))

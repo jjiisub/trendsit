@@ -25,7 +25,7 @@ SITE_URL = "https://trendsit.jiseop.com"
 DEFAULT_DESC = "AI가 매주 정리하는 개인 기술 브리핑"
 CH_ORDER = ["text", "video", "github"]
 STATUS_LABELS = {"ok": "정상", "partial": "일부 실패", "failed": "실패", "skipped": "건너뜀", "stopped": "중단", "running": "실행 중"}
-TABS = [("briefing", "/", "브리핑"), ("sources", "/sources/", "소스"), ("keywords", "/keywords/", "키워드"), ("runs", "/runs/", "실행 기록")]
+TABS = [("briefing", "/", "브리핑"), ("admin", "/admin/", "관리"), ("runs", "/admin/runs/", "실행 기록")]  # 실행 기록 쪽(관리 영역)의 메뉴
 # 글꼴: 굵기마다 두 조각(static/fonts, 만드는 법은 fonts_src/subset.sh). core = 사이트에 쓰인 한글 + 라틴·문장부호(먼저 고름),
 # rest = 나머지 KS X 1001 한글(core에 없는 글자가 나올 때만 받음). 나중에 선언한 쪽을 먼저 고르므로 rest → core 순서
 FONT_CSS = "".join(
@@ -149,7 +149,7 @@ def src_order(t):
 
 # ---------------------------------------------------------------- 페이지 틀
 def admin_header(active):
-    """관리 화면(소스·키워드·실행 기록)끼리의 메뉴. 공개 화면에는 이 메뉴를 두지 않는다(2026-12-01, 관리 영역으로 옮길 쪽)."""
+    """실행 기록 쪽(/admin/runs/, site_admin)의 메뉴. 공개 화면에는 이 메뉴를 두지 않는다."""
     links = "".join(f'<a href="{h}"{" aria-current=\"page\"" if k == active else ""}>{lb}</a>' for k, h, lb in TABS)
     return f'<header class="wrap ahd" id="top"><nav class="nav" aria-label="관리 메뉴"><a class="wordmark" href="/">TrendsIT</a>{links}</nav></header>'
 
@@ -589,7 +589,39 @@ def build_into(out):
     write("week/index.html", render_week_index())
     write("404.html", render_404())
     build_landing.render(sys.modules[__name__])  # 소개(/about/): 기본 주소 /는 최신 주차 목록 그대로
-    build_runs.render_all(sys.modules[__name__])
+    for old in MOVED:  # 옛 관리 주소(소스·키워드·실행 기록)는 공개 사이트에서 /로 보낸다(12/1, 관리 영역으로 옮김)
+        write(f"{old}/index.html", render_moved(old))
+
+
+MOVED = ("sources", "keywords", "runs")
+
+
+def render_moved(old):
+    html = plain_page("옮긴 주소", "브리핑 목록으로 이동", [("/", "최신 브리핑", esc(C.latest["label"]))], f"/{old}/")
+    return html.replace("</head>", '<meta http-equiv="refresh" content="0; url=/">\n</head>', 1)
+
+
+def build_admin(out):
+    """실행 기록 쪽(/admin/runs/)을 관리 영역 폴더(site_admin)에. 공개 사이트와 같은 site.json, 같은 CSS 이름(공개 /assets/를 씀)."""
+    out = pathlib.Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix=out.name + ".tmp-", dir=out.parent))
+    keep_out, keep_base = C.out, C.base
+    try:
+        C.out, C.base = tmp, "/"
+        build_runs.render_all(sys.modules[__name__])
+        os.chmod(tmp, 0o755)
+        old = out.with_name(out.name + ".old")
+        shutil.rmtree(old, ignore_errors=True)
+        if out.exists():
+            out.rename(old)
+        tmp.rename(out)
+        shutil.rmtree(old, ignore_errors=True)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    finally:
+        C.out, C.base = keep_out, keep_base
 
 
 def build(data_path, out_path, base="/"):
@@ -627,6 +659,8 @@ def build(data_path, out_path, base="/"):
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
+    if base == "/":  # 관리 영역 실행 기록: site 옆 site_admin/ (미리보기 빌드는 만들지 않음)
+        build_admin(pathlib.Path(out_path).parent / "site_admin")
     return sum(1 for _ in out.rglob("*.html"))
 
 

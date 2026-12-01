@@ -1,0 +1,42 @@
+{{HEAD}}
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="back" href="/admin/"><span class="arr" aria-hidden="true"></span>관리</a><span class="crumb">trends<span class="wm-dot">:</span>IT</span></div></header>
+<main class="desk sub-desk">
+  <div class="ah">
+    <h1 class="ah-t">알림</h1>
+  </div>
+  <div class="cols n">
+    <div>
+      <section class="bd mt0" aria-labelledby="m-h">
+        <div class="bh"><h2 id="m-h">이 기기</h2><span class="k" id="m-k"></span></div>
+        <div class="bp"><p class="me-st" id="me"></p><div class="acts-r" id="me-a"></div></div>
+      </section>
+      <section class="bd" aria-labelledby="d-h">
+        <div class="bh"><h2 id="d-h">등록 기기<span class="num" id="d-n"></span></h2></div>
+        <ul class="lst" id="devs"></ul>
+        <p class="bp note" id="rm-log" hidden></p>
+        <div class="bp acts-r"><button class="btn" type="button" id="code">다른 기기 등록</button></div>
+        <p class="bp note" id="code-v" hidden></p>
+      </section>
+      <section class="bd" aria-labelledby="a-h">
+        <div class="bh"><h2 id="a-h">알림 항목</h2><span class="k">다음 실행부터 적용</span></div>
+        <ul class="lst" id="al"></ul>
+        <div class="bp end"><button class="btn sm quiet" type="button" id="all-off">전체 끄기</button></div>
+      </section>
+    </div>
+    <div class="side">
+      <section class="bd mt0" aria-labelledby="l-h">
+        <div class="bh"><h2 id="l-h">미리보기</h2></div>
+        <div class="bp">
+          <div class="lock" aria-label="알림 예시">
+            <div class="nt"><span class="ic" aria-hidden="true">t:</span><div><p class="nt-h"><b>trends:IT</b><span>지금</span></p><p class="nt-t">이번 주 브리핑이 도착했습니다</p><p class="nt-b" id="nt-b"></p></div></div>
+          </div>
+          <div class="acts-r"><button class="btn" type="button" id="test">시험 알림</button><span class="note" id="test-n"></span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script nonce="{{NONCE}}" src="/admin/static/notify.js"></script>
+</body></html>

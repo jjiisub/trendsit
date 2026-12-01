@@ -125,11 +125,13 @@ def send_all(data: dict[str, Any], *, store: Store | None = None, directory: Pat
                     vapid_private_key=str(priv), vapid_claims={"sub": subject}, ttl=ttl,
                     headers={"Urgency": urgency}, timeout=timeout)
             res.sent += 1
+            store.mark(s["endpoint"], True)
         except Exception as e:  # noqa: BLE001 - 한 기기 실패가 다른 기기·발행을 막지 않음
             code = _status(e)
             if code in GONE:
-                store.remove(s["endpoint"])
+                store.drop_expired(s["endpoint"], f"만료 {code}")
                 res.removed += 1
             else:
                 res.failed.append(f"{host}: {code or type(e).__name__}"[:200])
+                store.mark(s["endpoint"], False, f"{code or type(e).__name__}")
     return res

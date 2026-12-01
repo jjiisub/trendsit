@@ -129,6 +129,33 @@ class Store:
             data["subscriptions"] = keep
         return True
 
+    def mark(self, endpoint: str, ok: bool, why: str = "") -> None:
+        """발송 결과를 그 구독에 남긴다(마지막 성공 시각·마지막 실패). 관리 화면 기기 목록이 읽는다."""
+        with self._locked(self.path) as data:
+            for s in data.get("subscriptions", []):
+                if s.get("endpoint") == endpoint:
+                    if ok:
+                        s["last_ok_at"] = _now()
+                        s.pop("last_error", None)
+                    else:
+                        s["last_error"] = {"at": _now(), "why": str(why)[:80]}
+
+    def drop_expired(self, endpoint: str, why: str) -> bool:
+        """만료(404·410)된 구독을 지우고 정리 기록(최근 10건)에 남긴다."""
+        with self._locked(self.path) as data:
+            subs = data.get("subscriptions", [])
+            gone = [s for s in subs if s.get("endpoint") == endpoint]
+            if not gone:
+                return False
+            data["subscriptions"] = [s for s in subs if s.get("endpoint") != endpoint]
+            log = data.get("removed", [])
+            log.append({"label": gone[0].get("label") or "", "at": _now(), "why": str(why)[:40]})
+            data["removed"] = log[-10:]
+        return True
+
+    def removed_log(self) -> list[dict[str, Any]]:
+        return list(self._read(self.path).get("removed", []))
+
     # ---------- 일회용 등록 코드 ----------
     @staticmethod
     def _hash(code: str) -> str:

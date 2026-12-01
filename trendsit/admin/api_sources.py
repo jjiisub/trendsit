@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 from ..core import overlay
 from .api_common import PROBE_CACHE_MAX, PROBE_TTL, SOURCE_ID, URL_MAX, ApiError, _bool, _obj, _text
 
+PRIO_KO = {"high": "높음", "normal": "보통", "low": "낮음"}
+
 
 class SourcesApi:
     # ---------- 소스 ----------
@@ -56,7 +58,10 @@ class SourcesApi:
                      "tracked": [t.repo for t in src.github.tracked], "tracked_added": user.tracked.add,
                      "enabled": True, "origin": "default", "fixed": True, "last7": counts.get("github_releases", 0),
                      "last_fetch": last.get("github_releases")})
-        return {"sources": rows, "since": self._since()}
+        wk = self.source_week() if hasattr(self, "source_week") else {}
+        for r in rows:
+            r["week"] = (wk.get("by") or {}).get(r["id"])
+        return {"sources": rows, "since": self._since(), "week": wk.get("week")}
 
     def patch_source(self, sid: str, body: Any) -> dict[str, Any]:
         b = _obj(body, {"enabled", "priority", "options"})
@@ -80,7 +85,9 @@ class SourcesApi:
                 user.priority[sid] = b["priority"]
             if "options" in b:
                 user.options[sid] = {**user.options.get(sid, {}), **self._options(entry, b["options"])}
-            hid = self._save_sources(user, f"소스 수정 {sid}")
+            what = [("사용" if b["enabled"] else "사용 안 함") if "enabled" in b else "",
+                    f"우선순위 {PRIO_KO[b['priority']]}" if "priority" in b else "", "수집 설정 변경" if "options" in b else ""]
+            hid = self._save_sources(user, f"소스 수정 {sid}", f"소스 '{entry.name}' · {', '.join(x for x in what if x)}")
         return {"id": sid, "history_id": hid}
 
     @staticmethod
@@ -146,7 +153,7 @@ class SourcesApi:
         pid = b["probe_id"]
         hit = self._probes.get(pid) if isinstance(pid, str) else None
         if hit is None or hit[0] <= self.clock():
-            raise ApiError(410, "시험 수집 결과가 없거나 10분이 지남(다시 시험 수집)", "probe_id")
+            raise ApiError(410, "시험 수집 만료", "probe_id")
         result = hit[1]
         if not result.registrable or not result.suggested:
             raise ApiError(422, "등록 불가: " + ("; ".join(result.reasons) or "판별 결과 없음"), "probe_id")
@@ -193,7 +200,8 @@ class SourcesApi:
                 entry["enabled"] = True  # 사람이 직접 추가한 소스는 켠 채로(새 유형의 기본 꺼짐은 저장소 기본값에만)
                 (user.added_video if video else user.added_text).append(entry)
                 what = "소스 추가"
-            hid = self._save_sources(user, f"{what} {sid}")
+            hid = self._save_sources(user, f"{what} {sid}",
+                                     (f"추적 레포 '{sid}' · 추가" if "github.tracked" in sug else f"소스 '{entry['name']}' · 추가"))
         self._probes.pop(pid, None)
         return {"id": sid, "history_id": hid}
 
@@ -211,5 +219,5 @@ class SourcesApi:
             user.added_video = [x for x in user.added_video if x.get("id") != sid]
             for d in (user.enabled, user.priority, user.options):
                 d.pop(sid, None)
-            hid = self._save_sources(user, f"소스 삭제 {sid}")
+            hid = self._save_sources(user, f"소스 삭제 {sid}", f"소스 '{added[0].get('name') or sid}' · 삭제")
         return {"id": sid, "history_id": hid}

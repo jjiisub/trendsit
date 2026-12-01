@@ -1,0 +1,61 @@
+{{HEAD}}
+<script nonce="{{NONCE}}" src="/admin/static/rank.js"></script>
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="back" href="/admin/"><span class="arr" aria-hidden="true"></span>관리</a><span class="crumb">trends<span class="wm-dot">:</span>IT</span></div></header>
+<main class="desk sub-desk">
+  <div class="ah">
+    <h1 class="ah-t">기준 설정</h1>
+    <nav class="jump" id="jump" aria-label="구역"><a href="#k-h">키워드</a><a href="#e-h">제외어</a><a href="#r-h">정렬</a><a href="#t-h">토픽 수</a></nav>
+  </div>
+  <div class="grp-h" id="g1"><h2>키워드·제외어</h2><span class="k">다음 밤 실행부터 적용</span></div>
+  <div class="cols r">
+    <div>
+      <section class="bd mt0" id="s-k" aria-labelledby="k-h">
+        <div class="bh"><h2 id="k-h">키워드<span class="num" id="k-n"></span></h2></div>
+        <form class="bp ib" id="add"><label class="sr" for="kn">키워드 이름</label><input class="inp" id="kn" placeholder="키워드 이름" autocomplete="off" maxlength="60"><button class="btn" type="submit">추가</button></form>
+        <ul class="lst" id="kws"></ul>
+      </section>
+      <section class="bd" id="s-e" aria-labelledby="e-h">
+        <div class="bh"><h2 id="e-h">제외어<span class="num" id="e-n"></span></h2><span class="k">제목에 키워드 없는 글만</span></div>
+        <ul class="ex" id="exs"></ul>
+        <form class="bp ib pt10" id="exadd"><label class="sr" for="en">제외어</label><input class="inp" id="en" placeholder="제외어" autocomplete="off" maxlength="30"><button class="btn" type="submit">추가</button></form>
+      </section>
+    </div>
+    <div class="side">
+      <section class="bd mt0" id="pvw" aria-labelledby="p-h" aria-live="polite">
+        <div class="bh"><h2 id="p-h">키워드 미리보기</h2><span class="k" id="p-k"></span></div>
+        <div class="bp" id="pv-b"></div>
+      </section>
+    </div>
+  </div>
+  <div class="grp-h" id="g2"><h2>정렬·토픽 수</h2><span class="k">다음 발행부터 적용</span></div>
+  <div class="cols r">
+    <div>
+      <section class="bd mt0" id="rank" aria-labelledby="r-h">
+        <div class="bh"><h2 id="r-h">정렬 기준</h2><span class="k" id="r-k"></span></div>
+        <div class="bp">
+          <div class="ratio" id="ratio" aria-hidden="true"></div>
+          <ul class="wts" id="wts"></ul>
+          <div class="end"><button class="btn sm quiet" type="button" id="w-reset">초기화</button></div>
+        </div>
+      </section>
+      <section class="bd" id="topics" aria-labelledby="t-h">
+        <div class="bh"><h2 id="t-h">토픽 수</h2><span class="k" id="t-k"></span></div>
+        <div class="bp">
+          <div class="tc"><button class="btn" type="button" id="tc-m" aria-label="토픽 수 줄이기">&minus;</button><output id="tc" aria-live="polite"></output><button class="btn" type="button" id="tc-p" aria-label="토픽 수 늘리기">+</button></div>
+          <dl class="est" id="est"></dl>
+          <p class="note est-k" id="est-k"></p>
+        </div>
+      </section>
+    </div>
+    <div class="side">
+      <section class="bd mt0" id="s-v" aria-labelledby="v-h" aria-live="polite">
+        <div class="bh"><h2 id="v-h">정렬 미리보기</h2><span class="k" id="v-k"></span></div>
+        <div class="bp"><div class="pv-s" id="pv-s"></div><ol class="pv" id="pv"></ol></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script nonce="{{NONCE}}" src="/admin/static/rules.js"></script>
+</body></html>

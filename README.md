@@ -2,7 +2,7 @@
 
 흩어진 기술 소식을 매주 한 페이지로. 글, 유튜브 발표(슬라이드까지), GitHub 트렌드를 매일 모아 **문장마다 출처가 달린 주간 브리핑**을 자동으로 발행하는 개인용 AI 에이전트입니다.
 
-[사이트](https://trendsit.jiseop.com) · [실행 기록](https://trendsit.jiseop.com/runs/) · [CI](https://github.com/jjiisub/trendsit/actions/workflows/ci.yml)
+[사이트](https://trendsit.jiseop.com) · [CI](https://github.com/jjiisub/trendsit/actions/workflows/ci.yml)
 
 > 개인용 도구로, 맥 한 대(Apple Silicon, launchd) 환경 기준입니다. 서강대 "실전 AI 에이전트 시스템 설계·구축"(2026-2) 학기 프로젝트이며 현재 MVP 단계입니다.
 

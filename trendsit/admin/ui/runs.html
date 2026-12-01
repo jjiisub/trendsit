@@ -1,0 +1,31 @@
+{{HEAD}}
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="back" href="/admin/"><span class="arr" aria-hidden="true"></span>관리</a><span class="crumb">trends<span class="wm-dot">:</span>IT</span></div></header>
+<main class="desk sub-desk">
+  <div class="ah">
+    <h1 class="ah-t">실행 기록</h1>
+    <p class="stat" id="stat"></p>
+  </div>
+  <div class="cols n">
+    <div>
+      <section class="bd mt0" aria-labelledby="n-h">
+        <div class="bh"><h2 id="n-h">최근 실행</h2><span class="k" id="n-k"></span></div>
+        <ul class="lst" id="runs"></ul>
+        <p class="bp note"><a class="tolink" href="/admin/runs/">이전 기록</a></p>
+      </section>
+    </div>
+    <div class="side">
+      <section class="bd mt0" aria-labelledby="t-h">
+        <div class="bh"><h2 id="t-h">이번 주</h2><span class="k" id="t-k"></span></div>
+        <div class="bp"><ol class="wkr" id="wkr" aria-label="이번 주 진행"></ol><p class="wk-k" id="t-n"></p></div>
+      </section>
+      <section class="bd" aria-labelledby="w-h">
+        <div class="bh"><h2 id="w-h">주간 발행</h2><span class="k">최근 7주</span></div>
+        <ul id="wk"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script nonce="{{NONCE}}" src="/admin/static/runs.js"></script>
+</body></html>

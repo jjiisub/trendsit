@@ -32,9 +32,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-USER_FILES = ("keywords.yaml", "sources.yaml")  # 관리 서버가 쓰는 파일(적용 대기 해시 대상)
+USER_FILES = ("keywords.yaml", "sources.yaml", "brief.yaml", "notify.yaml")  # 관리 서버가 쓰는 파일(적용 대기 해시 대상)
 MANAGED_FILE = "keywords_managed.yaml"  # 자동 확장기가 쓰는 파일(해시 대상 아님: nightly 안에서 바뀐다)
-OVERLAID = ("keywords.yaml", "filter.yaml", "sources.yaml")  # config.load가 덮어쓰기를 얹는 설정
+OVERLAID = ("keywords.yaml", "filter.yaml", "sources.yaml", "brief.yaml", "ops.yaml")  # config.load가 덮어쓰기를 얹는 설정
 PRIORITIES = ("high", "normal", "low")
 
 WARNINGS: list[str] = []  # 이 프로세스에서 덮어쓰기를 버리고 기본값으로 돈 이유(중복 없이)
@@ -151,6 +151,18 @@ def read_user_sources(d: Path) -> UserSources | None:
     return _parse(UserSources, d / "sources.yaml")
 
 
+def read_user_brief(d: Path) -> Any:
+    from .overlay_more import UserBrief
+
+    return _parse(UserBrief, d / "brief.yaml")
+
+
+def read_user_notify(d: Path) -> Any:
+    from .overlay_more import UserNotify
+
+    return _parse(UserNotify, d / "notify.yaml")
+
+
 # ---------- 키워드 ----------
 @dataclass
 class EffKeyword:
@@ -251,7 +263,40 @@ def _merge_filter(flt_raw: dict[str, Any], effs: list[EffKeyword]) -> dict[str, 
     interests += [{"keyword_id": e.id, "text": e.definition or name_only_definition(e.name, e.note)}
                   for e in on.values() if e.id not in base and (e.origin == "added" or e.source != "default")]
     data["interests"] = interests
+    _merge_relevance_v2(data, effs)
     return data
+
+
+def _merge_relevance_v2(data: dict[str, Any], effs: list[EffKeyword]) -> None:
+    """관련성 판정 정의(relevance_v2.interests)·보강 별칭(extra_aliases)을 관리 화면 키워드에 잇는다(12/1).
+
+    - 끈 키워드: 판정 정의와 보강 별칭에서 뺀다
+    - 이름이 바뀌었거나 추가된 키워드(관리 칸 출처가 default가 아님): 판정 정의 = 시스템 정의(없으면 이름으로 만든 임시 문장),
+      해당 안 함(not)은 비운다(옛 이름 기준이라). 보강 별칭도 옛 이름 기준이라 뺀다
+    - 사용자가 뺀 별칭은 보강 별칭에서도 뺀다(보강이 다시 넣지 않게)
+    기본 키워드를 그대로 두면 아무것도 바꾸지 않는다(덮어쓰기가 없으면 결과가 지금과 같다)."""
+    v2 = data.get("relevance_v2")
+    if not isinstance(v2, dict):
+        return
+    by = {e.id: e for e in effs}
+    crit = dict(v2.get("interests") or {})
+    extra = {k: list(v) for k, v in (v2.get("extra_aliases") or {}).items()}
+    for e in effs:
+        if not e.enabled:
+            crit.pop(e.id, None)
+            extra.pop(e.id, None)
+            continue
+        if e.source != "default" or e.origin == "added":
+            if crit or e.id in crit:  # 판정 정의를 쓰는 설정일 때만(비어 있으면 운영이 interests 문구를 쓴다)
+                crit[e.id] = {"text": e.definition or name_only_definition(e.name, e.note), "not": ""}
+            extra.pop(e.id, None)
+        gone = {a.casefold() for a in e.removed_aliases}
+        if gone and e.id in extra:
+            extra[e.id] = [a for a in extra[e.id] if a.casefold() not in gone]
+    for kid in list(extra):
+        if kid not in by:
+            extra.pop(kid)
+    v2["interests"], v2["extra_aliases"] = crit, extra
 
 
 # ---------- 소스 ----------
@@ -341,6 +386,14 @@ def merge(name: str, data: Any, config_dir: Path, d: Path | None = None) -> Any:
     if name == "sources.yaml":
         user_s = read_user_sources(d)
         return data if user_s is None else _merge_sources(data, user_s)
+    if name in ("brief.yaml", "ops.yaml"):
+        from . import overlay_more as om
+
+        if name == "brief.yaml":
+            ub = read_user_brief(d)
+            return data if ub is None else om.merge_brief(data, ub)
+        un = read_user_notify(d)
+        return data if un is None else om.merge_ops(data, un)
     return data
 
 

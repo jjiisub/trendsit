@@ -437,7 +437,7 @@ def fx_site(tmp_path_factory):
     out = tmp_path_factory.mktemp("s7a") / "site"
     r = subprocess.run([sys.executable, str(root / "site_src/build.py"), "--data", str(root / FIXTURES[0]), "--out", str(out)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    return out
+    return out.parent / "site_admin"  # 실행 기록 쪽은 12/1부터 관리 영역(site 옆 site_admin, /admin/runs/)
 
 
 def fx_data():
@@ -464,7 +464,7 @@ def test_a4_weeks_table_and_week_list(fx_site):
     assert heads[:5] == ["주차", "기간", "매일 분석", "주간 브리핑", "발행"]  # B1 표시 이름
     rows = d.find("tr")
     assert len(rows) - 1 == len(data["run_weeks"]) and "10.12 07:10" in (fx_site / "runs/index.html").read_text(encoding="utf-8")
-    assert [e["href"] for e in d.find("a") if e["href"] and e["href"].startswith("/runs/") and e["href"] != "/runs/"] == [f'/runs/{w["week"]}/' for w in data["run_weeks"]]
+    assert [e["href"] for e in d.find("a") if e["href"] and e["href"].startswith("/admin/runs/") and e["href"] != "/admin/runs/"] == [f'/admin/runs/{w["week"]}/' for w in data["run_weeks"]]
     # 주 목록: 날 행 머리 수 = 날 수, run 줄 수 = runs(그 주) + publish 1, tr.tr-sub = sub run 수, .cur 1, ③ 줄 링크 없음, 이전·다음 주 링크
     wk = page_dom(fx_site, "runs/2026-w41")
     runs = [r for r in data["runs"] if r["week"] == "2026-w41"]
@@ -475,8 +475,8 @@ def test_a4_weeks_table_and_week_list(fx_site):
     assert len(wk.find("tr", "tr-sub")) == sum(r["sub"] for r in runs) == 2
     assert len(wk.find("span", "cur")) == 1
     text = (fx_site / "runs/2026-w41/index.html").read_text(encoding="utf-8")
-    assert "수동 단계</span></td>" in text and 'href="/runs/2026-w41/steps' not in text
-    assert 'href="/runs/2026-w40/"' in text and 'href="/runs/2026-w42/"' in text  # 이전·다음 주
+    assert "수동 단계</span></td>" in text and 'href="/admin/runs/2026-w41/steps' not in text
+    assert 'href="/admin/runs/2026-w40/"' in text and 'href="/admin/runs/2026-w42/"' in text  # 이전·다음 주
     # 결과 열은 이름 붙은 글(A25, 범례 없음)
     assert "묶음 143 <span class=\"sep\">→</span> 후보 20" in text and "토픽 1 / 단계 6" in text and "/ 실패 단계 1" in text and "rt-legend" not in text
     assert "수집 ×6 (정상 5, 일부 실패 1) / 관련성 거르기 ×1 / 분석 계획 ×2" in text
@@ -492,7 +492,7 @@ def test_a5_run_page_weekly_and_nightly(fx_site):
         d = page_dom(fx_site, f"runs/{week}/{rid}")
         html = (fx_site / f"runs/{week}/{rid}/index.html").read_text(encoding="utf-8")
         crumb = [e for e in d.find("a") if e["chain"] and "crumb" in e["chain"][-1][1]]
-        assert [e["href"] for e in crumb] == ["/runs/", f"/runs/{week}/"]  # 빵부스러기 링크 2개
+        assert [e["href"] for e in crumb] == ["/admin/runs/", f"/admin/runs/{week}/"]  # 빵부스러기 링크 2개
         assert len(d.find("p", "flow")) == groups and len(d.find("li", "st")) == n_steps == len(run["steps"])
         assert html.count('<span class="check">확인 필요</span>') == sum(s["attention"] for s in run["steps"])  # 확인 필요 배지 = attention 수(상태 글자와 분리)
         assert html.count("<details") == html.count("<summary>")  # 접힘은 긴 표만, 머리 있음(B2)

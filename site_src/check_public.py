@@ -54,7 +54,7 @@ def check_public_links(check, site, pages, page_url):
     """공개 화면(주차 목록·상세·전체 주차·404)에서 관리 화면으로 가는 링크 0(2026-12-01: 소스·키워드·실행 기록은 관리 영역으로)."""
     bad = [f"{page_url(site, f)} → {h}" for f, p in pages.items() if not is_admin(site, f)
            for _tag, _rel, k, h in p.links if k == "href" and re.match(r"/(runs|sources|keywords)/", h)]
-    check("공개 화면에서 소스·키워드·실행 기록 링크 0(쪽은 그대로 생성)", not bad, "; ".join(bad[:3]))
+    check("공개 화면에서 소스·키워드·실행 기록 링크 0(옛 주소는 /로 보냄)", not bad, "; ".join(bad[:3]))
     rows = [f"{page_url(site, f)} {h}" for f, p in pages.items() if not is_admin(site, f) for h in p.rows if not re.fullmatch(r"/topic/[\w-]+/", h or "")]
     n = sum(len(p.rows) for p in pages.values())
     check("스크립트가 꺼져도 모든 토픽 행이 그 상세로 가는 링크(a.row href=/topic/<id>/)", n > 0 and not rows, "; ".join(rows[:3]) or f"행 {n}개")

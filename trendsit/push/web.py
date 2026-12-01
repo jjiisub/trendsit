@@ -251,9 +251,10 @@ class PushApp:
                 return self._resp(200, JS, "text/javascript; charset=utf-8")
             if rel == "/api/subscriptions":
                 subs = [{"id": _sub_id(s["endpoint"]), "label": s.get("label") or "기기",
-                         "host": urlsplit(s["endpoint"]).hostname, "created_at": s.get("created_at", "")}
+                         "host": urlsplit(s["endpoint"]).hostname, "created_at": s.get("created_at", ""),
+                         "last_ok_at": s.get("last_ok_at"), "last_error": s.get("last_error")}
                         for s in self.store.list()]
-                return self._json(200, {"subscriptions": subs})
+                return self._json(200, {"subscriptions": subs, "removed": self.store.removed_log()})
             return self._err(404, "없음")
         if method != "POST":
             return self._err(405, "메서드")
