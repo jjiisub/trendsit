@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from .brief.briefing import export_topic, sources_index
+from .brief.evidence import week_label  # 주차 표기(5.2). 후속 토픽 문장과 같은 규칙이라 한 곳에 둠
 from .core import config
 from .core.db import DB, now_kst
 from .export_runs import build_runs
@@ -29,14 +30,6 @@ class ExportError(Exception):
 # ---------- 주차 표기(5.2) ----------
 def week_id(week: str) -> str:
     return week.lower()
-
-
-def week_label(week: str) -> tuple[str, str, date, date]:
-    """'2026-W42' → ('10월 3주차', '10.12 ~ 10.18', 월, 일). 라벨은 그 주 목요일이 속한 달과 그 달의 몇째 목요일."""
-    y, w = week.upper().split("-W")
-    mon = date.fromisocalendar(int(y), int(w), 1)
-    sun, thu = mon + timedelta(days=6), mon + timedelta(days=3)
-    return f"{thu.month}월 {(thu.day - 1) // 7 + 1}주차", f"{mon.month}.{mon.day} ~ {sun.month}.{sun.day}", mon, sun
 
 
 def stars_text(n: int | None) -> str | None:

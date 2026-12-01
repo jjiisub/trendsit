@@ -340,3 +340,15 @@ def test_f33_keywords_and_used_members_only_for_exported_topics(tmp_path):
     assert [t["id"] for t in site["topics"]] == ["w41-a"]
     assert next(i for i in site["keywords"]["items"] if i["id"] == "agent")["topics"] == ["w41-a"]  # w41-b는 없음
     assert next(s for s in site["sources"] if s["id"] == "geeknews")["weeks"]["2026-w41"]["used_in_topics"] == 2  # it:3은 빠진 토픽만 씀
+
+
+def test_relation_label_week_name_matches_site_week_label(tmp_path):
+    """후속 토픽 문장의 주차 이름 = 사이트 주차 이름(목요일 기준). 예전 달력 줄 기준으로 저장된 문장(W40 → '9월 5주차')도 내보낼 때 고친다."""
+    db = make_db(tmp_path, published=("2026-W40", "2026-W41"))
+    db.conn.execute("UPDATE topics SET relation_label=? WHERE topic_id='w41-b'", ("9월 5주차 'W40 토픽' 토픽의 후속",))
+    db.conn.commit()
+    site = build(db)
+    t = {x["id"]: x for x in site["topics"]}
+    w40 = next(w for w in site["weeks"] if w["id"] == "2026-w40")
+    assert t["w41-b"]["relation"]["label"] == f"{w40['label']} 'W40 토픽' 토픽의 후속" == "10월 1주차 'W40 토픽' 토픽의 후속"
+    assert week_label("2026-W47")[0] == "11월 3주차"  # W48 Gemini·코드 리뷰 토픽이 가리키는 주(예전 문장은 '11월 4주차')

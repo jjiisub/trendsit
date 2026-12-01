@@ -35,7 +35,7 @@ from ..core.db import DB, now_kst
 from ..core.errors import LLMError
 from ..core.numbers import DECIMAL
 from ..core.role import RoleFailed, load_role, run_role
-from .evidence import Member, WeekEvidence, week_days
+from .evidence import Member, WeekEvidence, week_days, week_label
 
 SELECT_RETRIES = 2
 RECONCILE_MARK = "코드 정리: topics에 없음"  # reconcile이 drop으로 바꾼 결정의 reason 끝(실행 요약 drops_by가 셈)
@@ -295,9 +295,8 @@ def relation_label(db: DB, topic_id: str | None) -> str:
                         "WHERE t.topic_id=?", (topic_id,)).fetchone()
     if r is None:
         return ""
-    monday = week_days(r["week"])[0]
-    nth = (monday.day + monday.replace(day=1).weekday() - 1) // 7 + 1  # 달력 줄 기준(1일이 든 주가 1주차)
-    return f"{monday.month}월 {nth}주차 '{r['title']}' 토픽의 후속"
+    # 주차 이름은 사이트와 같은 규칙(목요일 기준, evidence.week_label). 예전의 달력 줄 기준은 W47을 "11월 4주차"로 적었다
+    return f"{week_label(r['week'])[0]} '{r['title']}' 토픽의 후속"
 
 
 def apply(plan: BriefingPlan, cands: list[Candidate], week: str, db: DB) -> list[Applied]:

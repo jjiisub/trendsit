@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from ..core import config
@@ -83,6 +83,15 @@ def week_days(week: str) -> tuple[date, date]:
     """'2026-W42' → (월, 일)."""
     y, w = week.split("-W")
     return date.fromisocalendar(int(y), int(w), 1), date.fromisocalendar(int(y), int(w), 7)
+
+
+def week_label(week: str) -> tuple[str, str, date, date]:
+    """'2026-W42' → ('10월 3주차', '10.12 ~ 10.18', 월, 일). 라벨은 그 주 목요일이 속한 달과 그 달의 몇째 목요일.
+    사이트 주차 이름과 후속 토픽 문장(relation.label)이 같은 규칙을 쓰도록 여기 한 곳에 둔다."""
+    y, w = week.upper().split("-W")
+    mon = date.fromisocalendar(int(y), int(w), 1)
+    sun, thu = mon + timedelta(days=6), mon + timedelta(days=3)
+    return f"{thu.month}월 {(thu.day - 1) // 7 + 1}주차", f"{mon.month}.{mon.day} ~ {sun.month}.{sun.day}", mon, sun
 
 
 def _first_sentence(text: str) -> str:

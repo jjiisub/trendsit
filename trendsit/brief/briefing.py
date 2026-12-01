@@ -18,6 +18,7 @@ from ..core.db import DB
 from . import check_records as cr
 from . import report
 from .evidence import week_evidence
+from .select import relation_label
 
 
 def visible_checks(checks: list[str], page: TopicPage) -> list[str]:
@@ -163,8 +164,9 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
     rel: dict[str, Any] = {"type": t["relation_type"] or "new"}
     if t["relation_topic_id"]:
         rel["topic_id"] = t["relation_topic_id"]
+    # 문장은 내보낼 때 다시 만든다(저장된 옛 문장은 주차 이름 규칙이 사이트와 달라 한 주씩 틀린 것이 있음). 원 토픽을 못 찾으면 저장값
     if t["relation_label"]:
-        rel["label"] = t["relation_label"]
+        rel["label"] = relation_label(db, t["relation_topic_id"]) or t["relation_label"]
     return {"id": t["topic_id"], "week": t["week"].lower(), "rank": t["rank"], "lead": bool(t["lead"]),
             "title": page.title, "summary": page.summary, "relation": rel,
             "head_tiles": [{"value": x.value, "label": x.label, "note": x.note, "refs": refs(x.refs)} for x in page.head_tiles],
