@@ -24,20 +24,12 @@ from . import fate
 from .api_common import EXAMPLES, ApiError, _bool, _obj, _text, _validation
 
 CRITERIA = [  # 화면 이름과 보조 글씨
-    ["relevance", "관련성", "요약 단계의 관련성 등급"],
-    ["sources", "언급한 곳 수", "같은 소식을 다룬 사이트 수(커뮤니티 포함)"],
-    ["interest", "키워드 유사도", "키워드 설명과의 유사도"],
+    ["relevance", "관련성", "주제 관련 정도(높음·중간·낮음)"],
+    ["sources", "언급한 곳 수", "같은 소식을 다룬 사이트 수"],
+    ["interest", "관심사 유사도", "관심사와 가까운 정도"],
     ["recency", "최신성", "가장 최근 글 날짜"],
-    ["priority", "소스 우선순위", "소스별 우선순위"],
+    ["priority", "소스 우선순위", "소스 화면 설정값"],
 ]
-
-
-def _fallback_label(h: dict[str, Any]) -> str:
-    """label이 없는 옛 이력(12/2 이전): 영문 id·이력 번호를 빼고 종류만."""
-    from .store import KIND
-
-    kind = KIND.get(h.get("file", ""), "설정")
-    return f"{kind} 변경 되돌림" if str(h.get("action", "")).startswith("되돌리기") else f"{kind} 변경"
 
 
 class ViewsApi:
@@ -141,21 +133,6 @@ class ViewsApi:
         return {"week": ctx.week, "items": its, "limit": ctx.limit, "has_features": bool(ctx.pos),
                 "clusters": {str(c): ctx.labels.get(c, "") for c in {o["c"] for o in its if "c" in o}},
                 "topics": {str(c): t for c, t in titles.items()}}
-
-    def pending(self) -> list[dict[str, Any]]:
-        """저장했지만 아직 실행이 가져가지 않은 변경(이력 기준). 키워드·소스·알림은 다음 밤, 순서·토픽 수는 다음 주간 발행."""
-        st = self.state()
-        night = (st.get("last_nightly") or {}).get("started_at") or ""
-        week = (st.get("last_weekly") or {}).get("started_at") or ""
-        out = []
-        for h in self.store.history():
-            at = datetime.fromisoformat(h["at"]).astimezone(KST).isoformat(timespec="seconds")
-            mark = week if h["file"] == "brief.yaml" else night
-            if at > mark:
-                out.append({"id": h["id"], "file": h["file"], "action": h["action"], "at": at,
-                            "label": h.get("label") or _fallback_label(h),
-                            "when": "week" if h["file"] == "brief.yaml" else "night"})
-        return out
 
     def source_week(self) -> dict[str, Any]:
         """소스별 지난주 건수: 주간 발행 시점까지 들어온 글(n)과 발행 뒤 늦게 온 글(late). 실패하면 빈 dict."""
@@ -383,7 +360,7 @@ class ViewsApi:
                 raise ApiError(503, "DB 없음")
             ctx = self._week(db)
         if not ctx.feats:
-            raise ApiError(409, "정렬 데이터 없음")
+            raise ApiError(409, "미리보기 없음")
         self._reprio(ctx)
         now = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "lexicographic", None), 1)}
         new = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "weighted", w), 1)}

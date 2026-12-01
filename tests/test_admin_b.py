@@ -297,27 +297,35 @@ def test_source_priority_reflected_in_rank_preview(app):
     assert app.rank_preview({"weights": w})["order"][0] == 10
 
 
-def test_pending_labels_are_human_readable(app):
-    """적용 대기 줄 문구 표(12/2): 무엇 · 어떻게. 영문 id·이력 번호·낱말 중복 없음."""
+def test_pending_is_net_diff_with_item_revert(app):
+    """적용 대기 = 마지막 실행 때 설정과의 항목 단위 차이(12/2 리뷰). 문구는 무엇 · 어떻게, 영문 id·이력 번호 없음.
+    한 항목만 되돌리면 같은 파일의 다른 변경은 남고, 상쇄된 변경과 되돌림은 목록에 나오지 않는다."""
     import re as _re
 
+    src = config.load("sources.yaml", overlay=False)
+    simon = next(s.name for s in src.text if s.id == "simonw")
+    agent = next(k.canonical for k in config.load("keywords.yaml", overlay=False).keywords if k.id == "agent")
     app.update_keyword("agent", {"enabled": False})
     app.add_keyword({"name": "음성 AI"})
     app.set_exclude({"add": ["부동산"], "remove": []})
     app.patch_source("simonw", {"priority": "high"})
     app.patch_source("simonw", {"enabled": False})
+    app.patch_source("simonw", {"enabled": True})  # 상쇄 → 목록에 없음
     app.rank_put({"mode": "weighted", "weights": {"relevance": 10, "sources": 50, "interest": 15, "recency": 10, "priority": 15}})
     app.topics_put({"max": 12})
-    first = app.store.history()[-1]["id"]
-    app.revert({"id": first})
-    got = [p["label"] for p in reversed(app.pending())]
-    src = config.load("sources.yaml", overlay=False)
-    simon = next(s.name for s in src.text if s.id == "simonw")
-    agent = next(k.canonical for k in config.load("keywords.yaml", overlay=False).keywords if k.id == "agent")
-    assert got[:7] == [f"키워드 '{agent}' · 사용 안 함", "키워드 '음성 AI' · 추가", "제외어 '부동산' 추가",
-                       f"{simon} · 우선순위 높음", f"{simon} · 사용 안 함",
-                       "정렬 기준 · 가중치 정렬 관련성 10 · 언급한 곳 수 50 · 키워드 유사도 15 · 최신성 10 · 소스 우선순위 15",
-                       "토픽 수 · 12개"]
-    assert _re.fullmatch(r"키워드·제외어 변경 되돌림\(\d+/\d+ \d\d:\d\d\)", got[7])
-    for label in got:
-        assert not _re.search(r"\d{8}T\d{6}|simonw|agent\b|ai-general|\.yaml", label), label
+    got = {p["key"]: (p["label"], p["when"]) for p in app.pending()}
+    assert got == {
+        "kw:agent": (f"키워드 '{agent}' · 사용 안 함", "night"), "kw:ai": ("키워드 '음성 AI' · 추가", "night"),
+        "ex:부동산": ("제외어 '부동산' · 추가", "night"), "priority:simonw": (f"소스 '{simon}' · 우선순위 높음", "week"),
+        "topics_max": ("토픽 수 · 12개", "week"),
+        "rank": ("정렬 기준 · 직접 설정 관련성 10 · 언급한 곳 수 50 · 관심사 유사도 15 · 최신성 10 · 소스 우선순위 15", "week")}
+    for label, _ in got.values():
+        assert not _re.search(r"\d{8}T\d{6}|simonw|\.yaml", label), label
+    app.pending_revert({"file": "keywords.yaml", "key": "kw:agent"})  # 이것만 되돌림
+    keys = {p["key"] for p in app.pending()}
+    assert "kw:agent" not in keys and {"kw:ai", "ex:부동산"} <= keys
+    assert "agent" in {k.id for k in config.load("keywords.yaml").keywords}
+    app.pending_revert({"file": "keywords.yaml", "key": "ex:부동산"})
+    assert "부동산" not in config.load("keywords.yaml").exclude and "kw:ai" in {p["key"] for p in app.pending()}
+    with pytest.raises(ApiError):
+        app.pending_revert({"file": "keywords.yaml", "key": "kw:없음"})

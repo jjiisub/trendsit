@@ -1,10 +1,10 @@
 // 기준 설정: 키워드·제외어(+지난주 기준 미리보기), 정렬 기준(항목별 독립 가중치 + 정렬 미리보기), 토픽 수(+예상 시간·비용)
 (async () => {
-const { api, esc, $, n, paint, saveFlow, toast, debounce, loadWhen, stepper } = window.ADM;
+const { api, esc, $, n, paint, saveFlow, toast, debounce, loadWhen, stepper, failed, keepFocus } = window.ADM;
 const qs = new URLSearchParams(location.search);
 let K, S, R, T;
 try { [K, S, R, T] = await Promise.all([api('keywords'), api('keywords/stats'), api('rank'), api('topics'), loadWhen()]); }
-catch (e) { $('#pv-b').innerHTML = `<p class="err">불러오기 실패: ${esc(e.message)}</p>`; return; }
+catch (e) { failed(e); return; }
 
 // ── 넣을 말·뺄 말: 저장된 상태 + 바꾼 것(draft)
 const ST = Object.fromEntries(S.keywords.map((x) => [x.id, x]));
@@ -31,21 +31,22 @@ function drawK() {
   const on = kws.filter((k) => k.on).length + added.length, all = kws.length + added.length;
   $('#k-n').textContent = on === all ? all : `${on}/${all}`;
   const rows = [...added.map((nm, j) => ({ add: true, nm, j })), ...kws.map((k, i) => ({ k, i }))];
-  $('#kws').innerHTML = rows.map((r) => {
+  keepFocus($('#kws'), () => { $('#kws').innerHTML = rows.map((r) => {
     if (r.add) return `<li class="held"><div class="kw"><span class="kw-b"><span class="kw-n">${esc(r.nm)}</span><span class="kw-m">추가 예정</span></span>
       <button class="btn sm quiet" type="button" data-del="${r.j}">취소</button></div></li>`;
     const k = r.k, i = r.i, ch = k.on !== k.saved;
-    const meta = k.source === 'pending' ? '별칭 생성 대기' : `지난주 일치 ${k.st.matched}건${k.st.only ? ` · 이 키워드만 일치 ${k.st.only}건` : ''}`;
-    const al = k.st.aliasHits?.length ? `<details class="fold"><summary><span class="chev" aria-hidden="true"></span>별칭 ${k.aliases.length}개</summary>
+    const meta = k.source === 'pending' ? '준비 중' : `지난주 ${k.st.matched}건${k.st.only ? ` · 단독 일치 ${k.st.only}건` : ''}`;
+    const al = k.st.aliasHits?.length ? `<details class="fold"><summary><span class="chev" aria-hidden="true"></span>같은 말 ${k.aliases.length}개</summary>
         <ul class="al">${k.st.aliasHits.map(([a, c]) => `<li>${esc(a)}<span class="num">${c}</span></li>`).join('')}</ul></details>` : '';
     return `<li class="${open === i || ch ? 'held' : ''}"><div class="kw${k.on ? '' : ' off'}">
       <button class="kw-b" type="button" data-o="${i}" aria-expanded="${open === i}"><span class="kw-n">${esc(k.name)}</span><span class="kw-m">${meta}</span></button>
       <button class="sw" type="button" role="switch" data-i="${i}" aria-checked="${k.on}" aria-label="${esc(k.name)} ${k.on ? '켜짐' : '꺼짐'}"><span class="t">${k.on ? '켜짐' : '꺼짐'}</span><i></i></button>
       <div class="kw-x" ${open === i ? '' : 'hidden'}>${k.note ? `<p class="note">${esc(k.note)}</p>` : ''}${al}</div></div></li>`;
-  }).join('');
+  }).join(''); });
   $('#e-n').textContent = exs.filter((e) => e.on).length;
-  $('#exs').innerHTML = exs.map((e, i) => `<li class="${!e.on ? 'gone' : e.added ? 'add' : ''}">${esc(e.w)}${S.exclude[e.w] ? `<span class="num">${S.exclude[e.w]}</span>` : ''}
-    <button type="button" data-e="${i}" aria-label="${esc(e.w)} ${e.on ? '빼기' : '되살리기'}"><span class="xi${e.on ? '' : ' pi'}"></span></button></li>`).join('');
+  keepFocus($('#exs'), () => { $('#exs').innerHTML = exs.map((e, i) => `<li class="${!e.on ? 'gone' : e.added ? 'add' : ''}">${esc(e.w)}${S.exclude[e.w] ? `<span class="num">${S.exclude[e.w]}</span>` : ''}
+    <button type="button" data-e="${i}" aria-label="${esc(e.w)} ${e.on ? '삭제' : '복원'}"><span class="xi${e.on ? '' : ' pi'}"></span></button></li>`).join(''); });
+  render?.();
   preview();
 }
 $('#p-k').textContent = '';
@@ -53,16 +54,16 @@ let seq = 0;
 const preview = debounce(async () => {
   const body = draftBody(), my = ++seq;
   if (!changedKw()) { cur = null; showPv(null); render?.(); return; }
-  $('#pvw').classList.add('pend');
+  $('#pv-b').classList.add('calc');
   try { const p = await api('keywords/preview', { method: 'POST', body }); if (my === seq) { cur = p; showPv(p); render?.(); } }
-  catch (e) { if (my === seq) $('#pv-b').innerHTML = `<p class="err">계산 실패: ${esc(e.message)}</p>`; }
+  catch (e) { if (my === seq) { cur = null; $('#pv-b').classList.remove('calc'); $('#pv-b').innerHTML = '<p class="err">미리보기 실패</p>'; render?.(); } }
 }, 250);
 function showPv(p) {
-  $('#pvw').classList.toggle('pend', !!p);
-  if (!p) { $('#pv-b').innerHTML = '<dl class="dl idle"><div class="in"><dt>추가</dt><dd>+0</dd></div><div><dt>제외</dt><dd>&minus;0</dd></div></dl><p class="note mt10">변경 없음</p>'; return; }
-  $('#p-k').textContent = `${n(p.scanned)}건 기준`;
-  $('#pv-b').innerHTML = `<dl class="dl"><div class="in"><dt>추가</dt><dd>+${p.gain}</dd></div><div><dt>제외</dt><dd>&minus;${p.lose}</dd></div></dl>
-    <p class="note mt10">키워드 통과 ${n(p.pass_before)} → ${n(p.pass_after)}건${p.lose_reached_editor ? ` · 편집 후보였던 글 ${p.lose_reached_editor}건 제외` : ''}</p>
+  $('#pv-b').classList.remove('calc');
+  if (!p) { $('#pv-b').innerHTML = '<dl class="dl idle"><div class="in"><dt>추가</dt><dd>+0건</dd></div><div><dt>제외</dt><dd>&minus;0건</dd></div></dl><p class="note mt10">변경 없음</p>'; return; }
+  $('#p-k').textContent = `지난주 ${n(p.scanned)}건 기준`;
+  $('#pv-b').innerHTML = `<dl class="dl"><div class="in"><dt>추가</dt><dd>+${p.gain}건</dd></div><div><dt>제외</dt><dd>&minus;${p.lose}건</dd></div></dl>
+    <p class="note mt10">통과 ${n(p.pass_before)} → ${n(p.pass_after)}건${p.lose_reached_editor ? ` · 상위 ${R.limit} 중 ${p.lose_reached_editor}건 제외` : ''}</p>
     ${p.examples.length ? `<ul class="exl">${p.examples.map((x) => `<li><span class="d">${x.d}</span><span><span class="tag${x.gain ? '' : ' o'}">${x.gain ? '추가' : '제외'}</span>${esc(x.t)}<span class="s">${esc(x.s)}</span></span></li>`).join('')}</ul>` : ''}`;
 }
 $('#kws').addEventListener('click', (e) => {
@@ -89,7 +90,7 @@ const moved = () => KEYS.some((k) => w[k] !== sw[k]);
 const total = () => KEYS.reduce((a, k) => a + w[k], 0);
 const pct = (k) => total() ? Math.round(w[k] / total() * 100) : 0;
 function setW(k, v) { const nv = Math.max(0, Math.min(100, Math.round(v / 5) * 5)); if (nv === w[k]) return false; if (!nv && total() - w[k] <= 0) return false; w[k] = nv; return true; }
-$('#r-k').textContent = savedMode === 'weighted' ? '가중치 정렬' : '기본 정렬';
+$('#r-k').textContent = savedMode === 'weighted' ? '직접 설정' : '기본값';
 function drawW() {
   $('#wts').innerHTML = R.criteria.map(([k, nm, h]) => `<li data-k="${k}"><span class="t">${nm}<small>${h}</small></span>
     <span class="v num"></span>
@@ -102,7 +103,7 @@ function drawW() {
 }
 function updW() {
   KEYS.forEach((x) => { const li = $(`#wts li[data-k="${x}"]`); li.classList.toggle('moved', w[x] !== sw[x]);
-    li.querySelector('.v').innerHTML = `${w[x]}<small>${pct(x)}%${w[x] !== sw[x] ? ` · 저장 ${sw[x]}` : ''}</small>`;
+    li.querySelector('.v').innerHTML = `${w[x]}<small>${pct(x)}%${w[x] !== sw[x] ? ` · 저장값 ${sw[x]}` : ''}</small>`;
     li.querySelector('.fill').style.width = w[x] + '%'; li.querySelector('.hd').style.left = w[x] + '%';
     const t = li.querySelector('.trk'); t.setAttribute('aria-valuenow', w[x]); t.setAttribute('aria-valuetext', `${w[x]}, 비율 ${pct(x)}%`);
     li.querySelector('[data-d="-1"]').disabled = w[x] <= 0 || total() - w[x] <= 0; li.querySelector('[data-d="1"]').disabled = w[x] >= 100; });
@@ -121,13 +122,13 @@ $('#wts').addEventListener('pointermove', (e) => { if (!dr) return;
   move(e); });
 $('#wts').addEventListener('pointerup', (e) => { if (dr && !dr.go) { dr.go = true; move(e); } if (dr) { dr = null; held(null, false); render(); } });
 $('#wts').addEventListener('pointercancel', () => { dr = null; held(null, false); });
-$('#wts').addEventListener('keydown', (e) => { const t = e.target.closest('.trk'); if (!t) return; const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key]; if (!d) return;
-  e.preventDefault(); const k = t.closest('li').dataset.k; if (setW(k, w[k] + d)) { updW(); render(); } });
+$('#wts').addEventListener('keydown', (e) => { const t = e.target.closest('.trk'); if (!t) return; const k = t.closest('li').dataset.k, d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20, Home: -w[k], End: 100 - w[k] }[e.key]; if (d === undefined) return;
+  e.preventDefault(); if (setW(k, w[k] + d)) { updW(); render(); } });
 $('#w-reset').addEventListener('click', () => { w = { ...sw }; updW(); render(); });
 
-$('#v-k').textContent = R.has_features ? `지난주 묶음 ${R.clusters.length}` : '';
+$('#v-k').textContent = R.has_features ? `지난주 묶음 ${R.clusters.length}개` : '';
 function preview2() {
-  if (!RK) { $('#pv-s').innerHTML = '<span>정렬 데이터 없음</span>'; $('#pv').innerHTML = ''; return; }
+  if (!RK) { $('#pv-s').innerHTML = '<span>미리보기 없음</span>'; $('#pv').innerHTML = ''; return; }
   const before = RK.rank(savedMode === 'weighted' ? sw : null), b = before.pos, r = RK.rank(moved() || savedMode === 'weighted' ? w : null);
   const show = (c, i) => c.id === hl || (b[c.id] <= CUT) !== (i + 1 <= CUT);
   const out = []; let grp = [];
@@ -135,17 +136,17 @@ function preview2() {
   r.order.forEach((c, i) => {
     const k = i + 1;
     if (k > CUT + 20 && c.id !== hl) { grp.push(k); return; }
-    if (show(c, i)) { flush(); const was = b[c.id], dir = was <= CUT && k > CUT ? '<b class="out">후보 제외</b>' : was > CUT && k <= CUT ? '<b>후보 포함</b>' : k <= CUT ? '후보' : '후보 밖';
+    if (show(c, i)) { flush(); const was = b[c.id], dir = was <= CUT && k > CUT ? `<b class="out">상위 ${CUT} 이탈</b>` : was > CUT && k <= CUT ? `<b>상위 ${CUT} 진입</b>` : k <= CUT ? `상위 ${CUT} 안` : `상위 ${CUT} 밖`;
       out.push(`<li data-id="${c.id}"${c.id === hl ? ' class="me"' : ''}><span class="r num">${k}</span><div><div class="t">${esc(c.topic || c.label)}</div>
         <div class="m">${c.id === hl ? '선택한 글 · ' : ''}${was}위 → ${dir}${c.pub ? ' · 지난주 토픽' : ''}</div></div></li>`); }
     else grp.push(k);
-    if (k === CUT) { flush(); out.push(`<li class="cut">편집 후보 ${CUT}위까지</li>`); }
+    if (k === CUT) { flush(); out.push(`<li class="cut">상위 ${CUT}</li>`); }
   });
   flush();
   $('#pv').innerHTML = out.join('');
   const into = r.order.filter((c, i) => i < CUT && b[c.id] > CUT).length, pubs = RK.C.filter((c) => c.pub), kept = pubs.filter((c) => r.pos[c.id] <= CUT).length;
-  $('#pv-s').innerHTML = !moved() ? `<span>변경 없음 · 지난주 토픽 ${pubs.filter((c) => b[c.id] <= CUT).length}/${pubs.length} 후보 포함</span>`
-    : `<span>후보 변경 <b>+${into} / −${into}</b></span><span>지난주 토픽 <b>${kept}/${pubs.length}</b> 유지</span>`;
+  $('#pv-s').innerHTML = !moved() ? `<span>변경 없음 · 지난주 토픽 ${pubs.length}개 중 ${pubs.filter((c) => b[c.id] <= CUT).length}개 상위 ${CUT} 안</span>`
+    : `<span>상위 ${CUT} 교체 <b>${into}건</b></span><span>지난주 토픽 ${pubs.length}개 중 <b>${kept}개</b> 유지</span>`;
 }
 
 // ── 토픽 수 → 예상 시간·비용·도착(최근 주간 발행의 토픽당 실측 × 개수)
@@ -155,8 +156,8 @@ $('#t-k').textContent = `최대 ${T.hard_max}`;
 const est = (x) => ({ min: T.per_topic.min.map((v) => v * x), usd: T.per_topic.usd.map((v) => v * x) });
 function estD() {
   const e = est(tc), wr = T.weekly_runs;
-  $('#tc').innerHTML = `${tc}<small>${tc !== savedTc ? `저장 ${savedTc}` : '&nbsp;'}</small>`;
-  $('#est').innerHTML = `<div><dt>발행 시간</dt><dd>${Math.round(e.min[0])}~${Math.round(e.min[1])}분</dd></div><div><dt>비용</dt><dd>$${e.usd[0].toFixed(2)}~${e.usd[1].toFixed(2)}</dd></div><div><dt>도착</dt><dd>월 ${t7(e.min[0])}~${t7(e.min[1])}</dd></div>`;
+  $('#tc').innerHTML = `${tc}개<small>${tc !== savedTc ? `저장값 ${savedTc}개` : '&nbsp;'}</small>`;
+  $('#est').innerHTML = `<div><dt>소요 시간</dt><dd>${Math.round(e.min[0])}~${Math.round(e.min[1])}분</dd></div><div><dt>주당 비용</dt><dd>$${e.usd[0].toFixed(2)}~$${e.usd[1].toFixed(2)}</dd></div><div><dt>도착</dt><dd>월 ${t7(e.min[0])}~${t7(e.min[1])}</dd></div>`;
   $('#est-k').textContent = wr.length ? `최근 발행 ${wr.length}회 기준 예상치` : '예상치 없음';
   $('#tc-m').disabled = tc <= T.min; $('#tc-p').disabled = tc >= T.hard_max;
 }
@@ -170,19 +171,12 @@ const list = () => {
   kws.filter((k) => k.on !== k.saved).forEach((k) => l.push({ key: 'kwon:' + k.id, k: `키워드 '${k.name}'`, v: k.on ? '사용' : '사용 안 함', e: !k.on && k.st.only ? `이 키워드만 일치 ${k.st.only}건 제외` : '', when: 'night' }));
   exs.forEach((x) => { if (x.added && x.on) l.push({ key: 'exadd:' + x.w, k: `제외어 '${x.w}'`, v: '추가', when: 'night' });
     else if (!x.added && !x.on) l.push({ key: 'ex:' + x.w, k: `제외어 '${x.w}'`, v: '삭제', e: S.exclude[x.w] ? `지난주 기준 +${S.exclude[x.w]}건` : '', when: 'night' }); });
-  if (moved()) l.push({ key: 'weights', k: '정렬 기준', v: KEYS.filter((k) => w[k] !== sw[k]).map((k) => `${NAME[k]} ${w[k]}`).join(', '), e: savedMode === 'weighted' ? '' : '기본 정렬 → 가중치 정렬', when: 'week' });
+  if (moved()) l.push({ key: 'weights', k: '정렬 기준', v: KEYS.filter((k) => w[k] !== sw[k]).map((k) => `${NAME[k]} ${w[k]}`).join(', '), e: savedMode === 'weighted' ? '' : '정렬 기본값 → 직접 설정', when: 'week' });
   if (tc !== savedTc) { const e = est(tc); l.push({ key: 'tc', k: '토픽 수', v: `${savedTc} → ${tc}`, e: `예상 ${Math.round(e.min[0])}~${Math.round(e.min[1])}분 · $${e.usd[0].toFixed(2)}~${e.usd[1].toFixed(2)}`, when: 'week' }); }
   return l;
 };
-const sum = () => { const l = list(); if (!cur || !l.some((x) => x.when === 'night')) return ''; return `지난주 기준 +${cur.gain} / −${cur.lose}건`; };
-const note = (l) => {
-  const out = [];
-  if (cur?.definitions_changed?.length) out.push('관련성 판정 기준 변경 포함 · 추가 비용 없음');
-  if (l.some((x) => x.key === 'weights') && savedMode !== 'weighted') out.push('가중치 정렬로 전환');
-  return out.join(' · ');
-};
 let render = null;
-render = saveFlow({ list, sum, note, onSave: async (l) => {
+render = saveFlow({ list, onSave: async (l) => {
   for (const k of kws.filter((x) => x.on !== x.saved)) { await api(`keywords/${k.id}`, { method: 'PATCH', body: { enabled: k.on } }); k.saved = k.on; }
   for (const nm of [...added].reverse()) { await api('keywords', { method: 'POST', body: { name: nm } }); }
   if (l.some((x) => x.key.startsWith('ex'))) {

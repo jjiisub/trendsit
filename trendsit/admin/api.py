@@ -43,10 +43,11 @@ from .api_common import (  # noqa: F401 (api.X로 쓰던 이름 재노출)
 )
 from .api_sources import SourcesApi
 from .api_views import ViewsApi
+from .pending import PendingApi
 from .store import Store
 
 
-class AdminApp(SourcesApi, ViewsApi):
+class AdminApp(SourcesApi, ViewsApi, PendingApi):
     def __init__(self, admin_dir: Path, *, config_dir: Path | None = None, db_path: Path | None = None,
                  fetcher_factory: Callable[[], Fetcher] | None = None, today: Callable[[], date] | None = None,
                  clock: Callable[[], float] = time.monotonic, probe_interval: float = PROBE_INTERVAL,
@@ -88,13 +89,13 @@ class AdminApp(SourcesApi, ViewsApi):
         try:
             return overlay.build_keywords(self.config_dir, user or self.store.user_keywords(), self.store.managed())
         except (overlay.OverlayError, ValidationError) as e:
-            raise ApiError(409, "저장된 키워드 덮어쓰기가 틀림(되돌리기로 고칠 것)", "keywords.yaml") from e
+            raise ApiError(409, "설정 파일 오류", "keywords.yaml") from e
 
     def _sources(self, user: overlay.UserSources | None = None) -> Any:
         try:
             return overlay.build_sources(self.config_dir, user or self.store.user_sources())
         except (overlay.OverlayError, ValidationError) as e:
-            raise ApiError(409, "저장된 소스 덮어쓰기가 틀림(되돌리기로 고칠 것)", "sources.yaml") from e
+            raise ApiError(409, "설정 파일 오류", "sources.yaml") from e
 
     def _save_keywords(self, user: overlay.UserKeywords, action: str, label: str | None = None) -> str:
         try:

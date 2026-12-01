@@ -107,6 +107,7 @@ def _routes(app: AdminApp) -> list[tuple[str, re.Pattern[str], Handler]]:
         ("GET", r"/admin/api/notify", lambda q: app.notify_view()),
         ("PUT", r"/admin/api/notify", lambda q: app.notify_put(q.body)),
         ("GET", r"/admin/api/pending", lambda q: {"pending": app.pending()}),
+        ("POST", r"/admin/api/pending/revert", lambda q: app.pending_revert(q.body)),
         ("GET", r"/admin/api/history", lambda q: app.history()),
         ("POST", r"/admin/api/revert", lambda q: app.revert(q.body)),
     ]
@@ -287,7 +288,7 @@ def make_handler(app: AdminApp, settings: Settings) -> type[BaseHTTPRequestHandl
             if not settings.csrf.valid(token):
                 token = settings.csrf.issue()
             nonce = secrets.token_urlsafe(16)
-            head = (UI / "_head.html").read_text(encoding="utf-8").replace("{{TITLE}}", f"{title} - 브리핑 관리")
+            head = (UI / "_head.html").read_text(encoding="utf-8").replace("{{TITLE}}", title if name == "home" else f"{title} - 브리핑 관리")
             html = (UI / f"{name}.html").read_text(encoding="utf-8").replace("{{HEAD}}", head)
             html = html.replace("{{TOKEN}}", token).replace("{{NONCE}}", nonce)
             attrs = "Path=/; HttpOnly; SameSite=Strict" + ("; Secure" if settings.secure_cookie else "")

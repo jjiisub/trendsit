@@ -11,10 +11,33 @@ class ApiErr extends Error { constructor(status, body) { super(body.error || `�
 async function api(path, { method = 'GET', body } = {}) {
   const opt = { method, headers: { 'X-Admin-Token': TOKEN }, credentials: 'same-origin' };
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  const r = await fetch(path.startsWith('/') ? path : '/admin/api/' + path, opt);
-  const j = await r.json().catch(() => ({}));
+  let r;
+  try { r = await fetch(path.startsWith('/') ? path : '/admin/api/' + path, opt); }
+  catch { throw new ApiErr(0, { error: '연결 끊김 · 새로고침 필요' }); }   // Access 만료면 교차 출처 이동으로 여기로 옴
+  if (r.status === 401) throw new ApiErr(401, { error: '로그인 만료 · 새로고침 필요' });
+  if (!(r.headers.get('content-type') || '').includes('application/json')) throw new ApiErr(r.status, { error: '응답 오류 · 새로고침 필요' });
+  const j = await r.json().catch(() => null);
+  if (j === null) throw new ApiErr(r.status, { error: '응답 오류' });
   if (!r.ok) throw new ApiErr(r.status, j);
   return j;
+}
+// 저장 실패 문구: 규칙 위반(409·422)이면 서버의 짧은 이유, 그 밖은 일반 문구
+const failMsg = (e) => (e.status === 409 || e.status === 422) ? `저장 실패 · ${e.message}` : (e.status === 0 || e.status === 401 || e.status === 200) ? e.message : '저장 실패';
+
+// 첫 데이터를 못 받으면 본문 대신 한 줄과 다시 시도(조작 요소를 남기지 않음)
+function failed(e) {
+  const m = document.querySelector('main'), h = m.querySelector('h1')?.outerHTML || '';
+  m.innerHTML = `<div class="ah">${h}</div><section class="bd mt0"><div class="bp"><p class="err">불러오기 실패${e && (e.status === 0 || e.status === 401) ? ` · ${esc(e.message)}` : ''}</p><button class="btn" type="button" id="retry">다시 시도</button></div></section>`;
+  m.querySelector('#retry').addEventListener('click', () => location.reload());
+  document.querySelector('.savebar')?.remove();
+}
+
+// 목록을 다시 그릴 때 초점 유지: 초점이 있던 요소의 data-* 로 다시 찾는다
+function keepFocus(root, fn) {
+  const a = document.activeElement, inside = a && root.contains(a);
+  const sel = inside ? [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : '';
+  fn();
+  if (inside && sel) root.querySelector(a.tagName.toLowerCase() + sel)?.focus();
 }
 
 // CSP(style-src 'self'): HTML의 style 속성 대신 data-flex·data-w·data-l을 그린 뒤 여기서 칠한다
@@ -63,6 +86,7 @@ function saveFlow({ list, onSave, sum = null, note = null }) {
     <div class="sheet-a"><button class="btn quiet" type="button" popovertarget="confirm" popovertargetaction="hide">취소</button><button class="btn pri" type="button" id="cf-ok">저장</button></div>`;
   document.body.append(sh);
   drag(sh);
+  let saved = false;
   const render = () => {
     const l = list();
     bar.hidden = !l.length; document.body.classList.toggle('has-bar', !!l.length);
@@ -75,11 +99,13 @@ function saveFlow({ list, onSave, sum = null, note = null }) {
     const nt = note && note(l); $('#cf-n').hidden = !nt; $('#cf-n').textContent = nt || '';
   };
   $('#cf-ok').addEventListener('click', async () => {
-    const l = list(), b = $('#cf-ok'); b.disabled = true;
-    try { await onSave(l); sh.hidePopover(); toast('저장 완료'); }
-    catch (e) { toast(`저장 실패: ${e.message}`); }
+    const l = list(), b = $('#cf-ok'); if (b.disabled) return; b.disabled = true;
+    try { await onSave(l); saved = true; sh.hidePopover(); toast('저장 완료'); }
+    catch (e) { toast(failMsg(e)); }
     finally { b.disabled = false; render(); }
   });
+  sh.addEventListener('toggle', (e) => { bar.classList.toggle('under', e.newState === 'open'); if (e.newState === 'open') $('#cf-ok').focus(); });
+  addEventListener('beforeunload', (e) => { if (list().length && !saved) { e.preventDefault(); e.returnValue = ''; } });
   render();
   return render;
 }
@@ -99,5 +125,5 @@ function stepper(btn, dir, fn) {
 const debounce = (fn, ms = 250) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
 const md = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; };
 
-window.ADM = { stepper, api, ApiErr, esc, $, motion, n, dot, paint, toast, drag, saveFlow, debounce, md, loadWhen, get WHEN() { return WHEN; }, get when() { return when; } };
+window.ADM = { failed, keepFocus, failMsg, stepper, api, ApiErr, esc, $, motion, n, dot, paint, toast, drag, saveFlow, debounce, md, loadWhen, get WHEN() { return WHEN; }, get when() { return when; } };
 })();
