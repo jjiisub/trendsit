@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 from ..core import overlay
 from .api_common import PROBE_CACHE_MAX, PROBE_TTL, SOURCE_ID, URL_MAX, ApiError, _bool, _obj, _text
 
+PRIO_KO = {"high": "높음", "normal": "보통", "low": "낮음"}
+
 
 class SourcesApi:
     # ---------- 소스 ----------
@@ -83,7 +85,9 @@ class SourcesApi:
                 user.priority[sid] = b["priority"]
             if "options" in b:
                 user.options[sid] = {**user.options.get(sid, {}), **self._options(entry, b["options"])}
-            hid = self._save_sources(user, f"소스 수정 {sid}")
+            what = [("사용" if b["enabled"] else "사용 안 함") if "enabled" in b else "",
+                    f"우선순위 {PRIO_KO[b['priority']]}" if "priority" in b else "", "수집 설정 변경" if "options" in b else ""]
+            hid = self._save_sources(user, f"소스 수정 {sid}", f"{entry.name} · {', '.join(x for x in what if x)}")
         return {"id": sid, "history_id": hid}
 
     @staticmethod
@@ -196,7 +200,8 @@ class SourcesApi:
                 entry["enabled"] = True  # 사람이 직접 추가한 소스는 켠 채로(새 유형의 기본 꺼짐은 저장소 기본값에만)
                 (user.added_video if video else user.added_text).append(entry)
                 what = "소스 추가"
-            hid = self._save_sources(user, f"{what} {sid}")
+            hid = self._save_sources(user, f"{what} {sid}",
+                                     f"{sid if 'github.tracked' in sug else entry['name']} · " + ("추적 레포 추가" if "github.tracked" in sug else "소스 추가"))
         self._probes.pop(pid, None)
         return {"id": sid, "history_id": hid}
 
@@ -214,5 +219,5 @@ class SourcesApi:
             user.added_video = [x for x in user.added_video if x.get("id") != sid]
             for d in (user.enabled, user.priority, user.options):
                 d.pop(sid, None)
-            hid = self._save_sources(user, f"소스 삭제 {sid}")
+            hid = self._save_sources(user, f"소스 삭제 {sid}", f"{added[0].get('name') or sid} · 소스 삭제")
         return {"id": sid, "history_id": hid}

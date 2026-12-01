@@ -32,6 +32,14 @@ CRITERIA = [  # 화면 이름과 보조 글씨
 ]
 
 
+def _fallback_label(h: dict[str, Any]) -> str:
+    """label이 없는 옛 이력(12/2 이전): 영문 id·이력 번호를 빼고 종류만."""
+    from .store import KIND
+
+    kind = KIND.get(h.get("file", ""), "설정")
+    return f"{kind} 변경 되돌림" if str(h.get("action", "")).startswith("되돌리기") else f"{kind} 변경"
+
+
 class ViewsApi:
     # self.store·config_dir·db_path·site_json·today·_db·_keywords·_sources는 AdminApp이 준다
 
@@ -145,6 +153,7 @@ class ViewsApi:
             mark = week if h["file"] == "brief.yaml" else night
             if at > mark:
                 out.append({"id": h["id"], "file": h["file"], "action": h["action"], "at": at,
+                            "label": h.get("label") or _fallback_label(h),
                             "when": "week" if h["file"] == "brief.yaml" else "night"})
         return out
 
@@ -396,15 +405,17 @@ class ViewsApi:
                 ub.rank = om.UserRank(mode=b["mode"], weights=om.RankWeights(**w) if w else None)
             except ValidationError as e:
                 raise _validation(e, "rank") from e
-            hid = self._save_brief(ub, "정렬 기준 " + ("가중치 정렬" if b["mode"] == "weighted" else "기본 정렬"))
+            hid = self._save_brief(ub, "정렬 기준 " + ("가중치 정렬" if b["mode"] == "weighted" else "기본 정렬"),
+                                   "정렬 기준 · " + ("가중치 정렬 " + " · ".join(f"{n} {w[k]}" for k, n, _ in CRITERIA)
+                                                    if w else "기본 정렬"))
         return {"history_id": hid}
 
-    def _save_brief(self, ub: om.UserBrief, action: str) -> str:
+    def _save_brief(self, ub: om.UserBrief, action: str, label: str | None = None) -> str:
         try:
             config.FILES["brief.yaml"].model_validate(om.merge_brief(overlay._base_raw(self.config_dir, "brief.yaml"), ub))
         except ValidationError as e:
             raise _validation(e, "brief") from e
-        return self.store.write("brief.yaml", ub, action)
+        return self.store.write("brief.yaml", ub, action, label)
 
     # ---------- 토픽 수 ----------
     def topics_view(self) -> dict[str, Any]:
@@ -430,7 +441,7 @@ class ViewsApi:
         with self.store.locked():
             ub = self._brief_user()
             ub.topics_max = None if v == base["topics"]["max"] else v
-            hid = self._save_brief(ub, f"토픽 수 {v}")
+            hid = self._save_brief(ub, f"토픽 수 {v}", f"토픽 수 · {v}개")
         return {"history_id": hid, "max": v}
 
     # ---------- 실행 기록 ----------
@@ -490,5 +501,6 @@ class ViewsApi:
             for k, v in vals.items():
                 setattr(un, k, v)
             names = {"on_publish": "브리핑 도착", "on_nightly_failure": "실행 실패"}
-            hid = self.store.write("notify.yaml", un, "알림 " + ", ".join(f"{names[k]} {'사용' if v else '사용 안 함'}" for k, v in vals.items()))
+            txt = ", ".join(f"{names[k]} {'사용' if v else '사용 안 함'}" for k, v in vals.items())
+            hid = self.store.write("notify.yaml", un, "알림 " + txt, "알림 · " + txt)
         return {"history_id": hid}

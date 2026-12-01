@@ -319,8 +319,6 @@ body.has-bar{padding-bottom:96px}
   .pc{margin-left:0;margin-right:0}
 }
 @media (min-width:1024px){
-  .home-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:0 28px;align-items:end}
-  .home-grid .pend,.home-grid .nopend-w{margin-top:0;align-self:end}
   .flow{grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
   .link+.stage::before{content:"";position:absolute;left:-23px;top:46px;width:18px;border-top:1.5px dashed var(--line-2)}
   .link+.stage::after{content:"";position:absolute;left:-11px;top:42px;width:7px;height:7px;border-right:1.5px solid var(--line-2);border-top:1.5px solid var(--line-2);rotate:45deg}

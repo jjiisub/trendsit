@@ -96,23 +96,23 @@ class AdminApp(SourcesApi, ViewsApi):
         except (overlay.OverlayError, ValidationError) as e:
             raise ApiError(409, "저장된 소스 덮어쓰기가 틀림(되돌리기로 고칠 것)", "sources.yaml") from e
 
-    def _save_keywords(self, user: overlay.UserKeywords, action: str) -> str:
+    def _save_keywords(self, user: overlay.UserKeywords, action: str, label: str | None = None) -> str:
         try:
             overlay.build_keywords(self.config_dir, user, self.store.managed())
         except ValidationError as e:
             raise _validation(e, "keywords") from e
         except overlay.OverlayError as e:
             raise ApiError(422, str(e), "keywords") from e
-        return self.store.write("keywords.yaml", user, action)
+        return self.store.write("keywords.yaml", user, action, label)
 
-    def _save_sources(self, user: overlay.UserSources, action: str) -> str:
+    def _save_sources(self, user: overlay.UserSources, action: str, label: str | None = None) -> str:
         try:
             overlay.build_sources(self.config_dir, user)
         except ValidationError as e:
             raise _validation(e, "sources") from e
         except overlay.OverlayError as e:
             raise ApiError(422, str(e), "sources") from e
-        return self.store.write("sources.yaml", user, action)
+        return self.store.write("sources.yaml", user, action, label)
 
     # ---------- 상태 ----------
     def state(self) -> dict[str, Any]:
@@ -208,7 +208,7 @@ class AdminApp(SourcesApi, ViewsApi):
                 raise ApiError(409, "같은 id의 키워드가 있음", "id")
             self._check_name(name, kid, effs)
             user.keywords[kid] = overlay.UserKeyword(name=name, note=note or None, enabled=on)
-            hid = self._save_keywords(user, f"키워드 추가 {kid}")
+            hid = self._save_keywords(user, f"키워드 추가 {kid}", f"키워드 '{name}' · 추가")
         return {"id": kid, "history_id": hid}
 
     def update_keyword(self, kid: str, body: Any) -> dict[str, Any]:
@@ -231,7 +231,9 @@ class AdminApp(SourcesApi, ViewsApi):
             if "enabled" in b:
                 cur.enabled = _bool(b["enabled"], "enabled")
             user.keywords[kid] = cur
-            hid = self._save_keywords(user, f"키워드 수정 {kid}")
+            what = [("사용" if cur.enabled else "사용 안 함") if "enabled" in b else "", "이름 변경" if "name" in b else "",
+                    "메모 변경" if "note" in b else ""]
+            hid = self._save_keywords(user, f"키워드 수정 {kid}", f"키워드 '{e.name}' · {', '.join(x for x in what if x)}")
         return {"id": kid, "history_id": hid, "was": e.name}
 
     def delete_keyword(self, kid: str) -> dict[str, Any]:
@@ -243,7 +245,8 @@ class AdminApp(SourcesApi, ViewsApi):
             if kid not in user.keywords:
                 raise ApiError(409, "기본값과 같음(지울 사용자 항목 없음)")
             del user.keywords[kid]
-            hid = self._save_keywords(user, ("키워드 기본값으로 " if e.origin == "default" else "키워드 삭제 ") + kid)
+            hid = self._save_keywords(user, ("키워드 기본값으로 " if e.origin == "default" else "키워드 삭제 ") + kid,
+                                      f"키워드 '{e.name}' · " + ("기본값으로" if e.origin == "default" else "삭제"))
         return {"id": kid, "history_id": hid, "result": "default" if e.origin == "default" else "deleted"}
 
     def alias(self, kid: str, body: Any, *, remove: bool) -> dict[str, Any]:
@@ -265,7 +268,8 @@ class AdminApp(SourcesApi, ViewsApi):
                     raise ApiError(422, "뺀 별칭 목록에 없음", "alias")
                 cur.removed_aliases = [a for a in cur.removed_aliases if a.casefold() != alias.casefold()]
             user.keywords[kid] = cur
-            hid = self._save_keywords(user, f"별칭 {'빼기' if remove else '되살리기'} {kid}")
+            hid = self._save_keywords(user, f"별칭 {'빼기' if remove else '되살리기'} {kid}",
+                                      f"키워드 '{e.name}' · 별칭 '{alias}' {'삭제' if remove else '복원'}")
         return {"id": kid, "history_id": hid}
 
     def regenerate(self, kid: str, body: Any) -> dict[str, Any]:
@@ -273,11 +277,11 @@ class AdminApp(SourcesApi, ViewsApi):
         with self.store.locked():
             user = self.store.user_keywords()
             _, _, effs = self._keywords(user)
-            self._find(kid, effs)
+            e = self._find(kid, effs)
             cur = copy.deepcopy(user.keywords.get(kid) or overlay.UserKeyword())
             cur.regenerate_requested_at = _now()
             user.keywords[kid] = cur
-            hid = self._save_keywords(user, f"다시 만들기 요청 {kid}")
+            hid = self._save_keywords(user, f"다시 만들기 요청 {kid}", f"키워드 '{e.name}' · 별칭 다시 만들기")
         return {"id": kid, "history_id": hid, "requested_at": cur.regenerate_requested_at}
 
     def set_exclude(self, body: Any) -> dict[str, Any]:
@@ -290,8 +294,13 @@ class AdminApp(SourcesApi, ViewsApi):
             out[k] = list(dict.fromkeys(_text(w, f"{k}[{i}]", 1, 30) for i, w in enumerate(v)))
         with self.store.locked():
             user = self.store.user_keywords()
+            kw0, _, _ = self._keywords(user)
+            before = {w.casefold(): w for w in kw0.exclude}
             user.exclude = overlay.ExcludeEdit(**out)
-            hid = self._save_keywords(user, "제외어 수정")
+            kw1, _, _ = self._keywords(user)
+            after = {w.casefold(): w for w in kw1.exclude}
+            parts = [f"'{after[k]}' 추가" for k in after if k not in before] + [f"'{before[k]}' 삭제" for k in before if k not in after]
+            hid = self._save_keywords(user, "제외어 수정", "제외어 " + (", ".join(parts) if parts else "변경 없음"))
         return {"history_id": hid}
 
     def keyword_preview(self, kid: str, remove: str | None) -> dict[str, Any]:

@@ -295,3 +295,29 @@ def test_source_priority_reflected_in_rank_preview(app):
     assert before == {10: 0.5, 11: 0.5} and after == {10: 1.0, 11: 0.5}
     w = {"relevance": 0, "sources": 0, "interest": 0, "recency": 0, "priority": 10}
     assert app.rank_preview({"weights": w})["order"][0] == 10
+
+
+def test_pending_labels_are_human_readable(app):
+    """적용 대기 줄 문구 표(12/2): 무엇 · 어떻게. 영문 id·이력 번호·낱말 중복 없음."""
+    import re as _re
+
+    app.update_keyword("agent", {"enabled": False})
+    app.add_keyword({"name": "음성 AI"})
+    app.set_exclude({"add": ["부동산"], "remove": []})
+    app.patch_source("simonw", {"priority": "high"})
+    app.patch_source("simonw", {"enabled": False})
+    app.rank_put({"mode": "weighted", "weights": {"relevance": 10, "sources": 50, "interest": 15, "recency": 10, "priority": 15}})
+    app.topics_put({"max": 12})
+    first = app.store.history()[-1]["id"]
+    app.revert({"id": first})
+    got = [p["label"] for p in reversed(app.pending())]
+    src = config.load("sources.yaml", overlay=False)
+    simon = next(s.name for s in src.text if s.id == "simonw")
+    agent = next(k.canonical for k in config.load("keywords.yaml", overlay=False).keywords if k.id == "agent")
+    assert got[:7] == [f"키워드 '{agent}' · 사용 안 함", "키워드 '음성 AI' · 추가", "제외어 '부동산' 추가",
+                       f"{simon} · 우선순위 높음", f"{simon} · 사용 안 함",
+                       "정렬 기준 · 가중치 정렬 관련성 10 · 언급한 곳 수 50 · 키워드 유사도 15 · 최신성 10 · 소스 우선순위 15",
+                       "토픽 수 · 12개"]
+    assert _re.fullmatch(r"키워드·제외어 변경 되돌림\(\d+/\d+ \d\d:\d\d\)", got[7])
+    for label in got:
+        assert not _re.search(r"\d{8}T\d{6}|simonw|agent\b|ai-general|\.yaml", label), label

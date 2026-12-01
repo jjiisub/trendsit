@@ -8,10 +8,9 @@ const night = W.runs.filter((r) => r.kind === 'nightly' && r.mode !== 'manual'),
 const bad7 = last7.filter((r) => r.status !== 'ok').length;
 const hm = (iso) => iso.slice(11, 16);
 $('#stat').innerHTML = `<span class="${bad7 ? '' : 'ok'}"><a href="/admin/runs">${bad7 ? `최근 밤 실행 ${bad7}회 문제` : `최근 밤 실행 ${last7.length}회 정상`}</a></span>${dot}<span>다음 발행 ${esc(when.weekly)}</span>`;
-const LABEL = { 'keywords.yaml': '키워드·제외어', 'sources.yaml': '소스', 'brief.yaml': '정렬·토픽 수', 'notify.yaml': '알림' };
 function pend(p) {
   $('#pend').innerHTML = p.length ? `<section class="pend" aria-labelledby="pd-h"><div class="bh"><h2 id="pd-h">적용 대기<span class="num">${p.length}</span></h2></div>
-    <ul class="pend-l">${p.slice(0, 6).map((x) => `<li><span class="w">${esc(LABEL[x.file] || x.file)} <span class="num">${esc(x.action)}</span></span><span class="e">${x.when === 'night' ? esc(when.nightly) + ' 실행부터' : esc(when.weekly) + ' 발행부터'}</span>
+    <ul class="pend-l">${p.slice(0, 6).map((x) => `<li><span class="w">${esc(x.label)}</span><span class="e">${x.when === 'night' ? esc(when.nightly) + ' 실행부터' : esc(when.weekly) + ' 발행부터'}</span>
       <button class="btn sm" type="button" data-h="${esc(x.id)}">되돌리기</button></li>`).join('')}</ul></section>` : '';
 }
 $('#pend').addEventListener('click', async (e) => {

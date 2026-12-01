@@ -17,8 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from ..core import overlay
+from ..core.db import KST
 
 KEEP = 50
+KIND = {"keywords.yaml": "키워드·제외어", "sources.yaml": "소스", "brief.yaml": "정렬·토픽 수", "notify.yaml": "알림"}
 HISTORY_ID = re.compile(r"^\d{8}T\d{6}-\d{3}$")
 
 
@@ -51,15 +53,16 @@ class Store:
             finally:
                 fcntl.flock(f, fcntl.LOCK_UN)
 
-    def write(self, name: str, model: Any, action: str) -> str:
-        """잠금 안에서 부른다. 직전 내용을 이력에 남기고 교체. 이력 id를 돌려준다."""
+    def write(self, name: str, model: Any, action: str, label: str | None = None) -> str:
+        """잠금 안에서 부른다. 직전 내용을 이력에 남기고 교체. 이력 id를 돌려준다.
+        action = 기록용(영문 id 포함), label = 화면에 보이는 한 줄(무엇 · 어떻게, 내부 id 없음)."""
         if name not in overlay.USER_FILES:
             raise ValueError(name)
-        hid = self._snapshot(name, action)
+        hid = self._snapshot(name, action, label)
         overlay.write_atomic(self.dir / name, overlay.dump_yaml(model.model_dump(exclude_defaults=True)))
         return hid
 
-    def _snapshot(self, name: str, action: str) -> str:
+    def _snapshot(self, name: str, action: str, label: str | None = None) -> str:
         hist = self.dir / "history"
         hist.mkdir(parents=True, exist_ok=True)
         self._seq = (self._seq + 1) % 1000
@@ -69,6 +72,8 @@ class Store:
         (hist / f"{hid}.yaml").write_text(cur.read_text(encoding="utf-8") if existed else "", encoding="utf-8")
         line = {"id": hid, "file": name, "at": datetime.now(UTC).isoformat(timespec="seconds"), "action": action,
                 "existed": existed}
+        if label:
+            line["label"] = label
         with open(hist / "index.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
         self._prune()
@@ -109,7 +114,8 @@ class Store:
             raise KeyError(hid)
         content = (self.dir / "history" / f"{hid}.yaml").read_text(encoding="utf-8")
         name = row["file"]
-        self._snapshot(name, f"되돌리기 {hid}")
+        at = datetime.fromisoformat(row["at"]).astimezone(KST)
+        self._snapshot(name, f"되돌리기 {hid}", f"{KIND.get(name, '설정')} 변경 되돌림({at.month}/{at.day} {at:%H:%M})")
         target = self.dir / name
         if row.get("existed"):
             overlay.write_atomic(target, content)

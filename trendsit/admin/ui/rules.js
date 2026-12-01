@@ -108,6 +108,7 @@ function updW() {
     li.querySelector('[data-d="-1"]').disabled = w[x] <= 0 || total() - w[x] <= 0; li.querySelector('[data-d="1"]').disabled = w[x] >= 100; });
   $('#ratio').innerHTML = KEYS.map((k) => `<i class="${w[k] !== sw[k] ? 'on' : ''}" data-flex="${w[k]}">${pct(k) >= 12 ? `${NAME[k]} ${pct(k)}%` : ''}</i>`).join('');
   paint($('#ratio'));
+  $('#ratio').querySelectorAll('i').forEach((el) => { if (el.scrollWidth > el.clientWidth + 1) el.textContent = ''; });  // 좁은 칸은 색만
   preview2();
 }
 const held = (k, on) => document.querySelectorAll('#wts li').forEach((li) => li.classList.toggle('held', on && li.dataset.k === k));
