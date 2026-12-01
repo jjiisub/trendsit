@@ -42,9 +42,11 @@ def decisions(db):
     return {r[0]: (r[1], r[2]) for r in db.conn.execute("SELECT item_id, decision, reason FROM item_relevance")}
 
 
-def test_repo_config_is_off_by_default():
+def test_repo_config_is_on_since_1201():
+    """2026-12-01 실서비스에서 켬(dev·test P 0.89·R 0.95). 되돌리려면 filter.yaml의 enabled·judge·rank_from_judge를 false로."""
     v2 = config.load("filter.yaml").relevance_v2
-    assert v2.enabled is False and v2.judge is False
+    assert v2.enabled is True and v2.judge is True and v2.rank_from_judge is True and v2.gate_above == 0.40
+    assert config.load("ops.yaml").filter_lookback_days == 1
     assert set(v2.interests) == {k.id for k in config.load("keywords.yaml").keywords}  # 판정용 정의가 키워드 13개와 같다
     rv2.keywords_with_aliases(config.load("keywords.yaml"), v2.extra_aliases)  # 보강 별칭의 키워드 id가 모두 있다
 
@@ -202,15 +204,18 @@ def test_rank_from_judge_sets_member_relevance(tmp_path, monkeypatch):
         db.conn.execute("INSERT INTO item_relevance(item_id, model, score, decision, reason) VALUES (?,?,?,?,?)",
                         (i, "m", 0.5, "keep", reason))
     db.conn.commit()
-    assert {m.key: m.relevance for m in text_members(db, "2026-W45")[0]} == {"it:1": "mid", "it:2": "mid"}
     real = config.load
 
-    def load(name, *a, **k):
-        c = real(name, *a, **k)
-        if name == "filter.yaml":
-            v2 = c.relevance_v2.model_copy(update={"enabled": True, "judge": True, "rank_from_judge": True})
-            c = c.model_copy(update={"relevance_v2": v2})
-        return c
+    def loader(on):
+        def load(name, *a, **k):
+            c = real(name, *a, **k)
+            if name == "filter.yaml":
+                v2 = c.relevance_v2.model_copy(update={"enabled": on, "judge": on, "rank_from_judge": on})
+                c = c.model_copy(update={"relevance_v2": v2})
+            return c
+        return load
 
-    monkeypatch.setattr(config, "load", load)
+    monkeypatch.setattr(config, "load", loader(False))
+    assert {m.key: m.relevance for m in text_members(db, "2026-W45")[0]} == {"it:1": "mid", "it:2": "mid"}
+    monkeypatch.setattr(config, "load", loader(True))
     assert {m.key: m.relevance for m in text_members(db, "2026-W45")[0]} == {"it:1": "high", "it:2": "mid"}

@@ -6,6 +6,7 @@ weekly_lock_wait_min: 240    # 주간 실행이 밤 실행 끝을 기다리는 �
 step_timeout_min: 60         # collect, filter, summarize, plan, deep text, repo-analyze, 빌드. 하루치 정상 실행은 수 분
 video_timeout_min: 240       # 영상 큐 전체. 영상 예산(deep.yaml video_minutes 90분) 처리에 영상 한 편이 15분 안팎 걸린 실측의 여유
 weekly_timeout_min: 120      # 주간 브리핑(묶기, 선별, 토픽마다 작성 ⇄ 검수)
+filter_lookback_days: 1      # 2026-12-01 0 → 1. filter·summarize 범위를 collect처럼 하루 앞까지(늦게 들어온 글이 판정 없이 빠지지 않게)
 # 5단계 내 기기 알림(trendsit/push, docs/handoff/PUSH_설계.md). 키·구독은 ~/.config/trendsit/. 발송 실패는 발행·nightly 결과를 바꾸지 않는다
 push:
   on_publish: false          # weekly publish 성공 직후
