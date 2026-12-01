@@ -171,7 +171,10 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
     marks, critic_failed = cr.public_marks(records, page)
     for i, sec in enumerate(sections):  # 절 check = 그 절에 공개 표시가 있음(제목·단락, 2026-11-30 (b))
         sec["check"] = any(m.startswith(f"sections[{i}].") for m in marks)
-    _add_figures(page, sections, refs)
+    def refs_any(ids: list[str]) -> list[str]:  # 선택 칸: 단락이 안 쓴 문장 id(it:N#s7)도 같은 글(it:N)의 출처 번호로
+        return list(dict.fromkeys(by_eid.get(i) or sid.get(i.split("#")[0]) for i in ids if by_eid.get(i) or sid.get(i.split("#")[0])))
+
+    _add_figures(page, sections, refs_any)
     rel: dict[str, Any] = {"type": t["relation_type"] or "new"}
     if t["relation_topic_id"]:
         rel["topic_id"] = t["relation_topic_id"]
@@ -182,7 +185,7 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
             "title": page.title, "summary": page.summary, "relation": rel,
             "head_tiles": [{"value": x.value, "label": x.label, "note": x.note, "refs": refs(x.refs)} for x in page.head_tiles],
             "sections": sections, "sources": sources, "channels": sorted({s["channel"] for s in sources}),
-            **({"glance": gl} if (gl := [{"lead": g.lead, "text": g.text, "refs": rs} for g in page.glance if (rs := refs(g.refs))]) else {}),
+            **({"glance": gl} if (gl := [{"lead": g.lead, "text": g.text, "refs": rs} for g in page.glance if (rs := refs_any(g.refs))]) else {}),
             # 공개: checks = 표시 위치(title·summary·sections[i].heading·sections[i].paragraphs[j]), critic_failed = 검수 못 거침.
             # 관리(실행 기록 화면만): check_admin = 이 판의 run과 사유 기록 전부(public 표시 포함)
             "has_check": bool(marks) or critic_failed, "checks": marks, "critic_failed": critic_failed,

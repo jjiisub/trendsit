@@ -56,6 +56,17 @@ def test_v1_quote_not_in_body_is_dropped():
     assert out.sections[0].figures == [] and any("V1" in e for e in dropped[0]["errors"])
 
 
+def test_v1_quote_from_evidence_text_is_accepted_with_its_ref():
+    """근거 원문(pack)의 부분 문자열인 인용도 통과(사용자 기준 '본문/근거'). refs는 그 근거 id여야 함."""
+    class It:
+        text = "GPT-6 Astra의 성공률은 62.5%, 작업당 비용은 1.10달러다. GPT-6.1 Sol은 61.4%, 0.19달러다."
+    q = ["GPT-6 Astra의 성공률은 62.5%, 작업당 비용은 1.10달러다. GPT-6.1 Sol은 61.4%, 0.19달러다"]
+    out, dropped = fg.screen(page([compare(quotes=q, refs=["it:9#s2"])]), 3, 4, {"it:9#s2": [It()]})
+    assert len(out.sections[0].figures) == 1 and dropped == []
+    out, dropped = fg.screen(page([compare(quotes=q, refs=["it:2#s1"])]), 3, 4, {"it:9#s2": [It()]})
+    assert out.sections[0].figures == [] and "V3" in dropped[0]["errors"][0]
+
+
 def test_v2_number_not_in_quotes_is_dropped():
     """값끼리 계산한 새 수치(제목의 '0.91달러 차이')를 버린다."""
     out, dropped = fg.screen(page([compare(title="작업당 비용 0.91달러 차이")]), 3, 4)

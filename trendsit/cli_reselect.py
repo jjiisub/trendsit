@@ -141,6 +141,17 @@ def cmd_write(args: argparse.Namespace) -> int:
     return 0 if not res.get("stopped") else 3
 
 
+def cmd_rescreen(args: argparse.Namespace) -> int:
+    from .brief import reselect_run as rr
+    from .brief.reselect import save_json
+
+    res = rr.rescreen_stage(_db(), args.week, args.run)
+    save_json(_out(args.week) / "rescreen.json", res)
+    for tid, v in res.items():
+        print(f"{tid}: 그림 {v['figures']}/{v['raw_figures']}, 한눈에 {v['glance']}/{v['raw_glance']}, 버림 {len(v['dropped'])}")
+    return 0
+
+
 def cmd_assemble(args: argparse.Namespace) -> int:
     from .brief import reselect as rs
     from .core.trace import Tracer
@@ -210,6 +221,10 @@ def register(sub: Any) -> None:
     w.add_argument("--max-usd", type=float, default=0.5, help="이 단계 상한(넘을 것 같으면 다음 토픽 전에 멈춤)")
     w.add_argument("--spec")
     w.set_defaults(fn=cmd_write)
+    rc = rsub.add_parser("rescreen", help="무료: 새 토픽의 첫 작성 출력에서 그림·한눈에를 지금 검사 규칙으로 다시 거름")
+    rc.add_argument("--week", type=_week, required=True)
+    rc.add_argument("--run", required=True)
+    rc.set_defaults(fn=cmd_rescreen)
     a = rsub.add_parser("assemble", help="무료: 판 두 개(only·union)를 새 run으로")
     common(a)
     a.add_argument("--run", required=True, help="select run")

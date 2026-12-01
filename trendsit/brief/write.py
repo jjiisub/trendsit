@@ -441,7 +441,7 @@ def write_topic(ctx: Ctx, topic: Applied, members: dict[str, Member], table: Ali
     if not final.sections:  # 근거 정리로 절이 모두 비면 격리(토픽 단위, export C-2 전체 중단 방지)
         res.status, res.page, res.attention = "failed", None, res.attention + ["근거 정리 뒤 남은 절 없음, 작성 실패"]
         return res
-    final, res.dropped_figures = figures.screen(final, *((0, 0) if winp.no_visuals else (winp.limits.figures_max, winp.limits.glance_max)))
+    final, res.dropped_figures = figures.screen(final, *((0, 0) if winp.no_visuals else (winp.limits.figures_max, winp.limits.glance_max)), pack)
     res.checks = _settle_code(res.records, checks.check(final, pack, res.n_sources, cfg), final)
     marks, _failed = cr.public_marks(res.checks, final)  # 절 check = 그 절에 공개 표시가 있음(2026-11-30 (b))
     secs = [s.model_copy(update={"check": any(m.startswith(f"sections[{i}].") for m in marks)}) for i, s in enumerate(final.sections)]

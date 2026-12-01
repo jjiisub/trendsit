@@ -1,9 +1,9 @@
 """작성자 선택 칸 검사(2026-12-02, 상세 본문 추천안 R 2단계): `sections[].figures`·`glance` → V1~V5를 통과한 것만 남긴다.
 
 반드시 지켜져야 하는 것은 프롬프트가 아니라 여기서 지킨다. 통과 못 한 그림·줄은 버리고(글은 그대로 발행) 버린 이유를 돌려준다.
-- V1 인용 구절(quotes)은 이 페이지 summary·단락 문장(형광 == 제외)의 부분 문자열
+- V1 인용 구절(quotes)은 이 페이지 summary·단락 문장(형광 == 제외) 또는 이 토픽 근거 원문(pack)의 부분 문자열
 - V2 그림·줄에 찍히는 모든 숫자(제목·메모·열 이름·행 이름·값, lead·text)가 인용 안에 있음. date는 "M월 D일"(또는 같은 날짜 표기)이 인용에 있음
-- V3 refs는 인용 구절이 든 단락의 근거 id 안(요약에만 있으면 페이지 단락 근거 안)
+- V3 refs는 인용 구절이 든 단락의 근거 id 또는 인용이 든 근거 원문의 id 안(요약에만 있으면 페이지 단락 근거 안)
 - V4 위치(after)·유형별 모양(행 수, 값 개수, compare 열 수, 수치로 읽힘, 비율 0~100, date는 사건 흐름 절), 페이지 상한, head_tiles와 겹침
 - V5 값은 인용 안의 글자 그대로(그림 행 값, lead. 전후 lead는 양쪽 각각)
 """
@@ -42,10 +42,12 @@ def num_value(v: str) -> float | None:
     return float(m[0]) if m else None
 
 
-def _body(page: TopicPage) -> list[tuple[str, list[str]]]:
-    """(문장 덩어리, 그 근거 id) — summary는 근거가 없어 페이지 단락 근거 전체로 본다."""
+def _body(page: TopicPage, pack: dict[str, Any] | None = None) -> list[tuple[str, list[str]]]:
+    """(문장 덩어리, 그 근거 id) — summary는 근거가 없어 페이지 단락 근거 전체로 본다. pack(근거 id → EvidenceItem 목록)이
+    있으면 근거 원문도 덩어리로 넣는다(12/2 운영 모델 시험: 모델이 단락 대신 근거 원문을 인용하는 경우가 대부분이었음)."""
     all_refs = sorted({r for s in page.sections for p in s.paragraphs for r in p.refs})
-    return [(plain(page.summary), all_refs)] + [(plain(p.text), list(p.refs)) for s in page.sections for p in s.paragraphs]
+    out = [(plain(page.summary), all_refs)] + [(plain(p.text), list(p.refs)) for s in page.sections for p in s.paragraphs]
+    return out + [(" ".join(getattr(x, "text", "") for x in v), [eid]) for eid, v in (pack or {}).items()]
 
 
 def _quotes_ok(quotes: list[str], body: list[tuple[str, list[str]]]) -> tuple[list[str], set[str]]:
@@ -78,8 +80,6 @@ def _shape(f: Figure, sec: Section) -> list[str]:
     want = len(f.cols) if f.kind == "compare" else 2 if f.kind == "change" else 1
     if f.kind == "compare" and not 1 <= len(f.cols) <= 3:
         errs.append("V4 compare 열 이름 1~3개")
-    elif f.kind != "compare" and f.cols:
-        errs.append("V4 cols는 compare만")
     if any(len(r.values) != want for r in f.rows):
         errs.append(f"V4 값 개수: 행마다 {want}개")
     if f.kind in PLOTTED and any(num_value(v) is None for r in f.rows for v in r.values):
@@ -123,7 +123,7 @@ def check_glance(g: GlanceLine, body: list[tuple[str, list[str]]], tiles: set[st
     errs = [f"V1 인용이 본문에 없음: {q[:40]}" for q in bad]
     qs = " ".join(g.quotes)
     errs += [f"V2 숫자 '{t}'가 인용에 없음 ({s[:30]})" for s in (g.lead, g.text) for t in numbers(s) if t not in qs]
-    parts = [x.strip() for x in g.lead.split("→")]
+    parts = [x.strip() for x in re.split(r"→| vs | / ", g.lead)]  # 전후·대비 lead는 양쪽 각각 글자 그대로
     if numbers(g.lead):
         errs += [f"V5 lead '{x}'가 인용 글자 그대로가 아님" for x in parts if x and x not in qs]
     errs += [f"V3 근거 {r}가 인용 단락의 근거 밖" for r in g.refs if r not in ok_refs]
@@ -134,9 +134,9 @@ def check_glance(g: GlanceLine, body: list[tuple[str, list[str]]], tiles: set[st
     return errs
 
 
-def screen(page: TopicPage, figures_max: int, glance_max: int) -> tuple[TopicPage, list[dict[str, Any]]]:
+def screen(page: TopicPage, figures_max: int, glance_max: int, pack: dict[str, Any] | None = None) -> tuple[TopicPage, list[dict[str, Any]]]:
     """검사를 통과한 그림·줄만 남긴 페이지와 버린 내역({where, kind, title, errors}). 상한을 넘는 것은 앞에서부터 남긴다."""
-    body = _body(page)
+    body = _body(page, pack)
     tiles = {t.value.strip() for t in page.head_tiles}
     dropped: list[dict[str, Any]] = []
     kept_n, seen = 0, set()
@@ -144,6 +144,7 @@ def screen(page: TopicPage, figures_max: int, glance_max: int) -> tuple[TopicPag
     for i, s in enumerate(page.sections):
         keep = []
         for k, f in enumerate(s.figures):
+            f = f if f.kind == "compare" or not f.cols else f.model_copy(update={"cols": []})  # compare 밖 열 이름은 쓰지 않으므로 지움
             errs = check_figure(f, s, body, tiles)
             sig = (f.kind, tuple(v for r in f.rows for v in r.values))
             if not errs and sig in seen:

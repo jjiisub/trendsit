@@ -99,3 +99,37 @@ def write_stage(ctx: Ctx, week: str, run_id: str, max_usd: float) -> dict[str, A
             break
     out["cost_usd"] = round(spent, 5)
     return out
+
+
+def rescreen_stage(db: Any, week: str, run_id: str) -> dict[str, Any]:
+    """무료: 새로 쓴 토픽의 첫 작성 출력(topic_pages round 1 raw_json)에서 figures·glance를 다시 가져와 지금 검사 규칙으로 다시 거른다.
+    검사 규칙을 고친 뒤 돈을 다시 쓰지 않고 다시 적용하는 경로(12/2 V1에 근거 원문 허용). 절은 제목이 같은 것끼리 맞춘다."""
+    from ..core import config
+    from ..core.artifacts_brief import TopicPage
+    from ..core.artifacts_figures import Figure, GlanceLine
+    from . import figures
+    from .evidence import cap_pack, pack_index, week_evidence
+
+    info = json.loads(db.conn.execute("SELECT summary_json FROM runs WHERE id=?", (run_id,)).fetchone()[0])["reselect"]
+    cfg = config.load("brief.yaml")
+    ev = week_evidence(db, week)
+    out = {}
+    for tid in info["new"]:
+        raw = db.conn.execute("SELECT raw_json FROM topic_pages WHERE run_id=? AND topic_id=? AND round=1", (run_id, tid)).fetchone()
+        last = db.conn.execute("SELECT round, page_json FROM topic_pages WHERE run_id=? AND topic_id=? ORDER BY round DESC LIMIT 1",
+                               (run_id, tid)).fetchone()
+        if not raw or not raw["raw_json"] or not last:
+            continue
+        r = json.loads(raw["raw_json"])
+        page = TopicPage.model_validate_json(last["page_json"])
+        figs = {s.get("heading"): s.get("figures") or [] for s in r.get("sections", [])}
+        secs = [s.model_copy(update={"figures": [Figure.model_validate(f) for f in figs.get(s.heading, [])]}) for s in page.sections]
+        page = page.model_copy(update={"sections": secs, "glance": [GlanceLine.model_validate(g) for g in r.get("glance") or []]})
+        kept, _ = cap_pack([ev.members[k] for k in info["new_members"][tid] if k in ev.members], cfg.evidence.max_tokens_per_topic)
+        page, dropped = figures.screen(page, cfg.write.figures.page_max, cfg.write.figures.glance_max, pack_index(kept))
+        with db.conn:
+            db.conn.execute("UPDATE topic_pages SET page_json=? WHERE run_id=? AND topic_id=? AND round=?",
+                            (page.model_dump_json(), run_id, tid, last["round"]))
+        out[tid] = {"figures": sum(len(s.figures) for s in page.sections), "glance": len(page.glance), "dropped": dropped,
+                    "raw_figures": sum(len(v) for v in figs.values()), "raw_glance": len(r.get("glance") or [])}
+    return out
