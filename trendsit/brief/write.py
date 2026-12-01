@@ -28,7 +28,7 @@ from ..core.db import DB
 from ..core.errors import LLMError
 from ..core.role import RoleFailed, load_role, run_role
 from . import check_records as cr
-from . import checks, fulltext, slides, term_check
+from . import checks, figures, fulltext, slides, term_check
 from .aliases import AliasTable, dict_pairs, english_target, translit_pattern, word_patterns
 from .evidence import EvidenceItem, Member, cap_pack, evidence_docs, pack_index
 from .revision import LOC, apply_revision, normalize_loc, top_loc
@@ -65,6 +65,7 @@ class TopicResult:
     checks: list[dict[str, Any]] = field(default_factory=list)  # 배지 사유 기록(check_records, topics.checks_json)
     records: list[dict[str, Any]] = field(default_factory=list)  # 작성 중 쌓는 기록(마지막에 정리해 checks로)
     dropped_diagrams: list[dict[str, Any]] = field(default_factory=list)  # 코드가 visual을 none으로 되돌린 절
+    dropped_figures: list[dict[str, Any]] = field(default_factory=list)  # 검사 V1~V5로 버린 figures·glance(no_visuals면 칸째)
     no_visuals: bool = False  # D-42: 잘림 뒤 no_visuals=true로 재시도해 회복한 토픽
 
 
@@ -87,7 +88,8 @@ def writer_limits(cfg: BriefConfig, n_sources: int) -> WriterLimits:
                         head_tiles_max=w.head_tiles_max, tiles_per_section=w.tiles_per_section, visuals_max=w.visuals_max, bars_items=w.bars_items,
                         visuals_target=w.visuals_target, highlights_page=w.highlights.page,
                         table_rows=w.table.rows, table_cols=w.table.cols, slides_max=w.slides_max, video_secs_max=w.video_secs_max,
-                        max_refs_per_paragraph=cfg.evidence.max_refs_per_paragraph)
+                        max_refs_per_paragraph=cfg.evidence.max_refs_per_paragraph,
+                        figures_max=w.figures.page_max, glance_max=w.figures.glance_max)
 
 
 def alias_lines(table: AliasTable, members: list[Member], translit: dict[str, str] | None = None) -> list[AliasLine]:
@@ -439,6 +441,7 @@ def write_topic(ctx: Ctx, topic: Applied, members: dict[str, Member], table: Ali
     if not final.sections:  # 근거 정리로 절이 모두 비면 격리(토픽 단위, export C-2 전체 중단 방지)
         res.status, res.page, res.attention = "failed", None, res.attention + ["근거 정리 뒤 남은 절 없음, 작성 실패"]
         return res
+    final, res.dropped_figures = figures.screen(final, *((0, 0) if winp.no_visuals else (winp.limits.figures_max, winp.limits.glance_max)))
     res.checks = _settle_code(res.records, checks.check(final, pack, res.n_sources, cfg), final)
     marks, _failed = cr.public_marks(res.checks, final)  # 절 check = 그 절에 공개 표시가 있음(2026-11-30 (b))
     secs = [s.model_copy(update={"check": any(m.startswith(f"sections[{i}].") for m in marks)}) for i, s in enumerate(final.sections)]

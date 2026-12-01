@@ -143,6 +143,12 @@ class RetryFailedCfg(_Strict):
     wait_sec: int = Field(ge=0)
 
 
+class FiguresCfg(_Strict):
+    """작성자 선택 칸(2026-12-02 상세 본문 R 2단계): 페이지 그림 상한, '한눈에' 줄 상한. 0이면 칸을 쓰지 않음."""
+    page_max: int = Field(default=0, ge=0)
+    glance_max: int = Field(default=0, ge=0)
+
+
 class WriteCfg(_Strict):
     input: WriteInputCfg
     summary: SummaryCfg
@@ -158,6 +164,7 @@ class WriteCfg(_Strict):
     slides_max: int
     video_secs_max: int
     highlights: HighlightsCfg
+    figures: FiguresCfg = FiguresCfg()
     retry_failed: RetryFailedCfg  # S9(015 흡수): weekly 작성 단계 뒤 LLMError failed 토픽 재시도
 
     def sections_for(self, n_sources: int) -> tuple[int, int]:

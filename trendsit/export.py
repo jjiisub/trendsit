@@ -63,7 +63,9 @@ def _topics(db: DB, week: str, run_id: str) -> list[dict[str, Any]]:
 def _topic_ref_slots(t: dict[str, Any]) -> list[tuple[str, list[str]]]:
     """토픽의 refs 칸 전부(C-2 검사용): 단락은 refs 1개 이상 필수, 나머지는 있으면 검사."""
     slots = [(f"head_tiles[{i}]", x["refs"]) for i, x in enumerate(t["head_tiles"])]
+    slots += [(f"glance[{i}]", x["refs"]) for i, x in enumerate(t.get("glance", []))]
     for i, s in enumerate(t["sections"]):
+        slots += [(f"sections[{i}].figures[{k}]", f["refs"]) for k, f in enumerate(s.get("figures", []))]
         slots += [(f"sections[{i}].paragraphs[{j}]", p["refs"]) for j, p in enumerate(s["paragraphs"])]
         v = s["visual"]
         if v and v["type"] == "bars" and v.get("ref"):

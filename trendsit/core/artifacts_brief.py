@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .artifacts import Document, RoleInput, RoleOutput, register_schemas
+from .artifacts_figures import Figure, GlanceLine
 
 if TYPE_CHECKING:
     from .context import Ctx
@@ -213,6 +214,7 @@ class Section(_Strict):
     table: Table | None = None
     tiles: list[Tile] = Field(default_factory=list, description="visual=tiles일 때 2~3개, 아니면 []")
     events: EventGroup | None = None
+    figures: list[Figure] = Field(default_factory=list, description="문장 속 수치 그림(선택). 코드가 검사해 통과 못 한 것은 버림")
     slide: str | None = Field(default=None, description="slide_candidates 중 하나의 sl: id. 코드가 채울 수도 있음")
     slide_caption: str = ""
     video_secs: list[int] = Field(default_factory=list, max_length=3, description="입력 타임라인의 sec")
@@ -256,6 +258,8 @@ class WriterLimits(_Strict):
     slides_max: int
     video_secs_max: int
     max_refs_per_paragraph: int
+    figures_max: int = Field(default=0, description="페이지 전체 figures 상한(0이면 쓰지 않음)")
+    glance_max: int = Field(default=0, description="glance 줄 상한(0이면 쓰지 않음)")
 
 
 class WriterInput(RoleInput):
@@ -271,6 +275,7 @@ class WriterInput(RoleInput):
 class TopicPage(RoleOutput):
     head_tiles: list[Tile] = Field(default_factory=list, max_length=4)
     sections: list[Section]
+    glance: list[GlanceLine] = Field(default_factory=list, description="본문 앞 '한눈에' 줄(선택). 코드가 검사해 통과 못 한 줄은 버림")
     summary: str = Field(description="1~2문장(사건+쟁점), 150자 안팎")
     title: str = Field(description="명사구 30자 안팎")
 

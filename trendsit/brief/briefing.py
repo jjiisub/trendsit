@@ -129,6 +129,16 @@ def _slide_of(db: DB, s: Any) -> dict[str, Any] | None:
             "image": f"slides/{video_id}_{sec}.jpg"}
 
 
+def _add_figures(page: Any, sections: list[dict[str, Any]], refs: Any) -> None:
+    """선택 칸 figures(2026-12-02 R 2단계, 검사 V1~V5 통과분만 저장됨)를 절에 붙인다. 없으면 칸 자체를 두지 않는다(화면 불변)."""
+    for s, sec in zip(page.sections, sections, strict=True):
+        figs = [{"kind": f.kind, "after": f.after, "title": f.title, "note": f.note, "cols": f.cols,
+                 "rows": [{"label": r.label, "values": r.values, "em": r.em} for r in f.rows], "refs": rs}
+                for f in s.figures if (rs := refs(f.refs))]
+        if figs:
+            sec["figures"] = figs
+
+
 def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """topics + topic_pages(최종판) + topic_evidence → 사이트 데이터 토픽 v2 모양.
     sources_by_id: 근거 id → {channel, site, title, date, url, [origin]}."""
@@ -161,6 +171,7 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
     marks, critic_failed = cr.public_marks(records, page)
     for i, sec in enumerate(sections):  # 절 check = 그 절에 공개 표시가 있음(제목·단락, 2026-11-30 (b))
         sec["check"] = any(m.startswith(f"sections[{i}].") for m in marks)
+    _add_figures(page, sections, refs)
     rel: dict[str, Any] = {"type": t["relation_type"] or "new"}
     if t["relation_topic_id"]:
         rel["topic_id"] = t["relation_topic_id"]
@@ -171,6 +182,7 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
             "title": page.title, "summary": page.summary, "relation": rel,
             "head_tiles": [{"value": x.value, "label": x.label, "note": x.note, "refs": refs(x.refs)} for x in page.head_tiles],
             "sections": sections, "sources": sources, "channels": sorted({s["channel"] for s in sources}),
+            **({"glance": gl} if (gl := [{"lead": g.lead, "text": g.text, "refs": rs} for g in page.glance if (rs := refs(g.refs))]) else {}),
             # 공개: checks = 표시 위치(title·summary·sections[i].heading·sections[i].paragraphs[j]), critic_failed = 검수 못 거침.
             # 관리(실행 기록 화면만): check_admin = 이 판의 run과 사유 기록 전부(public 표시 포함)
             "has_check": bool(marks) or critic_failed, "checks": marks, "critic_failed": critic_failed,

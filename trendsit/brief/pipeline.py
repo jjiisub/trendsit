@@ -107,9 +107,17 @@ def _log_topic(tr: Any, t: sel.Applied, res: wr.TopicResult) -> None:
             attention=res.status != "passed" or bool(res.attention),
             detail={"topic_id": t.topic_id, "evidence": res.evidence_ids, "dropped_evidence": res.dropped_ids,
                     "no_visuals": res.no_visuals, "dropped_diagrams": res.dropped_diagrams, "checks": res.checks,
-                    "n_sources": res.n_sources, "costs": res.costs, "rounds": [
+                    "n_sources": res.n_sources, "costs": res.costs, "dropped_figures": res.dropped_figures,
+                    "figures": _figure_counts(res), "rounds": [
                         {"round": lg.round, "checker": lg.checker, "status": lg.status, "issues": lg.issues,
                          "reverts": lg.reverts, "autofix": len(lg.autofix)} for lg in res.rounds]})
+
+
+def _figure_counts(res: wr.TopicResult) -> dict[str, int]:
+    """선택 칸(그림·한눈에) 남은 수와 검사로 버린 수(2026-12-02 R 2단계)."""
+    p = res.page
+    return {"figures": sum(len(s.figures) for s in p.sections) if p else 0, "glance": len(p.glance) if p else 0,
+            "dropped": len(res.dropped_figures)}
 
 
 def _write_phase(ctx: Ctx, topics: list[sel.Applied], ev: WeekEvidence, table: al.AliasTable, cfg: BriefConfig,
