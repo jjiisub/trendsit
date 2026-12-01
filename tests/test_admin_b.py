@@ -282,3 +282,16 @@ def test_notify_requires_device(app):
     assert e.value.status == 409
     app.notify_put({"on_publish": False})
     assert config.load("ops.yaml").push.on_publish is False
+
+
+def test_source_priority_reflected_in_rank_preview(app):
+    """소스 화면에서 우선순위를 바꾸면 다음 발행 전에도 정렬 미리보기 재료에 반영(사용자 의도: 영상 소스 우선)."""
+    feats = [rank.Features(10, "c10", 3119, 0.5, 1, 1 / 3, 0.25, 1, 0.5, ["Simon"], "2026-11-28", {"text": 1}),
+             rank.Features(11, "c11", 3119, 0.4, 1, 1 / 3, 0, 1, 0.5, ["AI타임스"], "2026-11-28", {"text": 1})]
+    rank.save(WEEK, feats, {"limit": 20}, app.store.dir / "rank_features")
+    before = {c["id"]: c["f"]["priority"] for c in app.rank_view()["clusters"]}
+    app.patch_source("simonw", {"priority": "high"})
+    after = {c["id"]: c["f"]["priority"] for c in app.rank_view()["clusters"]}
+    assert before == {10: 0.5, 11: 0.5} and after == {10: 1.0, 11: 0.5}
+    w = {"relevance": 0, "sources": 0, "interest": 0, "recency": 0, "priority": 10}
+    assert app.rank_preview({"weights": w})["order"][0] == 10

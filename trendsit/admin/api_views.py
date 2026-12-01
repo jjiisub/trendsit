@@ -333,15 +333,27 @@ class ViewsApi:
         saved = ub.rank.weights.model_dump() if ub.rank and ub.rank.weights else None
         from ..core.config_brief import RankWeightsCfg
 
+        self._reprio(ctx)
         clusters = []
         for i, f in enumerate(rk.order(ctx.feats, "lexicographic", None), 1):
             pub = ctx.topics.get(f.cluster_id)
             clusters.append({"id": f.cluster_id, "now": i, "label": f.label, "topic": pub[1] if pub else None,
                              "pub": pub[0] if pub else None, "f": {k: getattr(f, k) for k in rk.KEYS},
-                             "score": f.score, "sim": f.sim})
+                             "score": f.score, "sim": f.sim, "sites": f.sites, "video": bool(f.channels.get("video"))})
         return {"week": ctx.week, "limit": ctx.limit, "has_features": bool(ctx.feats), "criteria": CRITERIA,
                 "mode": ub.rank.mode if ub.rank else "lexicographic",
                 "weights": saved or RankWeightsCfg().model_dump(), "clusters": clusters}
+
+    def _reprio(self, ctx: fate.WeekCtx) -> None:
+        """소스 우선순위를 지금 저장된 값으로 다시 계산(소스 화면에서 바꾼 것이 다음 발행 전에도 미리보기에 보이게)."""
+        src = self._sources()
+        prio = {s.name: s.priority for s in [*src.text, *src.video]}
+        with self._db() as db:
+            if db is not None:
+                names = {r["id"]: r["name"] for r in db.execute("SELECT id, name FROM sources")}
+                prio |= {names.get(s.id, s.name): s.priority for s in [*src.text, *src.video]}
+        for f in ctx.feats:
+            f.priority = max((rk.PRIO.get(prio.get(x, "normal"), 0.5) for x in f.sites), default=0.5)
 
     def _weights(self, v: Any) -> dict[str, int]:
         b = _obj(v, set(rk.KEYS), set(rk.KEYS))
@@ -363,6 +375,7 @@ class ViewsApi:
             ctx = self._week(db)
         if not ctx.feats:
             raise ApiError(409, "정렬 데이터 없음")
+        self._reprio(ctx)
         now = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "lexicographic", None), 1)}
         new = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "weighted", w), 1)}
         cut = ctx.limit
