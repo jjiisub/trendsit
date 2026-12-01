@@ -265,3 +265,9 @@ def test_check_detail_figs_catches_unsorted_bars_and_repeated_segments(tmp_path)
     bar = '<figure class="dg dg-bars"><li class="fg-rk"><span class="fg-rk-v num">{}</span></li><li class="fg-rk"><span class="fg-rk-v num">{}</span></li></figure>'
     vs = '<a class="vs-a" href="u&amp;t=110s"></a>'
     assert run(bar.format("9%", "3%")) and not run(bar.format("3%", "9%")) and not run(vs + vs)
+
+
+def test_open_paren_stays_with_long_hyphen_word():
+    """35em 폭에서 WebKit이 'VLA(' 뒤에서 형광 줄을 갈랐다(관문 4, w42-gemini-4-argon-launch 1280). 괄호 안이 20자를 넘으면 '(' + 첫 조각을 묶는다."""
+    assert '<span class="nb">(Vision-</span>' in B.nb_tokens("VLA(Vision-Language-Action) 모델")
+    assert B.nb_tokens("모델(GPT-4) 비교") == '모델<span class="nb">(GPT-4)</span> 비교'
