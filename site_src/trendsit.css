@@ -305,7 +305,7 @@ details[open]>summary .chev{rotate:225deg;translate:0 2px}
 /* 사건 흐름: 세로 타임라인, 점 사이 간격 = 날짜 간격(빌드가 --gap, 상한 60px). 문장 속 날짜는 빈 점 */
 .fg-tls{position:relative}
 .fg-tls::before{content:"";position:absolute;left:calc(3.4em + 9px);top:.75em;bottom:.75em;border-left:1px solid var(--line-2)}
-.fg-tl{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:0 18px;margin-top:calc(var(--gap) + 4px);font-size:15px;line-height:1.5}
+.fg-tl{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:0 18px;margin-top:calc(var(--gap) + 8px);font-size:15px;line-height:1.5}   /* 줄 사이 최소 8px: 위아래 줄 인용 번호의 누를 폭 24 이상(P-3) */
 .fg-tl:first-child{margin-top:0}
 .fg-tl-d{position:relative;text-align:right;color:var(--muted)}
 .fg-tl-d::after{content:"";position:absolute;right:-13.5px;top:.45em;width:9px;height:9px;border-radius:50%;background:var(--muted)}
