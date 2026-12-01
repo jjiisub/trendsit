@@ -60,8 +60,18 @@ text:
     backfill: {method: list_pages, url_template: "https://www.aitimes.com/news/articleList.html?sc_sdate={since}&sc_edate={until}&view_type=sm", page_template: "https://www.aitimes.com/news/ajaxArticlePaging.php?page={page}&list_per_page=20&page_per_page=10&sc_sdate={since}&sc_edate={until}&sc_order_by=E&view_type=sm", note: "목록의 page 값은 무시됨(더보기는 JS). 2페이지부터는 AJAX JSON"}
     note: RSS는 50건(약 1.5일), 하루 20~25건. 필터 필수
 
+  # ===== 2026-12-02 추가: Hacker News(커뮤니티에서 빠르게 올라온 글). 새 유형이라 enabled를 적어야 켜진다 =====
+  # 원문을 못 받은 글(robots·403)은 저장하지 않고 건수만 남긴다(collect/text.py n_no_body). 하루 상한은 다음 순위로 채운다
+  - id: hackernews
+    name: Hacker News   # 언어 en. 공식 검색 API(hn.algolia.com)
+    kind: curation
+    fetch: hackernews
+    enabled: true
+    hackernews: {min_points: 150, max_per_day: 8}
+    note: 점수 150 이상 하루 약 30건, 키워드 통과 우선·점수 순으로 하루 8건. 원문은 링크에서
+
   # ===== 2026-12-01 추가(기말 5번 운영 켜기): reports/eval/source_candidates_2026-11-30.md 추천 20곳 중 피드 유형 17곳 =====
-  # 12/1 주소 생존 재확인(프로브, 17곳 모두 등록 가능). 새 유형 arXiv·HN과 추적 레포 vllm은 sources.candidates.yaml에 남김
+  # 12/1 주소 생존 재확인(프로브, 17곳 모두 등록 가능). 새 유형 arXiv와 추적 레포 vllm은 sources.candidates.yaml에 남김
   # ---------- 연구소·기업 공식(primary) ----------
   - id: huggingface
     name: Hugging Face Blog   # 언어 en, 하루 약 0.9

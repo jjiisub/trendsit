@@ -43,8 +43,12 @@ class CappedSources:
             room = max(cap - self._existing_on(src, d), 0)
             capped += max(len(fresh) - room, 0)
             st.n_skipped += len(rows) - len(fresh)
-            for c in fresh[:room][: self.max_items or None]:
-                self._save(src, c, st)
+            # 저장하지 않은 글(본문 없는 HN 글 등)은 자리를 차지하지 않는다: 다음 순위로 채우되 시도는 자리의 2배까지
+            saved = 0
+            for c in fresh[: 2 * room][: self.max_items or None]:
+                if saved >= room:
+                    break
+                saved += self._save(src, c, st)
         if capped:
             st.notes.append(f"하루 최대 {cap}건 상한으로 {capped}건 저장 안 함")
 

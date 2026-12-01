@@ -1,6 +1,6 @@
 # 소스 후보(11/30 레인 S). 운영 설정이 아니다: 수집기는 이 파일을 읽지 않는다.
 # 등록은 메인이 관련성 판정 고도화 뒤에 config/sources.yaml text: 아래로 옮겨서 한다(전부 enabled: false로 둠. 옮길 때 지우거나 true).
-# 2026-12-01 피드 유형 17곳은 sources.yaml로 옮겼다. 남은 것: 새 유형 arXiv·HN(켜려면 tests/test_sources_probe.py의 '운영 설정에 새 유형 없음' 검사도 바꿔야 함), 추적 레포 vllm
+# 2026-12-01 피드 유형 17곳은 sources.yaml로 옮겼다. 12/2 Hacker News도 옮김. 남은 것: arXiv, 추적 레포 vllm(probe 예시 테스트가 vllm을 '추적 안 하는 레포'로 씀)
 # 근거(프로브 실측, 하루 예상, 키워드 통과율): reports/eval/source_candidates_2026-11-30.md, 유형 표: docs/handoff/SOURCES_유형.md
 # 하루 예상은 2026-11-30 프로브 기준(최근 30일 또는 피드가 담은 기간 평균)
 text:
@@ -12,14 +12,6 @@ text:
     enabled: false
     arxiv: {categories: [cs.CL, cs.AI, cs.LG], announce_types: [new], max_per_day: 10}
     note: 7일 제출 하루 약 278건(교차 포함). 발표일마다 키워드 점수 상위 10건만(주 5일). 본문은 초록
-
-  - id: hackernews
-    name: Hacker News   # 언어 en. 공식 검색 API(hn.algolia.com)
-    kind: curation
-    fetch: hackernews
-    enabled: false
-    hackernews: {min_points: 150, max_per_day: 8}
-    note: 점수 150 이상 하루 약 30건, 키워드 통과 18% → 하루 약 5건. 원문은 링크에서
 
 # 추적 레포 후보(github.tracked에 옮김). 수집기는 읽지 않는다
 github_tracked:

@@ -52,6 +52,7 @@ class SourceStats:
     n_skipped: int = 0  # 이미 있음
     n_out_of_range: int = 0  # 글 페이지에서 얻은 게시 시각이 기간 밖이라 저장하지 않음
     n_self_excluded: int = 0  # 원문 링크가 소스 자신인 글(GeekNews Show GN 등). 수집에서 빼고 건수만
+    n_no_body: int = 0  # 본문을 못 받아 저장하지 않은 글(HN: 제목·토론 링크만으로는 카드 근거가 없음)
     backfill_pages: int = 0
     rss_oldest: str | None = None
     covered: bool = True
@@ -79,6 +80,8 @@ class SourceStats:
             parts.append(f"기존 {self.n_skipped}건 건너뜀")
         if self.n_self_excluded:
             parts.append(f"자기 글 {self.n_self_excluded}건 제외")
+        if self.n_no_body:
+            parts.append(f"본문 없음 {self.n_no_body}건 저장 안 함")
         if self.n_out_of_range:
             parts.append(f"기간 밖 {self.n_out_of_range}건 제외")
         if not self.covered:
@@ -348,7 +351,8 @@ class TextCollector(CappedSources):
                           published_estimated=r.get("published_estimated", False)) for r in rows]
 
     # ---------- 항목 하나 ----------
-    def _save(self, src: TextSource, c: Candidate, st: SourceStats) -> None:
+    def _save(self, src: TextSource, c: Candidate, st: SourceStats) -> bool:
+        """저장했으면 True(새로 넣었거나 본문을 다시 받아 바꿈)."""
         ext = c.extra.get("external_id") or url_id(c.url)
         existing = self.db.item_by_external(src.id, ext)
         # 이미 있으면 건너뛴다. 본문이 비었던 항목(failed, 또는 --no-body로 건너뛴 항목)만 다시 시도
@@ -356,10 +360,16 @@ class TextCollector(CappedSources):
             existing["body_status"] == "skipped" and not self.no_body))
         if existing is not None and not retry:
             st.n_skipped += 1
-            return
+            return False
         st.n_seen += 1
         self._last_error = None
         body, status, links, origin_summary, published = self._body(src, c)
+        if src.fetch == "hackernews" and not body and status != "skipped":
+            # HN 원문을 못 받은 글(robots·403 등)은 제목과 토론 링크뿐이라 요약 근거가 없다: 저장하지 않고 이유만 센다
+            reason = "본문 없음: " + (self._last_error or status)[:70]
+            st.skip_reasons[reason] = st.skip_reasons.get(reason, 0) + 1
+            st.n_no_body += 1
+            return False
         if status == "failed":
             reason = (self._last_error or "본문 추출 실패")[:80]
             st.fetch_errors[reason] = st.fetch_errors.get(reason, 0) + 1
@@ -374,7 +384,7 @@ class TextCollector(CappedSources):
         since, until = self._range
         if not since <= when.date() <= until:  # 글 페이지에서 얻은 날짜(또는 수집 시각)가 기간 밖
             st.n_out_of_range += 1
-            return
+            return False
         m = self.matcher.match(c.title, c.summary, body)
         item = {
             "source_id": src.id, "channel": "text", "kind": src.kind, "external_id": ext, "url": c.url,
@@ -392,6 +402,7 @@ class TextCollector(CappedSources):
             st.n_new += 1
             st.n_backfilled += int(c.via == "backfill")
         st.body[status] = st.body.get(status, 0) + 1
+        return True
 
     def _body(self, src: TextSource, c: Candidate
               ) -> tuple[str | None, str, list[dict[str, Any]], str | None, datetime | None]:

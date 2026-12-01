@@ -367,7 +367,8 @@ def test_add_source_from_probe(env):
     app._probes["p1"] = (1e12, FakeResult({"id": "hf_blog", "name": "Hugging Face Blog", "kind": "primary",
                                             "feed": "https://huggingface.co/blog/feed.xml", "fetch": "feed_summary",
                                             "backfill": {"method": "rss_only"}}))
-    app._probes["p2"] = (1e12, FakeResult({"id": "hackernews", "name": "Hacker News", "kind": "curation",
+    # 운영 설정에 없는 id여야 함(hackernews는 12/2 운영 sources.yaml에 등록되어 409가 됨)
+    app._probes["p2"] = (1e12, FakeResult({"id": "hn_probe", "name": "Hacker News", "kind": "curation",
                                             "fetch": "hackernews", "hackernews": {"min_points": 150, "max_per_day": 10}}))
     app._probes["p3"] = (1e12, FakeResult(None, registrable=False))
     app._probes["p4"] = (1e12, FakeResult({"github.tracked": [{"repo": "huggingface/transformers"}]}))
@@ -383,7 +384,7 @@ def test_add_source_from_probe(env):
     assert c.req("POST", "/admin/api/sources", {"probe_id": "p4"})[0] == 201
     s = config.load("sources.yaml")
     by = {x.id: x for x in s.text}
-    assert by["hf_blog"].is_enabled and by["hackernews"].is_enabled and by["hackernews"].hackernews.min_points == 300
+    assert by["hf_blog"].is_enabled and by["hn_probe"].is_enabled and by["hn_probe"].hackernews.min_points == 300
     assert "huggingface/transformers" in {t.repo for t in s.github.tracked}
     assert c.req("DELETE", "/admin/api/sources/hf_blog")[0] == 200
     assert "hf_blog" not in {x.id for x in config.load("sources.yaml").text}

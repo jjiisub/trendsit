@@ -98,16 +98,16 @@ def test_new_types_are_off_by_default_and_validated():
         config.TextSource(id="x", name="x", kind="primary", fetch="arxiv", arxiv={"categories": ["../etc"]})
 
 
-def test_operating_sources_unchanged_and_candidates_valid():
-    """운영 설정에는 새 유형이 없고, 후보 파일은 같은 스키마로 검증되며 전부 꺼져 있다."""
+def test_operating_sources_and_candidates_valid():
+    """운영 설정의 새 유형(arxiv·hackernews)은 enabled를 적어서만 켜고(기본 꺼짐에 기대지 않음), 후보 파일은 같은 스키마로
+    검증되며 전부 꺼져 있고 운영 설정과 id가 겹치지 않는다(옮긴 소스는 후보에서 지움)."""
+    raw = yaml.safe_load((ROOT / "config" / "sources.yaml").read_text(encoding="utf-8"))
+    assert all("enabled" in x for x in raw["text"] if x["fetch"] in config.NEW_FETCH)
     ops = config.load("sources.yaml")
-    assert all(s.fetch not in config.NEW_FETCH for s in ops.text)
     data = yaml.safe_load((ROOT / "config" / "sources.candidates.yaml").read_text(encoding="utf-8"))
     cands = [config.TextSource.model_validate(x) for x in data["text"]]
-    assert {c.fetch for c in cands} >= {"arxiv", "hackernews"}
     assert all(not c.is_enabled for c in cands)
-    ids = [s.id for s in ops.text]
-    assert not {c.id for c in cands} & set(ids)
+    assert not {c.id for c in cands} & {s.id for s in ops.text}
 
 
 # ---------- SSRF ----------
@@ -400,6 +400,30 @@ def test_hn_collector_threshold_cap_and_origin_link(tmp_path):
     assert origins == 3  # 원문 링크는 URL 중복 연결의 열쇠
     titles = {r["title"] for r in rows}
     assert any(KW_HIT in t for t in titles for KW_HIT in ("Claude Code", "GGUF", "AI", "GPT"))
+
+
+def test_hn_without_body_is_not_saved_and_next_fills_cap(tmp_path):
+    """원문을 못 받은 HN 글(403·robots)은 제목·토론 링크뿐이라 저장하지 않고 건수만 남긴다. 하루 상한은 다음 순위로 채운다."""
+    data = (FIX / "hn_algolia_20261127.json").read_text()
+    src = config.TextSource(id="hackernews", name="HN", kind="curation", fetch="hackernews", enabled=True,
+                            hackernews={"min_points": 100, "max_per_day": 3})
+    pages = []
+
+    def handler(req):
+        if req.url.host == "hn.algolia.com":
+            return httpx.Response(200, headers={"content-type": "application/json"}, text=data)
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        pages.append(str(req.url))
+        return httpx.Response(403) if len(pages) <= 2 else html(ARTICLE)  # 상위 두 글의 원문이 막힘
+
+    c = _collector(tmp_path, handler)
+    st = c.collect(src, date(2026, 11, 28), date(2026, 11, 28))
+    assert st.n_no_body == 2 and st.n_new == 3 and len(pages) == 5
+    assert sum(v for k, v in st.skip_reasons.items() if k.startswith("본문 없음")) == 2
+    assert "본문 없음 2건 저장 안 함" in st.summary_text()
+    rows = c.db.conn.execute("SELECT body_status FROM items").fetchall()
+    assert len(rows) == 3 and all(r["body_status"] == "ok" for r in rows)
 
 
 def test_hn_self_posts_excluded_by_default(tmp_path):
