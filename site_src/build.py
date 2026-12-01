@@ -408,7 +408,7 @@ def source_list(t):
         meta = DOT.join(f"<span>{esc(x)}</span>" for x in (C.chl[s["channel"]], s.get("site"), md(s.get("date"))) if x)
         origin = ""
         if link(s.get("origin")):
-            origin = f'<p class="src-o">원본 <a href="{esc(s["origin"])}" rel="noopener">{esc(re.sub(r"^https?://", "", s["origin"])[:70])}</a></p>'
+            origin = f'<p class="src-o">원본 <a href="{esc(s["origin"])}" rel="noopener">{esc(re.match(r"https?://([^/?#]+)", s["origin"])[1])}</a></p>'  # 글자는 사이트 이름만(긴 경로가 좁은 칸에서 아무 데서나 갈림)
         tl = video_timeline_html(s) if s["channel"] == "video" else ""
         items += (f'<li class="src" id="src-{esc(s["id"])}"><span class="src-n">{C.nums[s["id"]]}</span><div class="src-b">{anchor}'
                   f'<p class="src-m">{meta}</p>{origin}{tl}</div></li>')

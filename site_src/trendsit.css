@@ -166,8 +166,10 @@ code.ic{font-family:inherit;font-size:.94em;background:var(--board);box-shadow:i
 .side-h{font-size:14px;font-weight:500;color:var(--muted);margin-top:26px;padding-bottom:6px}
 .side-h .num{font-weight:400;margin-left:.25em}
 /* 핵심 수치: 같은 종이 위, 1px 선으로만 나눔 */
-.fig{display:grid;grid-template-columns:minmax(6.2em,auto) minmax(0,1fr);gap:0 14px;padding:12px 0;border-top:1px solid var(--line)}
-.fig-v{font-size:21px;line-height:1.3;font-weight:500;color:var(--ink);text-wrap:balance}
+/* 값 열은 한 묶음 안에서 같은 폭(subgrid): 라벨이 줄마다 다른 자리에서 시작하지 않게. 긴 값은 폭의 절반 가까이까지만 */
+.figs{display:grid;grid-template-columns:fit-content(46%) minmax(0,1fr);column-gap:14px}
+.fig{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;padding:12px 0;border-top:1px solid var(--line)}
+.fig-v{min-width:6.2em;font-size:21px;line-height:1.3;font-weight:500;color:var(--ink);text-wrap:balance}
 .fig-l{font-size:14.5px;line-height:1.5;color:var(--ink)}
 .fig-s{display:block;line-height:1.5;font-size:13px;color:var(--muted);margin-top:2px}
 
