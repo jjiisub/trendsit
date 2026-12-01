@@ -1,5 +1,6 @@
 # TrendsIT 사이트 검증(S6a). 실행: uv run python site_src/check.py [--fixture | --site DIR --data FILE]
-# 정적 검사(C-3~C-5, 링크, 글꼴·CSS, 관리 화면) → 관문 9(Chromium·WebKit) + 동작(툴팁, 탭, 미니 바)은 gate.js(Node, 전역 playwright-core).
+# 정적 검사(C-3~C-5, 링크, 글꼴·CSS, 관리 화면) → 관문 9(Chromium·WebKit) + 동작(툴팁, 탭, 옆 열, 종이 열기·닫기)은 gate.js(Node, 전역 playwright-core).
+# 공개 화면 쪽 검사(스크립트 규칙, 관리 링크 0, S6-1 내용, 종이 판정)는 check_public.py(2026-12-01 나눔).
 # 인자 없이 돌리면 site/(실데이터)를 data/site.json 기준으로, --fixture면 tests/fixtures/site/site.json을 임시 폴더에 빌드해서 같은 기준으로 검사.
 # 하나라도 실패하면 종료 코드 1(실패 목록을 끝에 다시 출력). 브라우저 측정 도구를 못 찾으면 그것도 실패(건너뛰지 않음).
 import argparse
@@ -17,6 +18,8 @@ import tempfile
 import threading
 import urllib.parse
 from html.parser import HTMLParser
+
+import check_public as cp
 
 SRC = pathlib.Path(__file__).resolve().parent
 ROOT = SRC.parent
@@ -46,13 +49,20 @@ class Page(HTMLParser):
         self.class_stack = []  # self.open과 같은 깊이로 쌓는 조상 class 집합(006-C1-17: &t= 링크 범위를 영상 타임라인 조각으로 좁힘)
         self.timeline_links = []  # .vgo·.vtl·.simg 안에서 나온 href만(글 출처의 &t= 쿼리 오탐 방지)
         self.plain = []  # code 밖 글자(짝 없는 == 검사, U2-02)
+        self.scripts, self.rows, self.buttons = [], [], []  # (src, 글), #topics 안 a.row의 href, button의 popovertarget(없으면 None)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         cls = set(a.get("class", "").split())
         if tag not in VOID:
             self.open.append(tag)
-            self.class_stack.append(cls)
+            self.class_stack.append(cls | ({"#" + a["id"]} if a.get("id") else set()))
+        if tag == "script":
+            self.scripts.append([a.get("src"), ""])
+        if tag == "button":
+            self.buttons.append(a.get("popovertarget"))
+        if tag == "a" and "row" in cls and any("#topics" in frame for frame in self.class_stack):
+            self.rows.append(a.get("href"))
         self.tags[tag] = self.tags.get(tag, 0) + 1
         if "id" in a:
             self.ids.add(a["id"])
@@ -60,14 +70,14 @@ class Page(HTMLParser):
             self.titles += 1
         if "class" in a:
             self.classes.append((tag, a["class"].split()))
-            if tag == "div" and "tiles" in cls:
+            if tag == "dl" and "figs" in cls:
                 n = next((c[1:] for c in cls if c.startswith("n") and c[1:].isdigit()), None)
                 self._tiles_stack.append({"depth": len(self.open), "n": n, "count": 0})
-            elif tag == "div" and "tile" in cls and self._tiles_stack and len(self.open) == self._tiles_stack[-1]["depth"] + 1:
+            elif tag == "div" and "fig" in cls and self._tiles_stack and len(self.open) == self._tiles_stack[-1]["depth"] + 1:
                 self._tiles_stack[-1]["count"] += 1
         if tag == "a" and {"pn-prev", "pn-next"} & cls:
             self.pn.append(a["href"])
-        if tag == "a" and "href" in a and {"vgo", "vtl", "simg"} & {c for frame in self.class_stack for c in frame}:
+        if tag == "a" and "href" in a and {"vs", "vtl", "simg"} & {c for frame in self.class_stack for c in frame}:
             self.timeline_links.append(a["href"])
         for k in ("href", "src"):
             if a.get(k) is not None:
@@ -76,7 +86,7 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag in VOID:
             return
-        if tag == "div" and self._tiles_stack and len(self.open) == self._tiles_stack[-1]["depth"]:
+        if tag == "dl" and self._tiles_stack and len(self.open) == self._tiles_stack[-1]["depth"]:
             e = self._tiles_stack.pop()
             self.tiles.append((e["n"], e["count"]))
         if self.open and self.open[-1] == tag:
@@ -91,6 +101,9 @@ class Page(HTMLParser):
                         break
 
     def handle_data(self, data):
+        if self.open and self.open[-1] == "script":
+            self.scripts[-1][1] += data  # 스크립트 글은 화면 글자가 아니다
+            return
         self.text.append(data)
         if "code" not in self.open:
             self.plain.append(data)
@@ -161,7 +174,7 @@ def _check_markup_links(site, data, pages, files):
     for t in data["topics"]:
         p = pages[site / "topic" / t["id"] / "index.html"]
         rel = t.get("relation", {})
-        has_follow = any("follow" in c for _, c in p.classes)
+        has_follow = any("follow" in c for _, c in p.classes)  # 지난 흐름(details.follow), 이어진 토픽은 링크
         want = rel.get("type") == "follow_up" and rel.get("topic_id") in topics
         if has_follow != want or (want and f'/topic/{rel["topic_id"]}/' not in [h for _, _, _, h in p.links]):
             bad.append(f'{t["id"]} follow={has_follow} 기대={want}')
@@ -177,23 +190,21 @@ def _check_fonts_css_ops(site, data, pages, files):
     """C-4 외부 요청, A6 글꼴·CSS, C-5·C-7 관리 화면, A7 금지 문구."""
     css_files = sorted((site / "assets").glob("*.css"))
     css = "\n".join(f.read_text(encoding="utf-8") for f in css_files)
-    ext = []
-    for f, p in pages.items():
-        if p.tags.get("script"):
-            ext.append(f"{page_url(site, f)} script {p.tags['script']}")
-        ext += [h for tag, rel, _k, h in p.links if tag in ("link", "script", "img", "source") and not is_internal(h)]
+    ext = [h for p in pages.values() for tag, rel, _k, h in p.links if tag in ("link", "script", "img", "source") and not is_internal(h)]
     ext += re.findall(r"@import|url\(\s*[\"']?(?:https?:)?//[^)]*", css)
-    check("C-4 외부 요청 0: link·script·@import·url()에 http 없음, script 0", not ext, "; ".join(map(str, ext[:3])))
+    check("C-4 외부 요청 0: link·script·img·@import·url()에 http 없음(스크립트 규칙은 아래 C-4 두 줄)", not ext, "; ".join(map(str, ext[:3])))
     faces = re.findall(r"@font-face\{[^}]*\}", css)
-    weights = sorted(re.findall(r"font-weight:(\d+)", "".join(faces)))
+    got = sorted((w, f) for face in faces for w in re.findall(r"font-weight:(\d+)", face) for f in re.findall(r'url\("fonts/([^"]+)"\)', face))
+    want = sorted((w, f"Pretendard-{n}.{part}.woff2") for w, n in (("400", "Regular"), ("500", "Medium")) for part in ("core", "rest"))
     names = [f.name for f in css_files]
     googles = [f.name for f in [*files, *css_files] if re.search(r"fonts\.(googleapis|gstatic)", f.read_text(encoding="utf-8"))]
-    check("A6 @font-face 400·500 둘뿐, CSS 파일명에 해시, Google Fonts 문자열 0",
-          weights == ["400", "500"] and len(faces) == 2 and len(names) == 1 and re.fullmatch(r"trendsit\.[0-9a-f]{10}\.css", names[0])
-          and not googles and (site / "assets/fonts/Pretendard-Regular.woff2").is_file() and (site / "assets/fonts/Pretendard-Medium.woff2").is_file(),
-          f"faces {len(faces)} weights {weights} css {names} google {googles}")
-    banned = [f"{page_url(site, f)} <{t}>" for f, p in pages.items() for t in OPS_BANNED if p.tags.get(t)]
-    check("C-5 button·form·input·select·textarea 0", not banned, "; ".join(banned[:3]))
+    big = [f.name for f in (site / "assets/fonts").glob("*.woff2") if f.stat().st_size > 160 * 1024]
+    check("A6 @font-face = 400·500 × 글꼴 조각(core·rest) 넷, 파일 존재·조각마다 160KB 이하(전체 글꼴 아님), CSS 파일명에 해시, Google Fonts 문자열 0",
+          got == want and all((site / "assets/fonts" / f).is_file() for _, f in want) and not big and len(names) == 1
+          and re.fullmatch(r"trendsit\.[0-9a-f]{10}\.css", names[0]) and not googles, f"faces {got} css {names} 큰 파일 {big} google {googles}")
+    # 관리 화면: 조작 요소 0. 공개 화면: button은 popover(주차 시트) 여닫기뿐, 폼 요소 0
+    banned = [f"{page_url(site, f)} <{t}>" for f, p in pages.items() for t in OPS_BANNED if p.tags.get(t) and (t != "button" or cp.is_admin(site, f) or None in p.buttons)]
+    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)뿐, 관리 화면 button 0", not banned, "; ".join(banned[:3]))
     own = [s for s in data_strings(data) if any(w in s for w in FORBIDDEN_TEXT)]
     hits = []
     for f, p in pages.items():
@@ -205,61 +216,15 @@ def _check_fonts_css_ops(site, data, pages, files):
     check("C-7 title 속성 0", not any(p.titles for p in pages.values()))
 
 
-def _check_s6_1_content(site, data, pages):
-    """S6-1 5.9: 옛 섹션 제목·h3.src-g, 슬라이드 img, .tiles 자식 수, C-9 .chk 수, &t= 링크."""
-    all_data = sorted(data_strings(data), key=len, reverse=True)
-    old_titles = []
-    for f, p in pages.items():  # 브리핑 쪽만(관리 화면은 데이터 줄 글의 낱말을 화면 이름으로 바꿔 내므로 데이터 본문 빼기가 맞지 않음, B1)
-        if f.relative_to(site).parts[0] in ("runs", "sources", "keywords"):
-            continue
-        text = functools.reduce(lambda a, x: a.replace(x, ""), all_data, "".join(p.text))
-        old_titles += [f"{page_url(site, f)} '{w}'" for w in ("개요", "핵심 포인트", "핵심 개념", "소스별로 더한 것") if w in text]
-    src_g = [page_url(site, f) for f, p in pages.items() if any(c == "src-g" for _, cls in p.classes for c in cls)]
-    check("A9 옛 섹션 제목(개요·핵심 포인트·핵심 개념·소스별로 더한 것) 0, h3.src-g 0", not old_titles and not src_g,
-          "; ".join((old_titles + src_g)[:3]))
-    bad_img = []
-    for f, p in pages.items():
-        for tag, _rel, k, href in p.links:
-            if tag == "img" and k == "src":
-                if not href.startswith("/assets/slides/"):
-                    bad_img.append(f"{page_url(site, f)} img src {href}")
-                elif not (site / href.lstrip("/")).is_file():
-                    bad_img.append(f"{page_url(site, f)} img 파일 없음 {href}")
-    check("A9 슬라이드 img src는 /assets/slides/뿐이고 파일 존재", not bad_img, "; ".join(bad_img[:3]))
-    bad_tiles = [f"{page_url(site, f)} .tiles n{n} 실제 {cnt}개" for f, p in pages.items() for n, cnt in p.tiles
-                if n is None or not 1 <= int(n) <= 4 or int(n) != cnt]
-    check("A9 .tiles 자식 수 1~4와 n{k} 클래스 일치", not bad_tiles, "; ".join(bad_tiles[:3]))
-    topics = {t["id"]: t for t in data["topics"]}
-    bad_chk, bad_t = [], []
-    for tid, t in topics.items():
-        f = site / "topic" / tid / "index.html"
-        if f not in pages:
-            continue
-        recs = (t.get("check_admin") or {}).get("records") or []
-        pub = any(r.get("origin") == "critic_fail" or (r.get("origin") == "critic" and r.get("still_present")
-                  and r.get("type") in ("number_mismatch", "unsupported", "overclaim")) for r in recs)
-        got = sum(1 for _, cls in pages[f].classes if "chk" in cls)
-        unchk = sum(1 for _, cls in pages[f].classes if "unchk" in cls)
-        if got != len(t.get("checks") or []) or unchk != int(bool(t.get("critic_failed"))) or pub != bool(t.get("has_check")):
-            bad_chk.append(f"{tid} .chk={got}/{len(t.get('checks') or [])} 머리 줄={unchk} 공개 조건={pub} has_check={t.get('has_check')}")
-        vids = [s["url"] for s in t["sources"] if s["channel"] == "video" and s.get("url")]
-        bad_t += [f"{tid} {h}" for h in pages[f].timeline_links if "&t=" in h and not any(h.startswith(u) for u in vids)]
-    check("C-9 공개 표시(.chk) 수 = 공개 위치 수, 머리 줄 = critic_failed, has_check = 공개 조건(검수자 사실 지적이 최종판에 남음·검수 실패)",
-          not bad_chk, "; ".join(bad_chk[:3]))
-    words = [f"{page_url(site, f)} '{w}'" for f, p in pages.items() if f.relative_to(site).parts[0] not in ("runs", "sources", "keywords")
-             for w in ("확인 필요", "확인할 것", "검수", "읽기 약", "마지막 갱신", "로컬 AI") if w in functools.reduce(lambda a, x: a.replace(x, ""), all_data, "".join(p.text))]
-    check("C-9 공개 쪽에 '확인 필요'·'확인할 것'·'검수'·읽는 시간·'마지막 갱신'·'로컬 AI' 0(데이터 본문 제외, 2026-11-30 (b))", not words, "; ".join(words[:3]))
-    check("A9 &t= 시점 링크(.vgo·.vtl·.simg 안)는 그 토픽 영상 출처 URL로 시작", not bad_t, "; ".join(bad_t[:3]))
-
-
 def _check_s7a_runs(site, data, pages):
     """S7a 5.4: 관리 화면 금칙 문자열(C-4), details 0(C-9), run 1건 글자 칸 300자(C-5), 상태 글자 어휘, D-11 금지 낱말."""
     raw = {f: f.read_text(encoding="utf-8") for f in pages}  # C-4: 생성 HTML 전체
     admin = {f: p for f, p in pages.items() if f.relative_to(site).parts[0] in ("runs", "sources", "keywords")}
     ban = [f"{page_url(site, f)} {m[0]}" for f, t in raw.items() for m in [BANNED.search(t)] if m]
     check("C-4 생성 HTML 전체 금칙 문자열(Traceback·/Users/·data/·.py:·sk-키·Bearer·localhost) 0", not ban, "; ".join(ban[:3]))
-    det = [page_url(site, f) for f, p in pages.items() if p.tags.get("details", 0) != p.tags.get("summary", 0) or (p.tags.get("details") and f not in admin)]
-    check("C-9 <details> 접기는 관리 화면의 긴 표에만, 모두 <summary> 머리(B2, S7a D-14 변경)", not det, "; ".join(det[:3]))
+    det = [page_url(site, f) for f, p in pages.items() if p.tags.get("details", 0) != p.tags.get("summary", 0)
+           or (f not in admin and p.tags.get("details", 0) != sum(1 for tag, cls in p.classes if tag == "details" and {"follow", "vtl"} & set(cls)))]
+    check("C-9 <details> 접기는 관리 화면의 긴 표와 공개 상세의 지난 흐름·영상 전체 구간에만, 모두 <summary> 머리(B2, 2026-12-01 개정)", not det, "; ".join(det[:3]))
     long = []
     for f, t in raw.items():
         if f.relative_to(site).parts[0] != "runs" or f.parent.parent.name == "runs":
@@ -288,7 +253,9 @@ def static_checks(site, data, pages):
     if not _check_markup_links(site, data, pages, files):
         return
     _check_fonts_css_ops(site, data, pages, files)
-    _check_s6_1_content(site, data, pages)
+    cp.check_s6_1_content(check, site, data, pages, data_strings, page_url, parse)
+    cp.check_scripts(check, site, pages, (SRC / "paper.js").read_text(encoding="utf-8"), page_url)
+    cp.check_public_links(check, site, pages, page_url)
     _check_s7a_runs(site, data, pages)
 
 
@@ -327,8 +294,8 @@ def find_playwright():
 
 
 def pick_pages(data):
-    """측정할 페이지: 홈, 토픽 3(제목이 가장 긴 것, 출처 가장 많은 것, 출처 가장 적은 것) + 타일 1~4개·표·슬라이드·
-    영상 타임라인 토픽 각 1개(있으면, 5.9), 소스, 키워드, 실행 기록 1건."""
+    """측정할 페이지: 홈, 토픽 3(제목이 가장 긴 것, 출처 가장 많은 것, 출처 가장 적은 것) + 핵심 수치 1~4개·표·슬라이드·
+    영상 구간 토픽 각 1개(있으면, 5.9), 소스, 키워드, 실행 기록 1건. 첫 토픽은 종이(P-1)의 '바로 연 상세'에도 쓴다."""
     ts = data["topics"]
     chosen = []
     for key in (lambda t: len(t["title"]), lambda t: len(t["sources"]), lambda t: -len(t["sources"])):
@@ -388,7 +355,7 @@ def browser_checks(site, data):
     finally:
         server.shutdown()
     if r.returncode != 0:
-        for n in ("A8 관문 9 Chromium", "A9 관문 9 WebKit", "A10 동작"):
+        for n in ("A8 관문 9 Chromium", "A9 관문 9 WebKit", "A10 동작", "P-1 종이"):
             check(n, False, f"gate.js 실패(종료 {r.returncode}): {r.stderr.strip()[-300:]}")
         return
     out = json.loads(r.stdout)
@@ -416,27 +383,28 @@ def browser_checks(site, data):
         check(f"{aid} 관문 9 {eng}: 페이지·화면 {n}건 × 9항목", not bad, "; ".join(bad[:5]) or f"전부 통과{extra}")
     check("C-4 브라우저가 낸 요청이 모두 같은 서버(외부 요청 0)", not out["external"], "; ".join(out["external"][:3]))
     b = out["behavior"]
-    ms = b.get("miniScrolled") or {}
+    sd = b.get("side") or {}
     problems = [m for ok, m in (
         (b.get("cites", 0) >= 2, "인용이 2개 미만"), (b.get("early") is False, "툴팁이 0.15초 전에 보임"), (b.get("shown"), "0.15초 뒤에 안 보임"),
         (b.get("lingers"), "벗어나자마자 닫힘(0.6초 유지 아님)"), (b.get("closed"), "1초 뒤에도 안 닫힘"), (b.get("only") == [b.get("expectOnly")], f'동시에 하나가 아님 {b.get("only")} 기대 {b.get("expectOnly")}'),
-        (b.get("miniTop") == "hidden", f'맨 위에서 미니 바가 보임({b.get("miniTop")})'),
-        (ms.get("visibility") == "visible" and 0 <= ms.get("top", -1) < ms.get("height", 0), f"제목이 빠져도 미니 바가 안 보임({ms})"),
+        (sd.get("topTop") == 0 and sd.get("backVisible") and sd.get("sideTop", 1e9) < sd.get("h", 0) and sd.get("sideBottom", -1) > 0, f"스크롤 1400에서 머리·옆 열이 화면 밖({sd})"),
+        (b["wide"] == {"topics": "visible", "repos": "visible"}, f'1280 두 판 {b["wide"]}'),
         (b["tabDefault"] == {"topics": "visible", "repos": "hidden"}, f'기본 탭 {b["tabDefault"]}'),
         (b["tabRepos"] == {"topics": "hidden", "repos": "visible"}, f'#repos 탭 {b["tabRepos"]}'),
         (b["tabClick"] == {"topics": "hidden", "repos": "visible"}, f'탭 클릭 {b["tabClick"]}'),
         (b["tabScroll"]["diff"] <= 1, f'두 탭의 scrollY 차 {b["tabScroll"]["diff"]}px(C-10)'),
         (b["tabScroll"]["topics"]["navTop"] >= 0 and b["tabScroll"]["repos"]["navTop"] >= 0,
-         f'탭 이동 뒤 .nav가 화면 밖(D-40) {b["tabScroll"]}')) if not ok]
-    check("A10 동작(Chromium 1280): 툴팁 0.15초 뒤·0.6초 유지·1초 뒤 닫힘·동시에 하나, 탭(기본·#repos), 미니 바", not problems, "; ".join(problems))
+         f'탭 이동 뒤 머리가 화면 밖(D-40) {b["tabScroll"]}')) if not ok]
+    check("A10 동작(Chromium): 툴팁 0.15초 뒤·0.6초 유지·1초 뒤 닫힘·동시에 하나(1280), 색인 탭(375 기본·#repos·클릭, 1280 두 판), 상세 머리·옆 열 따라옴(1280)", not problems, "; ".join(problems))
     _check_mobile_tab_scroll(out["tabScrollMobile"])
+    cp.judge_paper(check, out["paper"])
 
 
 def _check_mobile_tab_scroll(tm):
     mobile_problems = [m for ok, m in (
         (tm["diff"] <= 1, f'두 탭의 scrollY 차 {tm["diff"]}px(C-10, WebKit 375)'),
-        (tm["topics"]["navTop"] >= 0 and tm["repos"]["navTop"] >= 0, f'탭 이동 뒤 .nav가 화면 밖(D-40, WebKit 375) {tm}')) if not ok]
-    check("A10 동작(WebKit 375): 탭 클릭 scrollY 차 1px 이하·.nav 안 가려짐(5.9)", not mobile_problems, "; ".join(mobile_problems))
+        (tm["topics"]["navTop"] >= 0 and tm["repos"]["navTop"] >= 0, f'탭 이동 뒤 머리가 화면 밖(D-40, WebKit 375) {tm}')) if not ok]
+    check("A10 동작(WebKit 375): 탭 클릭 scrollY 차 1px 이하·머리 안 가려짐(5.9)", not mobile_problems, "; ".join(mobile_problems))
 
 
 def main():

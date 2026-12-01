@@ -28,8 +28,8 @@ chk() {  # chk <항목> <check.py 줄 정규식>...: 패턴마다 그 줄이 하
   lines=$(grep -E "^(PASS|FAIL) ($(IFS='|'; echo "$*")) " "$TMP/check")
   if [ -z "$miss" ] && [ -n "$lines" ] && ! echo "$lines" | grep -q '^FAIL'; then pass "$id" "$desc: $(echo "$lines" | wc -l | tr -d ' ')건 PASS"; else fail "$id" "$desc:${miss} ${lines:-결과 줄 없음}"; fi
 }
-chk A6 "공개 금칙(C-4)·details는 관리 화면 긴 표만(C-9, B2)·300자(C-5)·상태 표시 이름·내부 이름 0(D-11, B1)·site.json 3MB(C-6), A7 페이지 존재(C-3)" 'A7 페이지' 'C-4 생성' 'C-9 <details>' 'C-5 run' 'D-11 runs' 'C-6 site\.json'
-chk A7 "관문 9 Chromium·WebKit(375·768·1280, 대상에 run 목록·weekly·nightly, 1280 .rt 셀 줄바꿈 0, 375 넘침 0)" 'A8 관문' 'A9 관문'
+chk A6 "공개 금칙(C-4)·스크립트 규칙(C-4 개정)·details는 관리 화면 긴 표와 상세 접힘만(C-9, B2)·300자(C-5)·상태 표시 이름·내부 이름 0(D-11, B1)·site.json 3MB(C-6), A7 페이지 존재(C-3)" 'A7 페이지' 'C-4 생성' 'C-4 공개' 'C-4 스크립트' 'C-9 <details>' 'C-5 run' 'D-11 runs' 'C-6 site\.json'
+chk A7 "관문 9 Chromium·WebKit(375·768·1280, 대상에 run 목록·weekly·nightly, 1280 .rt 셀 줄바꿈 0, 375 넘침 0), 종이 열기·닫기(P-1·P-2)" 'A8 관문' 'A9 관문' 'P-1 종이' 'P-2 종이'
 if [ "$c_rc" = 0 ]; then pass C-all "check.py --fixture 종료 코드 0: $(tail -1 "$TMP/check")"; else fail C-all "check.py --fixture 종료 코드 $c_rc: $(grep -E '^FAIL' "$TMP/check" | head -2 | tr '\n' ' ')"; fi
 
 # A6 뒤쪽: 실DB가 있으면 읽기 전용 사본(sqlite backup)을 export(크기 C-6) → build → 금칙(C-4) 정적 검사. 실DB·site/는 건드리지 않는다
@@ -85,10 +85,11 @@ a9() {
   n=$(wc -l <trendsit/export.py); [ "$n" -le 350 ] || bad="$bad export.py ${n}줄"
   n=$(wc -l <trendsit/export_runs.py); [ "$n" -le 500 ] || bad="$bad export_runs.py ${n}줄"
   n=$(wc -l <site_src/check.py); [ "$n" -le 480 ] || bad="$bad check.py ${n}줄"
+  n=$(wc -l <site_src/check_public.py); [ "$n" -le 480 ] || bad="$bad check_public.py ${n}줄"  # 2026-12-01 check.py에서 나눔(공개 화면 검사)
   local longfn
   longfn=$(uv run --quiet python - <<'PY'
 import ast
-for path in ("trendsit/export_runs.py", "trendsit/export.py", "trendsit/ops.py", "trendsit/cli_ops.py", "site_src/build.py", "site_src/build_runs.py", "site_src/check.py"):
+for path in ("trendsit/export_runs.py", "trendsit/export.py", "trendsit/ops.py", "trendsit/cli_ops.py", "site_src/build.py", "site_src/build_runs.py", "site_src/check.py", "site_src/check_public.py"):
     for n in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
         if isinstance(n, ast.FunctionDef) and n.end_lineno - n.lineno + 1 > 60:
             print(f"{path}:{n.name}:{n.end_lineno - n.lineno + 1}")
@@ -97,11 +98,12 @@ PY
   [ -z "$longfn" ] || bad="$bad 60줄 넘는 함수 $longfn"
   grep -q 'render_run\b' site_src/build.py && bad="$bad build.py에 render_run"
   grep -qE '\.v[2-5]\b|\.c-from|r-from' site_src/trendsit.css && bad="$bad CSS에 버린 안 조각"
-  grep -q '<details' site_src/build.py && bad="$bad build.py(공개 쪽)에 <details>"  # 접기는 관리 화면(build_runs)의 긴 표만(B2, S7a D-14 변경)
+  # 접기는 관리 화면(build_runs)의 긴 표와 공개 상세의 지난 흐름·영상 전체 구간만(B2, S7a D-14 변경, 2026-12-01 종이 디자인 개정)
+  grep -o '<details[^>]*>' site_src/build.py | grep -qvE 'class="(follow|vtl)"' && bad="$bad build.py(공개 쪽)에 지난 흐름·영상 구간 밖 <details>"
   git diff "$(git merge-base HEAD origin/main 2>/dev/null || echo main)" -- trendsit site_src | grep -E '^\+.*(os\.environ|getenv)' && bad="$bad 새 환경 변수"
   [ -z "$bad" ] || { echo "$bad"; return 1; }
 }
-if msg=$(a9 2>&1); then pass A9 "줄 수(build ≤700, build_runs ≤500, export ≤350, export_runs ≤500, check ≤480)·함수 ≤60줄·render_run 0·버린 CSS 조각 0·공개 쪽 details 0·새 환경 변수 0"; else fail A9 "$msg"; fi
+if msg=$(a9 2>&1); then pass A9 "줄 수(build ≤700, build_runs ≤500, export ≤350, export_runs ≤500, check ≤480, check_public ≤480)·함수 ≤60줄·render_run 0·버린 CSS 조각 0·공개 쪽 details는 지난 흐름·영상 구간만·새 환경 변수 0"; else fail A9 "$msg"; fi
 
 # A11 문서
 a11() {

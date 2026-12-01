@@ -1,6 +1,6 @@
-// 관문 9 측정 + 동작 검사(S6a). check.py가 부른다. 사이트에는 나가지 않음(측정 전용).
+// 관문 9 측정 + 동작 검사(S6a, 2026-12-01 종이 디자인 이식으로 개정). check.py가 부른다. 사이트에는 나가지 않음(측정 전용).
 // 사용: node gate.js <playwright-core 경로> <기준 URL> <페이지 JSON: [{name, path, topic}]> <tokens.css>
-// 출력(stdout): JSON {gates: [...], touch: {...}, behavior: {...}, external: [...]}. 판정은 check.py가 한다.
+// 출력(stdout): JSON {gates: [...], touch: {...}, behavior: {...}, paper: {...}, external: [...]}. 판정은 check.py(+check_public.py)가 한다.
 const fs = require('fs');
 const pw = require(process.argv[2]);
 const base = process.argv[3];
@@ -8,7 +8,10 @@ const pages = JSON.parse(process.argv[4]);
 const tokenCss = fs.readFileSync(process.argv[5], 'utf8');
 
 const hex2rgb = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`;
-const TOKENS = [...new Set(tokenCss.match(/--c-[a-z-]+:\s*#[0-9a-fA-F]{6}/g).map((s) => hex2rgb(s.slice(s.indexOf('#')))))];
+// 토큰 색: tokens.css의 #rrggbb 전부 + 그림자·어둠막의 rgb(r g b / a)(계산값 rgba(r, g, b, a)로). 종이 테마는 그림자도 토큰 색만 쓴다
+const rgba = (m) => { const [r, g, b, a] = m.match(/[\d.]+/g); return a === undefined ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${+a})`; };
+const TOKENS = [...new Set([...tokenCss.matchAll(/--[a-z0-9-]+:\s*(#[0-9a-fA-F]{6})/g)].map((m) => hex2rgb(m[1]))
+  .concat((tokenCss.match(/rgb\(\d+ \d+ \d+ \/ [\d.]+\)/g) || []).map(rgba)))];
 const WEIGHTS = ['400', '500'];
 
 // 관문 9의 9항목 측정(drafts/shoot.py의 GATE_JS, 이 사이트의 토큰·클래스에 맞게). 브라우저 안에서 실행
@@ -41,7 +44,7 @@ async function gateInBrowser([weights, tokens]) {
   }
   g.lowContrast = low.slice(0, 10);
   g.lowContrastN = low.length;
-  const bodySel = '.it-s, .ts, .dp, .rp-w';
+  const bodySel = '.t-s, .dp';  // 읽는 글(상세 요약·본문). 목록 행의 요약 두 줄(.row-s)은 미리보기 글이라 뺀다(DESIGN 4.2)
   const bad = [];
   for (const el of document.querySelectorAll(bodySel)) {
     const cs = getComputedStyle(el);
@@ -85,7 +88,7 @@ async function gateInBrowser([weights, tokens]) {
   };
   g.hlMidBreaks = [];
   for (const m of document.querySelectorAll('mark.hl')) g.hlMidBreaks.push(...midBreaks(m));
-  const pt = document.querySelector('.tiles, .dsec');  // v1.3: 본문 시작 = 머리 타일 또는 첫 절(문서 순서 첫 것)
+  const pt = document.querySelector('.paper-head ~ * .figs, .sec');  // 본문 시작 = 핵심 수치 또는 첫 절(문서 순서 첫 것)
   g.pointsTop = pt ? Math.round(pt.getBoundingClientRect().top + window.scrollY) : null;
   const small = [];
   for (const a of document.querySelectorAll('a.ref')) {
@@ -105,7 +108,7 @@ async function gateInBrowser([weights, tokens]) {
       used.add(v);
     }
     // box-shadow 색(밑줄 역할). 검정 + 투명도(툴팁 그림자)는 색이 아니라 깊이 표현이라 뺀다
-    for (const m of (cs.boxShadow === 'none' ? [] : cs.boxShadow.match(/rgba?\([^)]*\)/g) || [])) if (!/^rgba\(0, 0, 0, [\d.]+\)$/.test(m)) used.add(m);
+    for (const m of (cs.boxShadow === 'none' ? [] : cs.boxShadow.match(/rgba?\([^)]*\)/g) || [])) if (!/^rgba\(0, 0, 0, 0\)$/.test(m)) used.add(m);
   }
   g.colorsOff = [...used].filter((c) => !tokens.includes(c));
   g.fonts = weights.map((w) => [w, [...document.fonts].some((ff) => ff.family.replace(/["']/g, '') === 'Pretendard' && String(ff.weight) === w && ff.status === 'loaded')]);
@@ -138,7 +141,7 @@ async function gateInBrowser([weights, tokens]) {
     for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (hit(c[i], c[j])) n++;
     return n;
   }, 0);
-  g.tileOverflowBad = [...document.querySelectorAll('.tiles .tile-v, .tiles .tile-l, .tiles .tile-s')].filter((el) => el.scrollWidth > el.clientWidth + 1).length;
+  g.tileOverflowBad = [...document.querySelectorAll('.figs .fig-v, .figs .fig-l, .figs .fig-s')].filter((el) => el.scrollWidth > el.clientWidth + 1).length;
   return g;
 }
 
@@ -179,7 +182,7 @@ async function touch(browser, topicPath) {
   return { href, ...res };
 }
 
-async function behavior(browser, longTopic, homePath) {
+async function behavior(browser, longTopic) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const b = {};
   let page = await ctx.newPage();
@@ -215,54 +218,169 @@ async function behavior(browser, longTopic, homePath) {
       b.only = await page.evaluate(() => [...document.querySelectorAll('.cite > .tip')].map((t, i) => { const cs = getComputedStyle(t); return cs.visibility === 'visible' && parseFloat(cs.opacity) > 0.5 ? i : -1; }).filter((i) => i >= 0));
     }
   }
-  await page.close();
-  // 탭: 기본은 토픽, #repos면 레포
-  // 안 보이는 패널은 display:none(U1-F1) 또는 visibility:hidden. 둘 다 '보이지 않음'으로 센다
-  const panel = (pg) => pg.evaluate(() => Object.fromEntries(['topics', 'repos'].map((k) => { const cs = getComputedStyle(document.querySelector('#panel-' + k)); return [k, cs.display === 'none' ? 'hidden' : cs.visibility]; })));
-  page = await ctx.newPage();
-  await page.goto(base + homePath, { waitUntil: 'networkidle' });
-  b.tabDefault = await panel(page);
-  await page.goto(base + homePath + '#repos', { waitUntil: 'networkidle' });
-  b.tabRepos = await panel(page);
-  await page.goto(base + homePath, { waitUntil: 'networkidle' });
-  await page.click('.tb-r');
-  b.tabClick = await panel(page);
   await ctx.close();
   return b;
 }
 
-// 미니 바(PC 상세, S6a): 맨 위에서는 숨김, 제목이 위로 빠지면 보임. 독립된 새 컨텍스트·새 페이지에서 바로
-// 스크롤해 측정한다(behavior()의 툴팁 측정에서 이미 스크롤·마우스 조작을 거친 같은 페이지로 재 측정하면
-// animation-timeline:view()의 진행도 계산이 그 이전 scrollTo들의 영향을 받아 가끔 틀어짐, O01).
-async function miniBar(browser, longTopic) {
+// 색인 탭(600 미만에서만 있음, :target + :has): 기본은 토픽, #repos면 레포, 탭을 누르면 레포. 넓은 화면은 두 판이 함께 보임
+async function tabs(browser, homePath) {
+  const panel = (pg) => pg.evaluate(() => Object.fromEntries(['topics', 'repos'].map((k) => { const cs = getComputedStyle(document.getElementById(k)); return [k, cs.display === 'none' ? 'hidden' : cs.visibility]; })));
+  const r = {};
+  let ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(base + homePath, { waitUntil: 'networkidle' });
+  r.tabDefault = await panel(page);
+  await page.goto(base + homePath + '#repos', { waitUntil: 'networkidle' });
+  r.tabRepos = await panel(page);
+  await page.goto(base + homePath, { waitUntil: 'networkidle' });
+  await page.click('.t-repos');
+  r.tabClick = await panel(page);
+  await ctx.close();
+  ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const wide = await ctx.newPage();
+  await wide.goto(base + homePath, { waitUntil: 'networkidle' });
+  r.wide = await panel(wide);
+  await ctx.close();
+  return r;
+}
+
+// 상세 PC(1280): 한참 스크롤해도 목록으로 가는 머리(.top)와 옆 열(핵심 수치·출처, sticky)이 화면 안. v1의 미니 바(제목이 빠지면 내려오는 바)를 대신하는 같은 보장
+async function sideSticky(browser, longTopic) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(base + longTopic, { waitUntil: 'networkidle' });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(150);
-  const miniTop = await page.evaluate(() => { const m = document.querySelector('.mini'); return m ? getComputedStyle(m).visibility : null; });
   await page.evaluate(() => window.scrollTo(0, 1400));
   await sleep(300);
-  const miniScrolled = await page.evaluate(() => { const m = document.querySelector('.mini'); if (!m) return null; const r = m.getBoundingClientRect(); return { visibility: getComputedStyle(m).visibility, top: Math.round(r.top), height: Math.round(r.height), scrollY: Math.round(window.scrollY) }; });
+  const res = await page.evaluate(() => { const t = document.querySelector('.top').getBoundingClientRect(), s = document.querySelector('.paper-side').getBoundingClientRect(), b = document.querySelector('.back');
+    return { scrollY: Math.round(scrollY), topTop: Math.round(t.top), sideTop: Math.round(s.top), sideBottom: Math.round(s.bottom), backVisible: b.getBoundingClientRect().height > 0, h: innerHeight }; });
   await ctx.close();
-  return { miniTop, miniScrolled };
+  return res;
 }
 
-// D-1·D-40·C-10: 두 탭을 실제로 눌렀을 때 스크롤 위치가 거의 같고(.tabs 바로 위 0높이 앵커) .nav가 가려지지 않음.
-// behavior()와 독립된 컨텍스트에서(같은 컨텍스트를 더 오래 잡고 있으면 미니 바 view-timeline 측정에 영향이 있었음)
+// D-1·D-40·C-10: 두 탭을 실제로 눌렀을 때 스크롤 위치가 거의 같고 머리(.top)가 가려지지 않음(375, 탭이 있는 폭)
 async function tabAnchorScroll(browser, homePath, viewport) {
-  const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 768, hasTouch: viewport.width < 768 });
+  const ctx = await browser.newContext({ viewport, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  const scrollState = () => ({ y: Math.round(window.scrollY), navTop: Math.round(document.querySelector('.nav').getBoundingClientRect().top) });
+  const scrollState = () => ({ y: Math.round(window.scrollY), navTop: Math.round(document.querySelector('.top').getBoundingClientRect().top) });
   await page.goto(base + homePath, { waitUntil: 'networkidle' });
-  await page.click('.tb-t');
+  await page.click('.t-topics');
   await sleep(50);
   const topics = await page.evaluate(scrollState);
-  await page.click('.tb-r');
+  await page.click('.t-repos');
   await sleep(50);
   const repos = await page.evaluate(scrollState);
   await ctx.close();
   return { topics, repos, diff: Math.abs(topics.y - repos.y) };
+}
+
+// ── 목록 위에 뜨는 종이(paper.js, WebKit 390·834·1280). 판정은 check_public.judge_paper ──
+// 탭은 좌표로 누른다(locator.tap은 누르기 전에 화면을 스크롤해 "전" scrollY를 틀어서). 끌기는 touches를 붙인 합성 이벤트(WebKit이 Touch 생성자를 막음)
+const DEV = { 390: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 834: { viewport: { width: 834, height: 1194 }, isMobile: true, hasTouch: true },
+  1280: { viewport: { width: 1280, height: 800 } } };
+const fire = (pg, type, x, y, sel) => pg.evaluate(([type, x, y, sel]) => {
+  const el = document.querySelector(sel), e = new Event(type, { bubbles: true, cancelable: true }), t = [{ clientX: x, clientY: y, identifier: 1, target: el }];
+  Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : t }); Object.defineProperty(e, 'changedTouches', { value: t }); el.dispatchEvent(e);
+}, [type, x, y, sel]);
+const dragDown = async (pg, sel, step = 25) => { await fire(pg, 'touchstart', 200, 300, sel); for (let i = 1; i <= 8; i++) { await sleep(16); await fire(pg, 'touchmove', 200, 300 + step * i, sel); } await fire(pg, 'touchend', 200, 300 + step * 8, sel); await sleep(700); };
+const state = (pg) => pg.evaluate(() => ({ path: location.pathname, y: Math.round(scrollY), ov: !!document.querySelector('.ov'), fly: !!document.querySelector('.ov.fly'),
+  title: (document.querySelector('.ov .t-t') || {}).textContent || null, sk: !!document.querySelector('.ov .paper.sk'), up: document.documentElement.classList.contains('up'),
+  overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+// 화면 안에 다 보이는 행 중 마지막(머리에 가리지 않은 것)을 좌표로 누른다
+const pressRow = async (pg, w, first = false) => {
+  const r = await pg.evaluate((first) => { const hd = document.querySelector('.top').getBoundingClientRect().bottom, rows = [...document.querySelectorAll('#topics .row')];
+    const v = rows.filter((a) => { const q = a.getBoundingClientRect(); return q.top > hd + 4 && q.bottom < innerHeight - 4; })[first ? 'shift' : 'pop']() || rows[0], q = v.getBoundingClientRect();
+    return { x: q.left + 40, y: q.top + 16, href: v.getAttribute('href'), title: v.querySelector('.row-t').textContent }; }, first);
+  if (w === 1280) await pg.mouse.click(r.x, r.y); else await pg.touchscreen.tap(r.x, r.y);
+  await sleep(1100);
+  return r;
+};
+const pressSel = async (pg, w, sel) => {
+  await pg.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await sleep(100);
+  const [x, y] = await pg.evaluate((s) => { const q = document.querySelector(s).getBoundingClientRect(); return [q.left + 20, q.top + q.height / 2]; }, sel);
+  if (w === 1280) await pg.mouse.click(x, y); else await pg.touchscreen.tap(x, y);
+  await sleep(800);
+};
+async function paperFlow(wk, home, topic, w) {
+  const ctx = await wk.newContext(DEV[w]), pg = await ctx.newPage(), errs = [], r = { errs };
+  pg.on('pageerror', (e) => errs.push(e.message));
+  const go = async () => { await pg.goto(base + home, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready); };
+  await go(); r.home0 = await state(pg);
+  // 1. 맨 위에서 열고 뒤로
+  r.row = await pressRow(pg, w); r.open = await state(pg); r.openWide = r.open.overflow;
+  // 넓은 화면(종이가 화면보다 좁음): 종이를 스크롤해도 종이 바깥(양옆·아래 모서리)은 어둠막 + 뒤 목록 그대로
+  const bg = () => pg.evaluate(() => { const L = document.getElementById('list').getBoundingClientRect(), pts = [[6, 120], [6, innerHeight - 8], [innerWidth - 6, innerHeight - 8]];
+    return { y: Math.round(scrollY), scrim: pts.map(([x, y]) => (document.elementFromPoint(x, y) || {}).className === 'ov-s'), listCovers: L.top <= 0 && L.bottom >= innerHeight - 1 }; });
+  if (w !== 390) { r.bg = [await bg()]; for (const y of [600, 1e6]) { await pg.evaluate((y) => scrollTo(0, y), y); await sleep(200); r.bg.push(await bg()); } await pg.evaluate(() => scrollTo(0, 0)); await sleep(100); }
+  await pg.goBack(); await sleep(800); r.back = await state(pg);
+  // 2. 스크롤한 뒤 열고 손으로 닫기(터치: 끌어내리기, PC: Esc)
+  await pg.evaluate(() => scrollTo(0, 140)); await sleep(150); r.before = await state(pg);
+  r.row2 = await pressRow(pg, w); r.open2 = await state(pg);
+  if (w === 1280) { await pg.keyboard.press('Escape'); await sleep(800); } else { await pg.evaluate(() => scrollTo(0, 0)); await sleep(60); await dragDown(pg, '.ov'); }
+  r.closed2 = await state(pg);
+  // 3. 다음 2번(제자리 교체, 기록 바꿔 쓰기) 뒤 뒤로 한 번 = 목록
+  await pg.evaluate(() => scrollTo(0, 0)); await sleep(100); r.row3 = await pressRow(pg, w, true); r.open3 = await state(pg);
+  const nexts = [];
+  for (let i = 0; i < 2; i++) { if (!(await pg.$('.ov .pn-next'))) break; await pressSel(pg, w, '.ov .pn-next'); nexts.push(await state(pg)); }
+  r.nexts = nexts;
+  await pg.goBack(); await sleep(800); r.afterNextBack = await state(pg);
+  // 4. PC: 바깥 누르기·작은 × / 터치: 손잡이 탭으로는 안 닫힘
+  await pg.evaluate(() => scrollTo(0, 0)); await sleep(100); await pressRow(pg, w);
+  if (w === 1280) { await pg.mouse.click(16, 400); await sleep(800); r.outside = await state(pg); await pressRow(pg, w); await pressSel(pg, w, '.ov .x'); r.xClose = await state(pg); }
+  else { await pressSel(pg, w, '.ov .grip'); r.gripTap = await state(pg); await pg.goBack(); await sleep(800); r.gripBack = await state(pg); }
+  // 5. 뒤로 → 앞으로(다시 뜸) → 새로고침(온전한 상세)
+  await pressRow(pg, w); await pg.goBack(); await sleep(800); await pg.goForward(); await sleep(1200); r.forward = await state(pg);
+  await pg.reload({ waitUntil: 'networkidle' }); r.reload = await pg.evaluate(() => ({ path: location.pathname, direct: !!document.querySelector('.topic-desk .paper'), srcs: !!document.querySelector('.srcs'), ov: !!document.querySelector('.ov') }));
+  // 6. 주차 시트(터치: 끌어내려 닫기, PC: Esc)
+  await go(); await pg.evaluate(() => scrollTo(0, 200)); await sleep(100); r.sheetBefore = await pg.evaluate(() => Math.round(scrollY));
+  await pg.evaluate(() => document.getElementById('weeks').showPopover()); await sleep(450);
+  r.sheetOpen = await pg.evaluate(() => document.getElementById('weeks').matches(':popover-open'));
+  if (w === 1280) { await pg.keyboard.press('Escape'); await sleep(450); } else { await fire(pg, 'touchstart', 200, 700, '#weeks'); for (let i = 1; i <= 8; i++) { await sleep(16); await fire(pg, 'touchmove', 200, 700 + 25 * i, '#weeks'); } await fire(pg, 'touchend', 200, 900, '#weeks'); await sleep(600); }
+  r.sheetClosed = await pg.evaluate(() => ({ open: document.getElementById('weeks').matches(':popover-open'), y: Math.round(scrollY) }));
+  // 7. 상세 주소를 바로 열기: 온전한 문서, 닫으면(Esc) 그 주 목록의 그 행으로
+  await pg.goto(base + topic, { waitUntil: 'networkidle' });
+  r.direct = await pg.evaluate(() => ({ paper: !!document.querySelector('.topic-desk .paper .t-t'), back: document.querySelector('.back').getAttribute('href'), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+  await pg.keyboard.press('Escape'); await sleep(1200); r.directEsc = await pg.evaluate(() => location.pathname + location.hash);
+  await ctx.close();
+  return r;
+}
+async function paperEdge(wk, home) {
+  const r = {};
+  // 느린 망: 상세 가져오기를 1.5초 늦추면 제목만 얹은 빈 종이가 먼저 뜨고, 오면 채운다
+  let ctx = await wk.newContext(DEV[390]), pg = await ctx.newPage();
+  await pg.route(/\/topic\/[\w-]+\/$/, async (route) => { await sleep(1500); await route.continue(); });
+  await pg.goto(base + home, { waitUntil: 'networkidle' }); const row = await pressRow(pg, 390);
+  r.slowEarly = await state(pg); await sleep(1500); r.slowLate = await state(pg); r.slowRow = row.title;
+  await ctx.close();
+  // 가져오기 실패: 그 문서로 그냥 이동
+  ctx = await wk.newContext(DEV[390]); pg = await ctx.newPage();
+  await pg.goto(base + home, { waitUntil: 'networkidle' });
+  await pg.route(/\/topic\/[\w-]+\/$/, (route, req) => (req.resourceType() === 'fetch' ? route.abort() : route.continue()));
+  const row2 = await pressRow(pg, 390); await sleep(800); r.fail = { path: await pg.evaluate(() => location.pathname), want: row2.href, paper: await pg.evaluate(() => !!document.querySelector('.topic-desk .paper')) };
+  await ctx.close();
+  // 움직임 줄임: 열고 닫아도 scrollY 그대로
+  ctx = await wk.newContext({ ...DEV[390], reducedMotion: 'reduce' }); pg = await ctx.newPage();
+  await pg.goto(base + home, { waitUntil: 'networkidle' }); await pg.evaluate(() => scrollTo(0, 140)); await sleep(100); r.rmBefore = await pg.evaluate(() => Math.round(scrollY));
+  await pressRow(pg, 390); r.rmOpen = await state(pg); await pg.goBack(); await sleep(800); r.rmBack = await state(pg);
+  await ctx.close();
+  // 스크립트 끔: 행 한 번 탭 = 그 상세 문서, 시트는 popover로 열림
+  ctx = await wk.newContext({ ...DEV[390], javaScriptEnabled: false }); pg = await ctx.newPage();
+  await pg.goto(base + home, { waitUntil: 'networkidle' });
+  const row3 = await pg.evaluate(() => { const a = document.querySelectorAll('#topics .row')[1], q = a.getBoundingClientRect(); return { x: q.left + 40, y: q.top + 16, href: a.getAttribute('href') }; });
+  await pg.touchscreen.tap(row3.x, row3.y); await pg.waitForLoadState('networkidle'); await sleep(300);
+  r.nojs = { path: await pg.evaluate(() => location.pathname), want: row3.href, paper: await pg.evaluate(() => !!document.querySelector('.topic-desk .paper')) };
+  await pg.goto(base + home, { waitUntil: 'networkidle' });
+  r.nojs.rowsAllLinks = await pg.evaluate(() => [...document.querySelectorAll('#topics .row')].every((a) => a.tagName === 'A' && /\/topic\/[\w-]+\/$/.test(a.getAttribute('href'))));
+  await pg.click('.wk-b'); await sleep(400); r.nojs.sheet = await pg.evaluate(() => document.getElementById('weeks').matches(':popover-open'));
+  await ctx.close();
+  return r;
+}
+async function paperAll(wk, pages) {
+  const home = pages[0].path, topic = pages.find((p) => p.topic).path, b = await wk.launch(), out = { flows: {} };
+  try {
+    for (const w of [390, 834, 1280]) out.flows[w] = await paperFlow(b, home, topic, w);
+    out.edge = await paperEdge(b, home);
+  } finally { await b.close(); }
+  return out;
 }
 
 (async () => {
@@ -270,14 +388,16 @@ async function tabAnchorScroll(browser, homePath, viewport) {
   const chromium = await pw.chromium.launch();
   await gates(chromium, 'chromium', [[375, 812, true], [768, 1024, false], [1280, 900, false]], out.gates, out.external);
   const longTopic = (pages.find((p) => p.longTopic) || pages.find((p) => p.topic)).path;
-  out.behavior = await behavior(chromium, longTopic, pages[0].path);
-  out.behavior.tabScroll = await tabAnchorScroll(chromium, pages[0].path, { width: 1280, height: 900 });
-  Object.assign(out.behavior, await miniBar(chromium, longTopic));
+  out.behavior = await behavior(chromium, longTopic);
+  Object.assign(out.behavior, await tabs(chromium, pages[0].path));
+  out.behavior.tabScroll = await tabAnchorScroll(chromium, pages[0].path, { width: 375, height: 812 });
+  out.behavior.side = await sideSticky(chromium, longTopic);
   await chromium.close();
   const webkit = await pw.webkit.launch();
   await gates(webkit, 'webkit', [[375, 812, true], [1280, 900, false]], out.gates, out.external);
   out.touch = await touch(webkit, pages.find((p) => p.topic).path);
   out.tabScrollMobile = await tabAnchorScroll(webkit, pages[0].path, { width: 375, height: 812 });
+  out.paper = await paperAll(pw.webkit, pages);
   await webkit.close();
   out.tokens = TOKENS;
   process.stdout.write(JSON.stringify(out));

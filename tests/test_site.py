@@ -78,27 +78,27 @@ def inside(el, cls=None, id_=None) -> bool:
 # ---------- A3(v2 5.8) ----------
 def test_a3_sections_order_visual_after_first_paragraph_and_source_numbers(site):
     d = dom(site, "topic/w41-long")
-    secs = [e["id"] for e in d.find("section", "dsec")]
+    secs = [e["id"] for e in d.find("section", "sec")]
     assert secs == ["sec-0", "sec-1", "sec-2", "sec-3", "sec-4"]
     figs = d.find("figure")
     assert [tuple(c for c in f["cls"] if c != "dg") for f in figs] == [("dg-bars",), ("dg-events",), ("simg",)]
     assert inside(figs[0], id_="sec-1") and inside(figs[1], id_="sec-2") and inside(figs[2], id_="sec-4")
     p1 = [e for e in d.els if inside(e, id_="sec-1")]
     assert next(i for i, e in enumerate(p1) if "dp" in e["cls"]) < next(i for i, e in enumerate(p1) if e["tag"] == "figure")
-    assert d.find("ol", "vgo") and inside(d.find("ol", "vgo")[0], id_="sec-4")  # 영상 구간이 있는 절 아래
+    assert d.find("p", "vs") and inside(d.find("p", "vs")[0], id_="sec-4")  # 영상 구간이 있는 절 아래
     # 출처 번호: 채널 순(글 → 영상 → 레포), 채널 안 id 순
-    refs = {e["href"]: e["text"] for e in d.find("a", "ref")}
-    assert [refs[f"#src-{i}"] for i in ("s1", "s6", "v1", "v2", "g1", "g4")] == ["[1]", "[6]", "[7]", "[8]", "[9]", "[12]"]
+    html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
+    refs = dict(re.findall(r'<a class="ref" href="(#src-[\w-]+)" aria-label="출처 (\d+)"', html))
+    assert [refs[f"#src-{i}"] for i in ("s1", "s6", "v1", "v2", "g1", "g4")] == ["1", "6", "7", "8", "9", "12"]
     src_ids = {e["id"]: e for e in d.find("li", "src")}
     assert set(src_ids) == {f"src-{i}" for i in ["s1", "s2", "s3", "s4", "s5", "s6", "v1", "v2", "g1", "g2", "g3", "g4"]}
     assert all(h[1:] in src_ids for h in refs)
     # 인용마다 툴팁, aria 연결, url 없는 출처(v2)는 원문 열기 없음, 원본(origin) 링크 한 줄
     assert len(d.find("span", "tip")) == len(d.find("a", "ref")) == len(d.find("span", "cite"))
-    html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
     tip_v2 = re.search(r'<span class="tip"[^>]*>(?:(?!</span></span></span>).)*출처 목록 \[8\]', html).group(0)
     assert "원문 열기" not in tip_v2 and html.count("원본 <a href=") == 1
-    # 영상 출처 아래 전체 타임라인
-    assert d.find("ol", "vtl")
+    # 영상 출처 아래 전체 타임라인(접힘)
+    assert d.find("details", "vtl")
     # 도식 없는 토픽에는 도식 없음, 수치 막대는 그 절 안
     assert not dom(site, "topic/w41-one").find("figure")
     mid = dom(site, "topic/w41-mid")
@@ -107,25 +107,26 @@ def test_a3_sections_order_visual_after_first_paragraph_and_source_numbers(site)
 
 def test_a3_topic_blocks_order_and_links(site):
     html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
-    order = [html.index(x) for x in ('id="sec-0"', 'id="sec-4"', 'id="h-src"', 'class="pn"')]
+    # 문서 순서: 머리 → 옆 열(핵심 수치·지난 흐름·출처) → 본문 절 → 이어서 읽기. 좁은 화면은 CSS order로 출처를 본문 뒤에 보인다
+    order = [html.index(x) for x in ('class="follow"', 'id="h-src"', 'id="sec-0"', 'id="sec-4"', 'class="next"')]
     assert order == sorted(order)
-    assert html.index('class="follow"') < order[0] and "/topic/w40-base/" in html  # 대상이 있는 후속은 지난 흐름 링크
+    assert "/topic/w40-base/" in html  # 대상이 있는 후속은 지난 흐름 링크
     assert "개요" not in html and "핵심 포인트" not in html and "핵심 개념" not in html  # 옛 섹션 제목 없음
     assert 'class="follow"' not in (site / "topic/w41-one/index.html").read_text(encoding="utf-8")  # 대상 없는 후속은 링크 없음
     one = dom(site, "topic/w41-one")
     assert not one.find("nav", "pn") or all("w41-" in (e["href"] or "") for e in one.find("a", "pn-next") + one.find("a", "pn-prev"))
-    assert "<script" not in html and 'title="' not in html
+    assert html.count("<script") == 1 and "<script src" not in html and 'title="' not in html  # 인라인 paper.js 하나(C-4 개정)
 
 
 def test_a3_head_tiles_class_matches_count(site):
     d = dom(site, "topic/w41-long")
-    wrap = d.find("div", "tiles")
-    assert wrap and f"n{len(d.find('div', 'tile'))}" in wrap[0]["cls"]
+    wrap = d.find("dl", "figs")
+    assert wrap and f"n{len([e for e in d.find('div', 'fig') if inside(e, cls='side-a')])}" in wrap[0]["cls"]
 
 
 def test_a3_video_secs_links(site):
     html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
-    assert "&t=920s" in html and "&t=110s" in html
+    assert "&amp;t=920s" in html and "&amp;t=110s" in html
 
 
 # ---------- A4(v2 C-9) ----------
@@ -155,7 +156,7 @@ def test_a4_check_marks(site, tid, total):
 def test_a4_check_mark_is_at_flagged_paragraph_and_links_to_its_source(site):
     """2026-11-30 (b): 지적된 단락 끝에 '원문과 다를 수 있음', 누르면 그 단락의 첫 출처로. 개수 배지·모음·'확인 필요' 낱말 없음."""
     html = (site / "topic/w41-long/index.html").read_text(encoding="utf-8")
-    first_para = html.split('<section class="dsec" id="sec-0">')[1].split("</p>")[0]
+    first_para = re.split(r'<section class="sec" id="sec-0"[^>]*>', html)[1].split("</p>")[0]
     assert re.search(r'<a class="chk" href="#src-[\w-]+">원문과 다를 수 있음</a>', first_para)
     assert "chk-list" not in html and "확인할 것" not in html and "확인 필요" not in html and "검수" not in html
 
@@ -192,7 +193,7 @@ def test_a5_to_a7_checker_catches_violations(site, tmp_path):
     css.write_text(css.read_text(encoding="utf-8") + '@import url("https://fonts.googleapis.com/css2?family=X");', encoding="utf-8")
     (bad / "index.html").write_text((bad / "index.html").read_text(encoding="utf-8").replace("<body>", '<body><a href="/week/none/">깨진 링크</a><script></script>'), encoding="utf-8")
     failed = run()
-    assert failed == {"C-3 내부", "C-4 외부", "C-5 button·form·input·select·textarea", "A7 '동작", "A6 @font-face"}
+    assert failed == {"C-3 내부", "C-4 외부", "C-4 공개", "C-5 form·input·select·textarea", "A7 '동작", "A6 @font-face"}
 
 
 # ---------- A12, C-10 ----------
@@ -245,7 +246,7 @@ def test_a12_publish_runs_export_then_build_and_failure_keeps_site(tmp_path):
 def test_f75_approx_week_home_note_and_no_week_stars_and_empty_notes(site):
     w39 = (site / "week/2026-w39/index.html").read_text(encoding="utf-8")
     assert w39.count("주간 기록이 없어 월간 목록으로 대신한다") == 1 and "monthly-a" in w39
-    assert 'class="rp-s"' not in w39  # 별 수가 없는 레포에는 "이번 주 별" 줄이 없음
+    assert "이번 주 별" not in w39  # 별 수가 없는 레포에는 "이번 주 별"이 없음
     assert "이 주는 트렌딩 기록이 없다" in (site / "week/2026-w41/index.html").read_text(encoding="utf-8")  # 레포 0개 주
     assert not (site / "runs/weeks").exists() and (site / "runs/2026-w41/index.html").is_file()  # S7a: /runs/가 주차별 표(옛 /runs/weeks/ 없음)
 

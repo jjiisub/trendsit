@@ -40,15 +40,14 @@ def home_html(site: Path) -> str:
 
 # ---------- 5.1-1 홈 탭 앵커 ----------
 def test_tab_anchor_spans_above_tabs_nav(site):
+    """2026-12-01 종이 디자인: 판 두 개(section#topics·#repos)가 :target 대상이고, 색인 탭(nav.tabs)은 판 바로 위. 탭 클릭 scrollY 차는 check.py(C-10)가 잰다."""
     html = home_html(site)
-    anchor_idx = [m.start() for m in re.finditer(r'<span class="tab-anchor" id="(topics|repos)">', html)]
     tabs_idx = html.index('<nav class="tabs"')
-    assert len(anchor_idx) == 2 and all(i < tabs_idx for i in anchor_idx)
-    # 패널은 panel-topics / panel-repos로, #topics·#repos는 앵커 전용(id 중복 없음)
+    panels = [m.start() for m in re.finditer(r'<section class="board panel[^"]*" id="(topics|repos)"', html)]
+    assert len(panels) == 2 and all(i > tabs_idx for i in panels)
     ids = re.findall(r' id="([^"]+)"', html)
     assert ids.count("topics") == 1 and ids.count("repos") == 1
-    assert 'id="panel-topics"' in html and 'id="panel-repos"' in html
-    assert '<a class="tb-t" href="#topics">' in html and '<a class="tb-r" href="#repos">' in html
+    assert '<a class="tab t-topics" href="#topics">' in html and '<a class="tab t-repos" href="#repos">' in html
 
 
 # ---------- 5.1-2 키워드 ----------
@@ -99,11 +98,12 @@ def test_source_list_is_single_list_without_channel_headers(site):
 
 # ---------- 5.1-5 레포 메타 줄 ----------
 def test_repo_meta_line_uses_slash_separator_not_middle_dot(site):
+    """2026-12-01 종이 디자인: 레포 행 전체가 링크(이름 | 이번 주 별, 설명, 신호 글자). 메타를 가운뎃점으로 이어 붙이지 않는다."""
     html = (site / "week/2026-w40/index.html").read_text(encoding="utf-8")
-    m = re.search(r'<p class="rp-m meta">([^<]*(?:<[^>]+>[^<]*)*)</p>', html)
-    assert m
-    assert "·" not in re.sub(r"<[^>]+>", "", m.group(0))
-    assert " / " in m.group(0) or "class=\"check\"" in m.group(0)
+    rows = re.findall(r'<a class="row rp"[^>]*>(.*?)</a></li>', html)
+    assert rows and all('class="rp-n"' in r for r in rows)
+    assert all("·" not in re.sub(r"<[^>]+>", "", m) for m in re.findall(r'<span class="rp-g">.*?</span>', html))
+    assert any('<span class="u"> 이번 주 별</span>' in r for r in rows)
 
 
 # ---------- 5.1-8 대체 계획 표시(S7a: 선별 source·plan fallback이 단계 줄에) ----------
@@ -272,11 +272,11 @@ def _topic_html(site_v2, tid):
 
 
 def test_a9_head_tiles_counts_0_to_4(site_v2):
-    assert '<div class="tiles-wrap">' not in _topic_html(site_v2, "w41-agent-slop-state-machine")  # 0개
-    assert 'class="tiles n4"' in _topic_html(site_v2, "w41-embedding-gemma-2")
-    assert 'class="tiles n1"' in _topic_html(site_v2, "w41-openrig-multi-agent")
-    assert 'class="tiles n2"' in _topic_html(site_v2, "w41-claude-haiku-5-5")
-    assert 'class="tiles n3"' in _topic_html(site_v2, "w41-mistral-large-4")
+    assert '<h2 class="side-h">핵심 수치' not in _topic_html(site_v2, "w41-agent-slop-state-machine")  # 0개
+    assert 'class="figs n4"' in _topic_html(site_v2, "w41-embedding-gemma-2")
+    assert 'class="figs n1"' in _topic_html(site_v2, "w41-openrig-multi-agent")
+    assert 'class="figs n2"' in _topic_html(site_v2, "w41-claude-haiku-5-5")
+    assert 'class="figs n3"' in _topic_html(site_v2, "w41-mistral-large-4")
 
 
 def test_a9_table_bars_events_present(site_v2):
@@ -288,21 +288,21 @@ def test_a9_table_bars_events_present(site_v2):
 def test_a9_slide_and_video_timeline(site_v2):
     html = _topic_html(site_v2, "w40-llamaindex-context-layer")
     assert html.count('class="simg"') == 2
-    assert 'loading="lazy"' in html and "&t=" in html
-    assert 'class="vtl"' in html
+    assert 'loading="lazy"' in html and "&amp;t=" in html
+    assert '<details class="vtl">' in html
 
 
 def test_a9_check_marks_section_and_summary(site_v2):
     html = _topic_html(site_v2, "w41-claude-haiku-5-5")
     assert html.count('class="chk"') == 2  # 요약 끝 + 절 0 첫 단락 끝(공개 위치 2)
-    summary = html.split('<p class="ts">')[1].split("</p>")[0]
+    summary = html.split('<p class="t-s">')[1].split("</p>")[0]
     assert summary.endswith('<a class="chk" href="#h-src">원문과 다를 수 있음</a>')  # 요약은 출처 목록으로
     assert "chk-list" not in html and not re.search(r'<span class="nb">약 \d+분</span>', html)  # 모음·읽는 시간 없음
 
 
 def test_a9_single_section_topic_and_long_heading(site_v2):
     html = _topic_html(site_v2, "w41-agent-slop-state-machine")
-    assert html.count('class="dsec"') == 1
+    assert html.count('<section class="sec"') == 1
     long_html = _topic_html(site_v2, "w41-mistral-large-4")
     assert "세부 조건과 비교 대상을 함께 담아 평소보다 길게 쓴 절 제목" in long_html
 
