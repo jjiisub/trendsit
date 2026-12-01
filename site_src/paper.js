@@ -27,7 +27,8 @@
       v = (t.clientY - y1) / Math.max(1, e.timeStamp - t1); y1 = t.clientY; t1 = e.timeStamp;
       move(Math.max(0, dy));
     }, { passive: false });
-    const fin = (e) => { if (mode === "y") end(e.type === "touchend" && v > -0.2 && (dy > Math.min(140, innerHeight * 0.2) || (v > 0.5 && dy > 24))); mode = "no"; };
+    // 놓기 직전 80ms 넘게 멈춰 있었으면 던진 것이 아니다(마지막 이동 속도가 남아 머뭇거린 손이 닫기가 되지 않게)
+    const fin = (e) => { if (e.timeStamp - t1 > 80) v = 0; if (mode === "y") end(e.type === "touchend" && v > -0.2 && (dy > Math.min(140, innerHeight * 0.2) || (v > 0.5 && dy > 24))); mode = "no"; };
     el.addEventListener("touchend", fin); el.addEventListener("touchcancel", fin);
   };
   // 손잡이는 "끌 수 있다"는 표시다. 스크립트가 있으면 탭으로는 닫지 않는다(꺼지면 목록으로 가는 링크)
@@ -65,8 +66,13 @@
     let out = false;
     WK.addEventListener("touchstart", (e) => { out = e.touches[0].clientY < WK.getBoundingClientRect().top; }, { passive: true });
     WK.addEventListener("touchmove", (e) => { if (out) e.preventDefault(); }, { passive: false });
-    drag(WK, (dy) => css(WK, 0, { transform: `translateY(${dy}px)` }), (ok) => ok ? WK.hidePopover() : css(WK, 260, { transform: "" }), () => WK.scrollTop);
-    WK.addEventListener("toggle", (e) => { if (e.newState === "closed") setTimeout(() => css(WK, 0, { transform: "" }), 320); });
+    // 닫기(×·끌기·Esc)는 시트를 끝까지 내린 뒤 닫는다(WebKit은 popover가 닫히는 순간 사라져 CSS 전환만으로는 내려가지 않는다). 바깥 누르기는 브라우저 그대로
+    const down = () => { if (RM.matches) return WK.hidePopover(); WK.classList.add("going"); css(WK, 260, { transform: `translateY(${WK.offsetHeight}px)` }); setTimeout(() => WK.hidePopover(), 250); };
+    drag(WK, (dy) => css(WK, 0, { transform: `translateY(${dy}px)` }), (ok) => ok ? down() : css(WK, 260, { transform: "" }), () => WK.scrollTop);
+    WK.querySelector(".sheet-x").addEventListener("click", (e) => { e.preventDefault(); down(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && WK.matches(":popover-open") && !WK.classList.contains("going")) { e.preventDefault(); down(); } }, true);
+    // 닫힌 뒤 손으로 옮긴 자리와 전환을 모두 비운다(transition:none이 남으면 다음 열림이 움직임 없이 뜬다)
+    WK.addEventListener("toggle", (e) => { if (e.newState === "closed") setTimeout(() => { WK.classList.remove("going"); WK.style.transform = WK.style.transition = ""; }, 320); });
   }
   // 주차 시트가 열린 채 바깥을 누르면 시트만 닫힌다(그 손으로 뒤의 행까지 들어가지 않게)
   let eat = false;
@@ -90,17 +96,24 @@
     if (a) { x.querySelector("h1").textContent = a.querySelector(".row-t").textContent; x.querySelector(".pos").textContent = rs.indexOf(a) + 1 + " / " + rs.length; }
     return { title: document.title, nodes: [x] };
   };
+  const refill = (d) => { css(C, 0, { opacity: 0 }); fill(d); focus(); void C.offsetWidth; css(C, RM.matches ? 0 : 160, { opacity: 1 }); };   // 빈 종이 → 본문: 짧게 흐려졌다 나타남
   const fill = (d) => { C.replaceChildren(...d.nodes.map((n) => document.importNode(n, true))); document.title = d.title; if (!O.classList.contains("fly")) scrollTo(0, 0); };
   // 초점은 종이가 다 올라온 뒤에 제목으로(움직이는 중에 옮기면 WebKit이 초점을 보이게 하려고 스크롤한다)
   const focus = () => { const h = C.querySelector("h1"); if (cur && h) h.focus({ preventScroll: true }); };
   // 뒤의 목록을 y 자리에 얼린다. 붙어 따라오던 것(머리, 넓은 화면의 토픽 판)은 얼린 판 안에서 붙어 있던 자리에 그대로 둔다(position:sticky를 손으로 계산)
   let pins = [];
   const TC = document.querySelector('meta[name="theme-color"]'), tc0 = TC.content;
-  // 종이가 화면 폭보다 좁게 뜨는 배치(600 이상, CSS와 같은 문턱)에서는 뒤 목록을 화면에 고정한다: 종이만 스크롤되고 양옆 배경은 제자리.
-  // 폰(종이가 화면 폭을 다 덮음)은 문서 맨 위 한 화면만 잘라 둔다(화면 가장자리 고정 요소가 없어야 사파리 아래 막대가 종이색)
+  // 뒤 목록은 모든 폭에서 화면에 고정한다: 종이만 스크롤되고 배경은 제자리(종이가 올라가 덮는다).
+  // 폰(600 미만, 종이가 화면 폭을 다 덮음): 종이가 앉아 있는 동안은 배경을 위 틈(종이 위 여백 + 모서리)만큼만 남긴다 — 화면 아래 가장자리에 고정 요소가 없어야
+  // 아이폰 사파리 아래 막대가 문서 바탕(종이색)을 가져간다. 종이가 그 틈을 다 덮으면 배경을 숨기고(위 가장자리도 비움), 끌거나 내려갈 때만 한 화면 전체를 편다
   const WIDE = matchMedia("(min-width:600px)");
+  let rest = false, strip = 0;
+  const hide = () => { L.style.visibility = S.style.visibility = rest && scrollY > strip ? "hidden" : ""; };
+  const edge = (r) => { rest = r && !WIDE.matches; strip = parseFloat(getComputedStyle(O).paddingTop) + 24; S.style.height = rest ? strip + "px" : ""; setY(Y); };
+  addEventListener("scroll", () => rest && hide(), { passive: true });
   const top = (e) => { let t = 0; for (; e && e !== L; e = e.offsetParent) t += e.offsetTop; return t; };
-  const place = (y) => { for (const [e, t] of pins) { e.style.top = ""; const n = top(e), c = e.parentElement; e.style.top = Math.max(0, Math.min(top(c) + c.offsetHeight - e.offsetHeight - n, y + t - n)) + "px"; } };
+  // 제자리(top 0px)에서 잰다: 비우면 CSS의 붙는 값(top:72px)이 relative 이동으로 남아 넓은 화면의 토픽 판이 72px 튄다
+  const place = (y) => { for (const [e, t] of pins) { e.style.top = "0px"; const n = top(e), c = e.parentElement; e.style.top = Math.max(0, Math.min(top(c) + c.offsetHeight - e.offsetHeight - n, y + t - n)) + "px"; } };
   // 집어 들기 전에 붙은 것들을 보이던 자리 그대로 relative로 바꿔 둔다: 붙은 채로 뒤 목록을 축소하면 WebKit이 문서를 1~2px 굴린다(닫은 뒤 scrollY가 어긋남)
   const pin = (y) => {
     pins = [HD, Lt].filter((e) => e && getComputedStyle(e).position === "sticky").map((e) => [e, parseFloat(getComputedStyle(e).top) || 0]);
@@ -108,17 +121,17 @@
     place(y);
   };
   const setY = (y) => {
-    Y = y; L.style.top = -y + "px"; L.style.transformOrigin = `50% ${y}px`; L.style.height = `calc(${y}px + 100lvh + 160px)`;   // 아이폰 아래 막대 뒤(보이는 화면 밖)까지
-    place(y);
+    Y = y; L.style.top = -y + "px"; L.style.transformOrigin = `50% ${y}px`;
+    L.style.height = rest ? `${y + strip}px` : `calc(${y}px + 100lvh + 160px)`;   // 펼 때는 아이폰 아래 막대 뒤(보이는 화면 밖)까지
+    place(y); hide();
   };
   const freeze = (y) => {
     const sh = getComputedStyle(HD).boxShadow;
-    // 폰: 문서 맨 위에 보이던 한 화면만 잘라 absolute로 둔다(화면 가장자리에 붙은 고정 요소가 없어 아이폰 사파리가 아래 막대 색을 문서 바탕(종이색)에서 가져간다)
-    Object.assign(L.style, { position: WIDE.matches ? "fixed" : "absolute", left: 0, right: 0, overflow: "hidden" }); Object.assign(HD.style, { animation: "none", boxShadow: sh });
+    Object.assign(L.style, { position: "fixed", left: 0, right: 0, overflow: "hidden" }); Object.assign(HD.style, { animation: "none", boxShadow: sh });
     H.classList.add("up"); TC.content = getComputedStyle(H).getPropertyValue("--lift").trim();
-    setY(y); L.inert = true;
+    Y = y; edge(true); L.inert = true;
   };
-  const thaw = () => { const y = Y; L.style.cssText = HD.style.cssText = ""; if (Lt) Lt.style.cssText = ""; L.inert = false; H.classList.remove("up"); TC.content = tc0; scrollTo(0, y); requestAnimationFrame(() => L.classList.remove("still")); };
+  const thaw = () => { const y = Y; rest = false; L.style.cssText = HD.style.cssText = ""; if (Lt) Lt.style.cssText = ""; L.inert = false; H.classList.remove("up"); TC.content = tc0; scrollTo(0, y); requestAnimationFrame(() => L.classList.remove("still")); };
   // 이전·다음으로 다른 장에 가 있을 때만: 그 행이 머리에 가리거나 화면 밖이면 보이게 되는 최소한만 움직인다
   const fit = (s) => {
     const a = rowOf(s); if (!a) return Y;
@@ -128,27 +141,32 @@
   // p: 1 = 종이가 다 올라옴, 0 = 다 내려감(뒤의 실제 목록이 드러남). 뒤의 목록은 그만큼 한 단 물러나고 어두워진다
   const pose = (p, ms = 0, hand = false, ez = EZ) => {
     const rm = RM.matches && !hand, t = rm && ms ? 160 : ms;   // 움직임 줄임: 저절로 움직이는 이동은 흐려짐으로
+    if (p < 1 && rest) edge(false);   // 종이가 내려가면 그 밑의 목록이 드러나야 한다
     css(P, t, rm ? { opacity: p, ...(p === 1 && { transform: "" }) } : { opacity: "", transform: p === 1 ? "" : `translateY(${(1 - p) * innerHeight}px)` }, ez);
     css(S, t, { opacity: p }, ez); if (!RM.matches) css(L, t, { transform: `scale(${1 - 0.025 * p})` }, ez);
     return wait(t);
   };
   const pre = () => { const n = C.querySelector(".pn-next"); n && get(slugOf(n.href)).catch(() => {}); };
 
+  const stop = (e) => e.preventDefault(), hold = (on) => { for (const t of ["touchmove", "wheel"]) (on ? addEventListener : removeEventListener)(t, stop, { passive: false }); };
   const open = async (s, pop) => {
     const p = get(s); let d;
     try { d = await Promise.race([p, wait(140)]); } catch { return fail(s); }
     history.scrollRestoration = "manual";   // 목록 항목에 걸어 둔다(기록 항목마다 따로라 pushState보다 먼저): 돌아올 때 브라우저가 스크롤을 건드리지 않게
     if (!pop) history.pushState({ s2: s, k: 1 }, "", url(s));
     k = (history.state && history.state.k) || 1;
-    // 종이는 먼저 화면에 고정된 층(.fly)으로 올라오고(문서는 그대로), 다 올라온 다음 한 번에 목록을 얼리고 문서를 종이로 바꾼다(겉보기는 그대로).
-    // 얼리기·scrollTo(0)를 올라옴과 같은 때에 하면 아이폰이 주소창을 다시 펼치며 화면 높이가 바뀐다
+    // 종이는 먼저 보이는 화면 자리에 놓인 층(.fly)으로 올라오고(문서는 그대로), 다 올라온 다음 한 번에 목록을 얼리고 문서를 종이로 바꾼다(겉보기는 그대로).
+    // 얼리기·scrollTo(0)를 올라옴과 같은 때에 하면 아이폰이 주소창을 다시 펼치며 화면 높이가 바뀐다.
+    // 층은 fixed가 아니라 문서 좌표의 absolute(top = 지금 scrollY): 아이폰 사파리(26)는 fixed 층을 아래 막대 위까지만 그려 막대 뒤 띠에 뒤 목록이 비쳤다(12/1 실기 녹화).
+    // 올라오는 동안은 스크롤을 막는다(층이 문서와 함께 밀리지 않게)
     cur = s0 = s; Y = Y0 = scrollY; L.inert = true; L.style.transformOrigin = `50% ${Y0}px`; pin(Y0);
     H.classList.add("up"); TC.content = getComputedStyle(H).getPropertyValue("--lift").trim();   // 올라오는 동안에도 바탕·막대는 종이색
-    O.classList.add("fly"); document.body.append(O); fill(d || skel(s));
+    O.style.top = Y0 + "px"; O.classList.add("fly"); hold(true); document.body.append(O); fill(d || skel(s));
     pose(0); await frame(); await pose(1, 520, false, LIFT);
+    hold(false);
     if (cur !== s || closing) return;
-    Y0 = scrollY; O.classList.remove("fly"); freeze(Y0); scrollTo(0, 0); focus();   // 올라오는 동안 뒤 문서가 밀렸으면 그 자리로
-    if (!d) { try { d = await p; } catch { return fail(s); } if (cur === s) { fill(d); focus(); } }
+    Y0 = scrollY; O.classList.remove("fly"); O.style.top = ""; freeze(Y0); scrollTo(0, 0); focus();   // 올라오는 동안 뒤 문서가 밀렸으면 그 자리로
+    if (!d) { try { d = await p; } catch { return fail(s); } if (cur === s) refill(d); }
     pre();
   };
   const show = async (s, pop) => {   // 이전·다음(또는 기록 이동): 같은 종이에서 글만 가라앉았다 떠오른다. 기록은 바꿔 쓰기(뒤로 = 목록)
@@ -162,15 +180,15 @@
     css(C, 0, { transform: rm ? "" : "translateY(14px)" }); void C.offsetWidth;
     css(C, rm ? 160 : 280, { opacity: 1, transform: "" });
     setY(s === s0 ? Y0 : fit(s));   // 처음 연 행이면 들어가기 전 자리 그대로
-    if (!d) { try { d = await p; } catch { return fail(s); } if (cur === s) { fill(d); focus(); } }
+    if (!d) { try { d = await p; } catch { return fail(s); } if (cur === s) refill(d); }
     pre();
   };
   const close = async (go = true) => {
     if (!cur || closing) return; closing = true;
-    const a = rowOf(cur); if (a) seat(a);
+    const a = rowOf(cur) || rowOf(s0); if (a) seat(a);   // 지난 흐름으로 다른 주의 글에 가 있었으면 처음 연 행으로
     if (go && k) { quiet = true; history.go(-k); }
     await pose(0, 300);
-    O.remove(); C.replaceChildren(); P.style.cssText = S.style.cssText = ""; thaw();   // 같은 프레임에: 종이를 걷고 목록을 얼린 자리 그대로 푼다
+    O.remove(); O.classList.remove("fly"); O.style.top = ""; C.replaceChildren(); P.style.cssText = S.style.cssText = ""; thaw();   // 같은 프레임에: 종이를 걷고 목록을 얼린 자리 그대로 푼다
     document.title = title0; history.scrollRestoration = "auto"; cur = null; k = 0; closing = false;
     if (a) {   // 초점은 누른 행으로 돌아온다. 손으로 닫았으면 초점 테두리는 그리지 않는다(판이 이미 그 행을 가리킨다)
       a.classList.toggle("nf", !kb); a.focus({ preventScroll: true });
@@ -181,6 +199,8 @@
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[href]");
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    // 색인 탭(600 미만): 기록을 쌓지 않고(뒤로 = 이전 문서), 탭 줄이 보이던 자리에서 판만 바뀐다(맨 위로 튀지 않게)
+    if (a.classList.contains("tab")) { e.preventDefault(); const y = scrollY, t = a.parentNode.getBoundingClientRect().top + y - HD.offsetHeight; location.replace(a.hash); scrollTo(0, Math.min(y, Math.max(0, t))); return; }
     if (a.getAttribute("href")[0] === "#") { if (cur) history.replaceState({ ...history.state, y: scrollY }, ""); return; }   // 출처 번호: 문서의 #이동 그대로
     const u = new URL(a.href), s = slugOf(u);
     if (u.origin !== location.origin) return;
@@ -189,7 +209,7 @@
   });
   O.addEventListener("click", (e) => (e.target === O || e.target === S) && close());   // 종이 바깥(바닥)을 누르면 닫힘
   addEventListener("keydown", (e) => { if (e.key === "Escape" && cur) { e.preventDefault(); close(); } });
-  drag(O, (dy) => pose(1 - dy / innerHeight, 0, true), (ok) => ok ? close() : pose(1, 260));
+  drag(O, (dy) => pose(1 - dy / innerHeight, 0, true), (ok) => ok ? close() : pose(1, 260).then(() => cur && !closing && edge(true)));
   addEventListener("popstate", () => {   // 뒤로·앞으로: 주소를 보고 맞춘다
     if (quiet) { quiet = false; return; }
     const s = slugOf(location.href), st = history.state || {};
@@ -203,5 +223,9 @@
   const hint = (e) => { const a = e.target.closest && e.target.closest("#topics a[href]"); if (a) get(slugOf(a.href)).catch(() => {}); };   // 손이 가면 미리 받기
   for (const t of ["pointerover", "touchstart", "focusin"]) home.addEventListener(t, hint, { passive: true });
   const back = /^#r-[\w-]+$/.test(location.hash) && document.querySelector(location.hash + " .row");   // 바로 연 상세에서 닫고 왔을 때(#r-…)도 같은 모습
-  if (back) seat(back);
+  if (back) {   // 초점도 그 행으로(테두리는 그리지 않음). 문서의 #이동이 끝난 뒤에 건다(먼저 걸면 WebKit이 #이동 때 초점을 거둔다)
+    seat(back);
+    const f = () => setTimeout(() => { back.classList.add("nf"); back.focus({ preventScroll: true }); back.addEventListener("blur", () => back.classList.remove("nf"), { once: true }); });
+    document.readyState === "complete" ? f() : addEventListener("load", f, { once: true });
+  }
 })();
