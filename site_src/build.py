@@ -2,6 +2,7 @@
 # 입력: trendsit export가 만든 data/site.json / 출력: site/ 전체를 임시 폴더에 만든 뒤 한 번에 교체(실패하면 이전 사이트 그대로).
 # 디자인 시스템 v2 "쌓인 종이"(docs/reference/s6_design/DESIGN.md, 2026-12-01 개정)의 마크업. 표준 라이브러리만.
 # 공개 쪽 스크립트는 paper.js 하나를 주차 목록·상세 문서에 인라인으로 넣는다(외부 요청 없음, 꺼져도 모든 행이 링크).
+# 소개(/about/)는 build_landing.py가 따로 만든다(landing.js·landing.css는 그 쪽에만).
 import argparse
 import datetime
 import hashlib
@@ -15,6 +16,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 
+import build_landing
 import build_runs
 
 SRC = pathlib.Path(__file__).resolve().parent
@@ -526,7 +528,7 @@ def render_week(w, path):
     wk_m = DOT.join(x for x in (f'<span class="num">{esc(w["range"].replace(" ~ ", "–"))}</span>', pub_text(w.get("published_at"))) if x)
     body = (
         f'<div class="list" id="list"><header class="top"><div class="top-in">{WM}'
-        f'<button class="wk-b" type="button" popovertarget="weeks">{"지난 주차" if older else "다른 주차"}</button></div></header>'
+        f'<span class="top-r"><a class="intro" href="/about/">소개</a><button class="wk-b" type="button" popovertarget="weeks">{"지난 주차" if older else "다른 주차"}</button></span></div></header>'
         f'<main class="desk home-desk" data-week="{week_path(w)[1:]}"><div class="wk"><h1 class="wk-t">{esc(w["label"])}</h1><p class="wk-m">{wk_m}</p></div>'
         f'<nav class="tabs" aria-label="이번 주 보기"><a class="tab t-topics" href="#topics">토픽 <span class="num">{len(ts)}</span></a>'
         f'<a class="tab t-repos" href="#repos">트렌딩 레포 <span class="num">{len(repos)}</span></a></nav>'
@@ -586,6 +588,7 @@ def build_into(out):
         write(f'topic/{t["id"]}/index.html', render_topic(t))
     write("week/index.html", render_week_index())
     write("404.html", render_404())
+    build_landing.render(sys.modules[__name__])  # 소개(/about/): 기본 주소 /는 최신 주차 목록 그대로
     build_runs.render_all(sys.modules[__name__])
 
 

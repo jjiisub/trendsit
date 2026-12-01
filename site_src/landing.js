@@ -1,0 +1,92 @@
+/* 소개(/about/)의 유일한 스크립트. 빌드가 소개 문서에만 인라인으로 넣는다(원본 landing/protos/H5 v3 h.js, 2026-12-01 확정).
+   꺼져 있으면 장면 다섯이 세로 문서로 놓이고 스냅만 걸린다(모든 길은 링크). 외부 요청 없음.
+   밀기·휠·키·단추 한 번 = 한 장면, 연출은 시간으로 재생. 마지막 장면은 폰 테두리 액자 안의 실제 최신 목록(iframe), 한 번 더 = 액자가 걷히며 목록 문서로. */
+(() => {
+  const R = document.documentElement, $ = (s) => document.querySelector(s), LIST = $('.go5').href;   // 이어질 목록 = 최신 주차 목록(기본 주소)
+  const secs = [...document.querySelectorAll('.sc')], N = secs.length, rm = matchMedia('(prefers-reduced-motion: reduce)');
+  const LAB = ['흩어진 소식', '내 기준', '묶음', '알림', '미리 보기'], NX = ['어떻게 오나', '다음', '다음', '열어 보기', '열기'];
+  // 장면별 연출 시간. 4·5는 경유 상태를 먼저 거친다: 더미가 다발 가운데로 모인 뒤(3b) 알림으로, 알림이 눌린 뒤(4p, 0.2초) 잠금 화면이 위로 걷힌다
+  const T = { 2: 2000, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
+  const fr = $('.screen iframe'), nx = $('.nx');
+  let cur = 1, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [];
+  R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 1;
+  const later = (f, ms) => tm.push(setTimeout(f, ms));
+  const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
+  addEventListener('load', () => setTimeout(load, 1500));
+  // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 좁으면 화면과 같은 비율, 넓으면 오른쪽에 세로 폰
+  function fit() {
+    const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
+    let x, y, w, h;
+    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * .49; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
+    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 16 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
+    const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .1, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
+    // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
+    const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
+    Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
+    for (const k in v) R.style.setProperty('--' + k, v[k].toFixed(1) + 'px');
+    R.style.setProperty('--ss', s.toFixed(4)); R.style.setProperty('--fs', ((W - 2 * m) / W).toFixed(4));
+  }
+  requestAnimationFrame(fit); addEventListener('resize', fit);   // 첫 그림 뒤에 잰다(배치 강제가 글꼴 기다림을 앞당기지 않게)
+  function show(n, how) {
+    if (n === cur || n < 1 || n > N) return;
+    const back = n < cur;
+    tm.forEach(clearTimeout); tm = [];
+    document.getAnimations().forEach((a) => a.animationName === 'land' && a.finish()); R.classList.add('landed');   // 첫 진입 연출은 한 번만(중이면 끝 상태에서 이어 간다)
+    if (n >= 3) load();
+    R.dataset.dir = back ? 'b' : 'f';
+    if (!back && !rm.matches && VIA[n] && n - cur === 1) { R.dataset.s = VIA[n][0]; later(() => { R.dataset.s = n; }, VIA[n][1]); } else R.dataset.s = n;
+    cur = n; R.dataset.n = n;
+    secs.forEach((s, i) => { s.classList.toggle('on', i + 1 === n); s.inert = i + 1 !== n; });
+    $('.pg-n').textContent = Math.min(n, 4); $('.pg-t').textContent = LAB[n - 1]; nx.firstChild.textContent = NX[n - 1];
+    $('#live').textContent = `소개 ${n}/${N}: ${secs[n - 1].querySelector('h1,h2').textContent}`;
+    if (how === 'kbd') secs[n - 1].querySelector('h1,h2').focus({ preventScroll: true });
+    busy = 1; t0 = performance.now(); dur = rm.matches ? 60 : back ? 700 : T[n] || 1000;
+    later(() => { busy = 0; if (R.dataset.dir === 'f') R.dataset.dir = 'd';   // 경로 키프레임을 떼어 다음 전환이 끝 자리에서 출발하게
+      if (queued) { const q = queued; queued = 0; step(q); } }, dur);
+  }
+  // 틀이 걷힌다(= 도착) → 목록 문서. 걷힌 끝 그림이 목록 첫 화면과 같다
+  function leave() {
+    if (R.classList.contains('out')) return;
+    R.classList.add('out'); R.dataset.s = 6;
+    setTimeout(() => { location.href = LIST; }, rm.matches ? 0 : LIFT);
+  }
+  // 연출 중 입력: 키·단추는 하나 줄 세우고, 밀기·휠은 연출이 60% 지난 뒤에만 줄 세운다(빠른 두 번 밀기 = 한 장면)
+  function step(d, how) {
+    if (busy) { if (how || performance.now() - t0 > dur * .6) queued = d; return; }
+    if (cur + d > N) leave(); else show(cur + d, how);
+  }
+  nx.addEventListener('click', () => step(1, 'btn'));
+  $('.pv').addEventListener('click', () => step(-1, 'btn'));
+  $('.screen').addEventListener('click', () => { if (cur === N) leave(); });
+  $('.wm').addEventListener('click', (e) => { e.preventDefault(); show(1); });
+  // 목록에서 뒤로 왔으면(기록 캐시가 없어 새로 읽혀도) 미리 보기 장면에서 다시 시작한다: 위로 밀면 되감긴다
+  const instant = (n) => { R.classList.add('inst'); show(n); setTimeout(() => R.classList.remove('inst'), 80); };
+  addEventListener('pageshow', (e) => {
+    if (R.classList.contains('out')) { R.classList.remove('out'); R.dataset.s = cur; }
+    if (!e.persisted && (performance.getEntriesByType('navigation')[0] || {}).type === 'back_forward') { load(); instant(N); }
+  });
+  let y0 = 0, x0 = 0, fired = 0, lastW = -1e4, acc = 0, lock = 0;
+  addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; fired = 0; }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1 || (window.visualViewport && visualViewport.scale > 1.01)) return;   // 확대해 둔 상태면 손대지 않는다
+    e.preventDefault();
+    const dy = y0 - e.touches[0].clientY, dx = x0 - e.touches[0].clientX;
+    if (!fired && Math.abs(dy) > 32 && Math.abs(dy) > Math.abs(dx)) { fired = 1; step(dy > 0 ? 1 : -1); }
+  }, { passive: false });
+  addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return;
+    e.preventDefault();
+    const gap = e.timeStamp - lastW; lastW = e.timeStamp;
+    if (gap > 220) { lock = 0; acc = 0; }               // 손을 떼고 새로 굴린 것만 다음 장면으로(관성 꼬리는 버린다)
+    if (lock || busy) return;
+    acc += e.deltaY;
+    if (Math.abs(acc) >= 40) { step(acc > 0 ? 1 : -1); lock = 1; acc = 0; }
+  }, { passive: false });
+  addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.key === ' ' && e.target.closest('a,button'))) return;
+    const k = e.key, d = ['ArrowDown', 'PageDown'].includes(k) || (k === ' ' && !e.shiftKey) ? 1 : ['ArrowUp', 'PageUp'].includes(k) || k === ' ' ? -1 : 0;
+    if (k === 'Home' || k === 'End') { e.preventDefault(); show(k === 'Home' ? 1 : N, 'kbd'); return; }
+    if (d) { e.preventDefault(); step(d, 'kbd'); }
+  });
+  window.__h = { show, step, fit, leave, get cur() { return cur; }, get busy() { return busy; } };   // 관문(gate_about.js) 실측용
+})();

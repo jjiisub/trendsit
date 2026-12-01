@@ -1,0 +1,503 @@
+/* 소개(/about/) — 확정 시안 landing/protos/H5 v3(2026-12-01)의 h.css에서 확정 판(data-v=x 신문 다발 · data-f=bezel 폰 테두리 ·
+   data-r=beam2 빛의 띠 한 줄 · data-u=1 화면 풀림)과 맞지 않는 규칙, 소개 마크업에 없는 다른 판 그림(깔때기·컨베이어·규칙 카드·봉투 등)의 규칙,
+   쓰지 않는 키프레임만 덜어 냈다(남은 글자는 시안 그대로. 덜어 낸 판과 시안의 계산 스타일이 같은 것을 장면·시각마다 대조함).
+   "한 번 밀면 한 장면이 재생된다" — 무대는 하나, 장면끼리 같은 물건이 이어받는다.
+   조각 → 빛의 띠를 한 줄로 지나 한 더미 → 신문 다발·밤길 → 폰 알림 → 액자 안의 실제 목록. 배경은 밤에서 아침으로.
+   상태: html[data-s] = 무대 상태(1, 2, 3, 3b, 4, 4p, 5, 6), html[data-n] = 장면 번호(조작줄·글).
+   스크립트가 없으면(html에 .js 없음) 장면 다섯이 세로 문서로 놓이고 스냅만 걸린다. 글꼴(@font-face)은 빌드가 목록과 같은 core·rest 조각으로 붙인다.
+   무대 색(밤·새벽, --dusk-* 등)은 이 쪽에만 있는 값이다. 종이·먹·올리브는 tokens.css와 같은 값 */
+:root{
+  --floor:#e7e1d4; --board:#f4f0e6; --lift:#fbf9f3; --line:#e0d8c8; --line-2:#cfc6b3;
+  --ink:#24211c; --ink-2:#4a453d; --muted:#645d50; --accent:#4d5c2c; --accent-soft:#e1e5cc;
+  --dusk-1:#1f2119; --dusk-2:#24271d; --dusk-3:#2b2e21; --dawn:#393a2b;
+  --on-dark:#eee8da; --on-dark-2:#bdb7a5; --oli-l:#b8c38c;
+  --pp-1:#ece5d5; --pp-2:#d9d1bd; --pp-3:#bfb69f;
+  --sh-dark:0 2px 2px rgb(8 8 3 / .25),0 10px 24px -6px rgb(8 8 3 / .55);
+  --font:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --ease:cubic-bezier(.22,1,.36,1); --swing:cubic-bezier(.65,0,.25,1); --drop:cubic-bezier(.55,0,.75,.2);
+  --pad:20px; --hd:56px; --m:1;
+  /* 무대 좌표(좁은 화면). 막대 높이, 틈 가운데, 묶음 위·아래 끝, 묶음 폭 */
+  --bar-y:56svh; --gx:50vw; --kw:84px; --kh:30px;
+  --bt:max(272px,38svh); --bb:calc(100svh - 92px); --pitch:calc((var(--bb) - var(--bt)) / 10); --cx:19vw; --cw:62vw;
+  /* 폰 화면 자리(스크립트가 실제 크기로 덮어씀) */
+  --sx:25vw; --sy:40svh; --sw:50vw; --sh:45svh; --sr:20px; --ss:.5; --ix:25vw; --iy:40svh; --nx:50vw; --ny:52svh;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--dusk-1);scroll-snap-type:y mandatory}
+body{margin:0;font-family:var(--font);font-size:16px;line-height:1.6;color:var(--on-dark);word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--oli-l);outline-offset:3px;border-radius:6px}
+h1:focus,h2:focus{outline:none}
+.nb{white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){html:not(.js){scroll-behavior:smooth}}
+
+/* ── 머리: 워드마크 / 바로 목록(늘 보임) ── */
+.hd{position:fixed;top:0;left:0;right:0;z-index:8;display:flex;align-items:center;justify-content:space-between;height:var(--hd);
+  padding:0 calc(var(--pad) - 6px) 0 var(--pad);background:var(--dusk-1)}
+.wm{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:inherit;font-size:19px;letter-spacing:-.01em}
+.wm i{font-style:normal;color:var(--oli-l);font-weight:500;margin:0 .04em;translate:0 -.06em}
+.wm b{font-weight:500}
+.skip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 6px;text-decoration:none;font-size:15px;color:var(--on-dark-2)}
+.skip::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-top:1.5px solid currentColor;rotate:45deg}
+.skip:active,.wm:active{opacity:.7}
+
+/* ── 장면 글: 장면은 화면 한 장(큰 뷰포트), 글은 작은 뷰포트 안에만 ── */
+.sc{position:relative;z-index:3;height:100vh;height:100lvh;overflow:hidden;overflow:clip;scroll-snap-align:start;scroll-snap-stop:always;background:var(--bg)}
+.s1{--bg:transparent}.s2{--bg:var(--dusk-2)}.s3{--bg:var(--dusk-3)}.s4{--bg:var(--dawn)}.s5{--bg:var(--floor);color:var(--ink)}
+.in{position:absolute;inset:0 0 auto 0;height:100vh;height:100svh}
+.tx{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--hd) + 18px)}
+.big{font-weight:500;color:inherit;letter-spacing:-.035em;line-height:1.14;font-size:clamp(40px,11.4vw,50px)}
+.sub{margin-top:14px;font-size:17px;line-height:1.6;color:var(--on-dark-2);max-width:22em}
+.s1 .tx{top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
+.s1 .big{font-size:clamp(44px,12.6vw,56px)}
+.s1 .sub{color:var(--on-dark);font-size:18px}
+.s1 .sub em{font-style:normal;color:var(--oli-l)}
+.s4 .big{font-size:clamp(36px,10.2vw,46px)}
+.s4 .sub{margin-top:10px;font-size:16px}
+.cue{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:2px;
+  min-width:88px;min-height:44px;padding:6px 10px;text-decoration:none;font-size:13px;color:var(--on-dark-2)}
+.cue::after{content:"";width:9px;height:9px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;rotate:45deg}
+.go{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:28px;min-height:56px;border-radius:14px;background:var(--accent);color:#f6f3e9;text-decoration:none;font-size:17px;font-weight:500}
+.go::after{content:"";width:8px;height:8px;border-right:1.6px solid currentColor;border-top:1.6px solid currentColor;rotate:45deg}
+.s5 :focus-visible{outline-color:var(--accent)}
+
+/* ── 무대: 스크립트가 없으면 첫 장면 자리에만 놓인다(조각만 보임) ── */
+.sky,.screen,.ctl,.go5{display:none}
+.stage{position:absolute;left:0;top:0;width:100%;height:100vh;height:100svh;overflow:hidden;z-index:1;pointer-events:none}
+.bits{position:absolute;inset:0}
+.p{position:absolute;left:0;top:0;width:calc(var(--w) * var(--m));height:calc(var(--h) * var(--m));
+  translate:calc(var(--x) * 1vw) calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5);rotate:var(--r);
+  transition-property:translate,rotate,scale,opacity,width,height;transition-duration:var(--td,.9s);transition-delay:var(--tl,0s);transition-timing-function:var(--te,var(--ease))}
+.p>b{display:block;width:100%;height:100%;border-radius:5px;background:var(--pc,var(--pp-1));box-shadow:var(--sh-dark);position:relative;overflow:hidden;
+  transition:opacity .6s var(--ease),background-color .6s var(--ease),border-radius .6s var(--ease)}
+.p>b::before{content:"";position:absolute;left:12%;right:16%;top:22%;height:9%;min-height:3px;border-radius:2px;background:rgb(70 62 46 / .32);
+  box-shadow:0 calc(var(--h) * .2) 0 rgb(70 62 46 / .22),0 calc(var(--h) * .4) 0 rgb(70 62 46 / .18);transition:opacity .4s}
+.p.v>b::before{left:40%;right:auto;width:0;height:0;min-height:0;top:30%;border-radius:0;background:none;box-shadow:none;
+  border-left:calc(var(--h) * .3) solid rgb(77 92 44 / .75);border-top:calc(var(--h) * .19) solid transparent;border-bottom:calc(var(--h) * .19) solid transparent}
+/* 묶음 끈(올리브)과 꼬리표 줄: 통과한 것에만, 3장면에서 보인다 */
+.p.k>b::after{content:"";position:absolute;top:0;bottom:0;left:24%;width:9px;background:var(--accent);opacity:0;transition:opacity .5s var(--ease)}
+.p.z2>b{--pc:var(--pp-2)}
+.p.z3>b{--pc:var(--pp-3);box-shadow:0 4px 12px -4px rgb(8 8 3 / .5)}
+.p.z3{opacity:.7}
+.p.wd{display:none}
+.flow,.rail,.ph{opacity:0}
+.flow{position:absolute;inset:0;transition:opacity .5s}
+.fl{position:absolute;left:0;top:0;width:calc(28px * var(--m));height:calc(18px * var(--m))}
+.fl>b{display:block;width:100%;height:100%;border-radius:3px;background:var(--pp-2);box-shadow:0 4px 10px -3px rgb(8 8 3 / .6)}
+.rail{position:absolute;left:calc(var(--cx) + var(--cw) / 2 - 11px);top:calc(var(--bt) - 26px);height:calc(var(--bb) - var(--bt) + 56px);width:22px;
+  background:linear-gradient(90deg,transparent 3px,#7b7c5c 3px 5px,transparent 5px 17px,#7b7c5c 17px 19px,transparent 19px),
+             repeating-linear-gradient(180deg,rgb(123 124 92 / .55) 0 2px,transparent 2px 12px);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+  transition:opacity .6s var(--ease)}
+
+/* ═════ 스크립트가 켜진 판: 무대는 화면에 고정된 한 장 ═════ */
+.js{background:var(--bgc,var(--dusk-1));transition:background-color .9s var(--ease)}
+.js .hd{background:none;transition:opacity .35s var(--ease),visibility 0s}
+.js .cue{display:none}
+.js .sky{display:block;position:fixed;inset:-2px;z-index:0;background:var(--bgc,var(--dusk-1));transition:background-color 1s var(--ease)}
+.glow{position:absolute;inset:0;opacity:0;background:radial-gradient(120% 52% at 50% 112%,rgb(226 204 152 / .34),transparent 64%);transition:opacity 1.2s var(--ease)}
+.js[data-n="2"]{--bgc:var(--dusk-2)} .js[data-n="3"]{--bgc:var(--dusk-3)} .js[data-n="4"]{--bgc:var(--dawn)} .js[data-n="5"]{--bgc:var(--floor)}
+.js[data-n="2"] .glow{opacity:.25} .js[data-n="3"] .glow{opacity:.55} .js[data-n="4"] .glow{opacity:1}
+.js .stage{position:fixed;inset:0;height:auto;z-index:1}
+/* 3b·4: 열 장이 폰 화면 위로 지나가 알림 자리로 들어가는 것이 보이게 무대를 화면 위로 */
+.js:is([data-s="3b"],[data-s="4"],[data-s="4p"]) .stage{z-index:6}
+.js .sc{background:none}
+.js .s5 .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.js .s5 .go{display:none}
+.js[data-s="5"] .screen{pointer-events:auto;cursor:pointer}
+.scr-in iframe{pointer-events:none}
+.js .s5{color:var(--on-dark)}
+
+/* 조작줄: 무엇의 진행인지(소개 n/4 · 이름) + 이전·다음 */
+.js .ctl{display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;z-index:7;top:calc(100svh - 62px - env(safe-area-inset-bottom));height:56px;padding:0 12px 0 var(--pad);
+  transition:opacity .35s var(--ease),visibility 0s}
+.pg{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;font-size:14px;color:var(--on-dark-2);line-height:1.3;font-variant-numeric:tabular-nums}
+.pg-n{font-weight:500;color:var(--on-dark)}
+.pg-t{margin-left:8px;color:var(--on-dark)}
+.pg-bar{flex-basis:100%;display:flex;gap:4px;margin-top:7px}
+.pg-bar i{display:block;width:18px;height:3px;border-radius:2px;background:rgb(238 232 218 / .22);transition:background-color .4s,width .4s var(--ease)}
+.pg-bar span{display:none}
+.js[data-n="1"] .pg-bar i:nth-child(-n+1),.js[data-n="2"] .pg-bar i:nth-child(-n+2),.js[data-n="3"] .pg-bar i:nth-child(-n+3),.js[data-n="4"] .pg-bar i{background:var(--oli-l)}
+.js[data-n="1"] .pg-bar i:nth-child(1),.js[data-n="2"] .pg-bar i:nth-child(2),.js[data-n="3"] .pg-bar i:nth-child(3),.js[data-n="4"] .pg-bar i:nth-child(4){width:30px}
+.pv,.nx{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:22px;transition:opacity .3s,background-color .2s}
+.pv{width:44px;border:1px solid rgb(238 232 218 / .22)}
+.pv::before{content:"";width:9px;height:9px;border-left:1.5px solid currentColor;border-top:1.5px solid currentColor;rotate:45deg;translate:0 2px}
+.js[data-n="1"] .pv{opacity:0;pointer-events:none}
+.nx{gap:9px;padding:0 18px 0 20px;background:var(--on-dark);color:var(--dusk-1);font-size:15px;font-weight:500}
+.nx::after{content:"";width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -2px}
+.pv:active,.nx:active{scale:.97}
+@media (hover:hover){.nx:hover{background:#fff}.pv:hover{background:rgb(238 232 218 / .08)}.skip:hover{color:var(--on-dark)}}
+
+/* 마지막: 폰 화면이 가득 찬 뒤 — 한 번 더 올리면 목록 문서로 */
+.js .go5{display:flex;align-items:center;gap:8px;position:fixed;left:50%;translate:-50% 0;z-index:9;top:calc(100svh - 64px - env(safe-area-inset-bottom));min-height:44px;padding:0 20px;
+  border-radius:22px;background:rgb(36 33 28 / .88);color:var(--floor);text-decoration:none;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px -8px rgb(36 33 28 / .5);
+  opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.go5::before{content:"";width:8px;height:8px;border-left:1.6px solid currentColor;border-top:1.6px solid currentColor;rotate:45deg;translate:0 2px}
+.js[data-n="5"] .go5{opacity:1;visibility:visible;transition:opacity .45s .95s}
+.js[data-n="5"] .hd,.js[data-n="5"] .ctl{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.js.out .go5{opacity:0;translate:-50% -10px;transition:opacity .16s,translate .16s}
+
+/* 폰 화면 = 목록 문서(iframe) 한 장. 4에서는 폰 자리로 잘려 있고, 5에서 화면 가득 */
+.js .screen{display:block;position:fixed;inset:0;z-index:5;pointer-events:none;visibility:hidden;opacity:0;
+  clip-path:inset(var(--sy) calc(100% - var(--sx) - var(--sw)) calc(100% - var(--sy) - var(--sh)) var(--sx) round var(--sr));
+  transition:opacity .45s var(--ease),visibility 0s .45s,clip-path 1s var(--swing)}
+.scr-in{position:absolute;left:0;top:0;width:100vw;height:100%;overflow:hidden;background:var(--floor);transform-origin:0 0;
+  translate:var(--ix) var(--iy);scale:var(--ss);transition:translate 1s var(--swing),scale 1s var(--swing)}
+.scr-in iframe{display:block;width:100%;height:100%;border:0;background:var(--floor)}
+.lock{position:absolute;left:var(--sx);top:var(--sy);width:var(--sw);height:var(--sh);container-type:size;border-radius:var(--sr);
+  background:radial-gradient(130% 70% at 50% 110%,#7d7656,transparent 70%),linear-gradient(180deg,#2c2e22,#45452f);
+  transition-property:left,top,width,height,opacity,border-radius,translate;transition-duration:1s,1s,1s,1s,.4s,1s,.6s;transition-timing-function:var(--swing),var(--swing),var(--swing),var(--swing),ease,var(--swing),var(--swing)}
+.lk-d{position:absolute;left:0;right:0;top:9cqh;text-align:center;font-size:7.4cqw;color:rgb(238 232 218 / .82);letter-spacing:-.01em;transition:opacity .3s}
+.nt{position:absolute;left:5cqw;right:5cqw;top:22cqh;display:flex;align-items:center;gap:3.6cqw;padding:3.6cqw 4cqw;border-radius:5cqw;background:rgb(251 249 243 / .94);color:var(--ink);
+  box-shadow:0 2cqw 6cqw -2cqw rgb(8 8 3 / .5);opacity:0;translate:0 -40%;scale:.94;transition:opacity .3s,translate .3s,scale .3s}
+.nt-i{position:relative;flex:none;display:grid;place-items:center;width:11cqw;height:11cqw;border-radius:3cqw;background:var(--accent);color:#f6f3e9;font-size:5cqw;font-weight:500;letter-spacing:-.04em}
+.nt-i b{font-weight:500}
+/* 빨간 점: 작게, 이 한 곳에만 */
+.dot{position:absolute;right:-1.4cqw;top:-1.4cqw;width:3.6cqw;height:3.6cqw;min-width:7px;min-height:7px;border-radius:50%;background:#c8432f;box-shadow:0 0 0 1.5px var(--lift);scale:0;transition:scale .2s}
+.dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:#c8432f;opacity:0}
+.nt-t{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.nt-t b{font-weight:500;font-size:5cqw;color:var(--muted)}
+.nt-t span{font-size:6.2cqw;letter-spacing:-.02em}
+.ph{position:absolute;left:calc(var(--sx) - 8px);top:calc(var(--sy) - 8px);width:calc(var(--sw) + 16px);height:calc(var(--sh) + 16px);border-radius:calc(var(--sr) + 8px);
+  border:1.5px solid rgb(238 232 218 / .5);box-shadow:0 0 0 7px rgb(16 17 11 / .55) inset,0 34px 60px -24px rgb(6 6 2 / .75);
+  translate:0 26px;transition-property:left,top,width,height,border-radius,opacity,translate;transition-duration:1s,1s,1s,1s,1s,.5s,.7s;transition-timing-function:var(--swing),var(--swing),var(--swing),var(--swing),var(--swing),ease,var(--ease)}
+
+/* ── 상태별 무대 ── */
+/* 2: 통과한 열 장은 틈으로 빠져 줄을 서고, 나머지는 막대에 얹히거나 밖으로 떨어진다 */
+.js[data-s="2"] .p.k{width:calc(var(--kw) * var(--m));height:calc(var(--kh) * var(--m));rotate:var(--rj);scale:1;opacity:1;
+  translate:calc(var(--gx) - var(--kw) * var(--m) / 2 + var(--j)) calc(var(--bar-y) + 26px + var(--i) * (100svh - var(--bar-y) - 116px) / 10);
+  --td:1s;--tl:calc(.1s + var(--i) * .045s);--te:cubic-bezier(.5,0,.2,1)}
+.js[data-s="2"] .p.k>b{box-shadow:inset 0 3px 0 var(--accent),var(--sh-dark);--pc:var(--pp-1)}
+.js[data-s="2"] .p.o{translate:calc(var(--x2) * 1vw) calc(var(--bar-y) + var(--y2));rotate:var(--r2);opacity:calc(var(--o2) * .9);--td:.85s;--tl:calc(var(--d) * .4);--te:cubic-bezier(.45,0,.3,1)}
+.js[data-s="2"] .p.o>b{opacity:.5}
+.js[data-s="2"] .flow{opacity:1;transition-delay:1s}
+/* 3: 열 장이 같은 크기로 펴지며 선로 위 한 묶음으로 정렬, 끈이 둘러진다 */
+.js:is([data-s="3"],[data-s="3b"]) .p.k{width:var(--cw);height:calc(var(--pitch) * .74);rotate:0deg;scale:1;opacity:1;
+  translate:var(--cx) calc(var(--bt) + var(--i) * var(--pitch));--td:.95s;--tl:calc(.08s + (9 - var(--i)) * .04s);--te:var(--swing)}
+.js:is([data-s="3"],[data-s="3b"]) .p.k>b{border-radius:7px;--pc:var(--pp-1);box-shadow:var(--sh-dark)}
+.js:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k>b::before{opacity:0}
+.js:is([data-s="3"],[data-s="3b"]) .p.k>b::after{opacity:1;transition-delay:.7s}
+.js:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.o{translate:calc(var(--x2, var(--x)) * 1vw) 112svh;opacity:0;--td:.7s;--tl:0s;--te:var(--drop)}
+.js[data-s="3"] .rail{opacity:1}
+/* 3b(4로 가는 길): 열 장이 묶음 가운데로 모인다 */
+.js[data-s="3b"] .p.k{translate:var(--cx) calc(var(--bt) + 4.5 * var(--pitch) + (var(--i) - 4.5) * 3px);--td:.42s;--tl:0s;--te:cubic-bezier(.5,0,.5,1)}
+.js[data-s="3b"] .rail{opacity:.4}
+/* 4: 묶음이 작아지며 폰 화면의 알림 자리로 들어간다. 폰이 아래에서 올라오고, 알림 한 줄과 빨간 점 */
+.js:is([data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .ph{opacity:1;translate:0 0}
+.js:is([data-s="3b"],[data-s="4"],[data-s="4p"]) .screen{visibility:visible;opacity:1;transition:opacity .5s var(--ease),visibility 0s,clip-path 1s var(--swing)}
+.js:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{translate:calc(var(--nx) - var(--cw) / 2) calc(var(--ny) - var(--pitch) * .37);scale:.07;opacity:0;
+  --td:.62s;--tl:calc(var(--i) * .028s);--te:cubic-bezier(.55,0,.35,1)}
+.js:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{transition-duration:var(--td),var(--td),var(--td),.25s,var(--td),var(--td);transition-delay:var(--tl),var(--tl),var(--tl),calc(var(--tl) + .4s),var(--tl),var(--tl)}
+.js:is([data-s="4"],[data-s="4p"]) .nt{opacity:1;translate:0 0;scale:1;transition:opacity .45s .9s,translate .55s var(--ease) .9s,scale .55s var(--ease) .9s}
+.js:is([data-s="4"],[data-s="4p"]) .dot{scale:1;transition:scale .4s cubic-bezier(.3,1.7,.5,1) 1.2s}
+/* 5: 폰 화면이 커져 화면을 가득 채우고 실제 목록이 된다(테두리는 밖으로 밀려나며 옅어진다) */
+/* 5: 폰 화면이 커지지만 틀(액자) 안에서 멈춘다 = 아직 미리 보기. 틀 자리 --fx·fy·fw·fh는 스크립트가 --fm·--fb로 잰다 */
+.js:is([data-s="5"],[data-s="6"]) .screen{visibility:visible;opacity:1;clip-path:inset(var(--fy) calc(100% - var(--fx) - var(--fw)) calc(100% - var(--fy) - var(--fh)) var(--fx) round var(--fr))}
+.js:is([data-s="5"],[data-s="6"]) .scr-in{translate:var(--fx) var(--fy);scale:var(--fs)}
+.js:is([data-s="5"],[data-s="6"]) .lock{left:var(--fx);top:var(--fy);width:var(--fw);height:var(--fh);border-radius:var(--fr);opacity:0;transition-delay:0s,0s,0s,0s,.12s,0s}
+.js:is([data-s="5"],[data-s="6"]) :is(.lk-d,.nt){opacity:0;transition:opacity .2s}
+.js:is([data-s="5"],[data-s="6"]) .ph{left:calc(var(--fx) - 8px);top:calc(var(--fy) - 8px);width:calc(var(--fw) + 16px);height:calc(var(--fh) + 16px);border-radius:calc(var(--fr) + 8px);
+  opacity:var(--pho,0);transition-duration:1s,1s,1s,1s,1s,.6s,.7s}
+/* 6: 한 번 더 = 틀이 걷힌다(도착). 끝 그림 = 목록 문서 첫 화면 */
+.js[data-s="6"]{--bgc:var(--floor)}
+.js[data-s="6"] .screen{clip-path:inset(0 0 0 0 round 0px);transition:clip-path .48s var(--swing)}
+.js[data-s="6"] .scr-in{translate:0 0;scale:1;transition:translate .48s var(--swing),scale .48s var(--swing)}
+.js[data-s="6"] .ph{left:-10px;top:-10px;width:calc(100vw + 20px);height:calc(100% + 20px);border-radius:0;opacity:0;transition-duration:.48s,.48s,.48s,.48s,.48s,.3s,.48s}
+.js[data-s="6"] .frm{opacity:0;transition:opacity .3s}
+/* 되감기(위로): 엇갈림 없이 바로 돌아간다 */
+.js[data-dir="b"] .p{--tl:0s !important}
+.js[data-dir="b"] :is(.nt,.dot){transition-delay:0s}
+
+/* 장면 글: 가로채는 판에서는 장면 글이 같은 자리에서 바뀐다(나가는 글은 위로, 들어오는 글은 아래에서) */
+.js.step,.js.step body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
+.js.step .doc{position:fixed;inset:0;z-index:3;pointer-events:none}
+.js.step .sc{position:absolute;inset:0 0 auto 0;visibility:hidden;transition:visibility 0s .5s}
+.js.step .sc .tx{opacity:0;translate:0 26px;transition:opacity .36s var(--ease),translate .5s var(--ease)}
+.js.step[data-dir="f"] .sc:not(.on) .tx{translate:0 -26px}
+.js.step .sc.on{visibility:visible;transition:none}
+.js.step .sc.on .tx{opacity:1;translate:0 0;transition:opacity .5s var(--ease) .34s,translate .7s var(--ease) .3s}
+.js.step .sc.on :is(a,button){pointer-events:auto}
+
+/* 목록 문서로 넘어갈 때: 가득 찬 화면과 목록 첫 화면이 같은 그림이라 바탕끼리 겹쳐도 보이지 않는다(목록 쪽 html.h 규칙이 0.12초 옅어짐) */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+/* 목록에서 뒤로 왔을 때 등: 연출 없이 바로 그 상태로 */
+.js.inst *,.js.inst *::before,.js.inst *::after{transition:none !important;animation-delay:-9s !important}
+/* ── 잔잔한 움직임과 첫 진입 ── */
+@media (prefers-reduced-motion:no-preference){
+  /* 첫 장면: 열리면 조각들이 사방에서 날아와 앉고(한 번), 그 뒤 천천히 떠 있다 */
+  .bits .p{animation:land 1.1s var(--ease) var(--d) backwards}
+  .bits .p>b{animation:drift var(--t,7s) ease-in-out var(--d2,0s) infinite alternate}
+  .s1 .tx{animation:rise .9s var(--ease) .25s backwards}
+  @keyframes land{from{translate:var(--fx) var(--fy);opacity:0;scale:1.25}}
+  @keyframes drift{to{translate:var(--dx,6px) var(--dy,-8px);rotate:var(--dr,3deg)}}
+  @keyframes rise{from{translate:0 18px;opacity:0}}
+  /* 2: 줄 선 것은 숨 쉬듯 조금씩, 위에서 새 조각이 계속 떨어져 걸러진다 */
+  .js[data-s="2"] .p.k>b{animation:bob 2.6s ease-in-out calc(var(--i) * -.26s) infinite alternate}
+  .js:not([data-s="1"]) .p.o>b{animation:none}
+  .fl{animation:var(--fa,pass) 3.8s var(--dl) infinite;animation-timing-function:cubic-bezier(.45,0,.6,1)}
+  .fl.bl{--fa:bounce;--dir:-1}.fl.br{--fa:bounce;--dir:1}
+  .js:not([data-s="2"]) .fl{animation-play-state:paused}
+  @keyframes bob{to{translate:0 -3px}}
+  @keyframes pass{
+    0%{opacity:0;translate:calc(var(--gx) - 14px * var(--m) + var(--o)) calc(var(--bar-y) - var(--fl0,13svh))}
+    12%{opacity:.9}
+    55%{opacity:.9;translate:calc(var(--gx) - 14px * var(--m) + var(--o)) calc(var(--bar-y) + 4px)}
+    100%{opacity:0;translate:calc(var(--gx) - 14px * var(--m) + var(--o)) calc(var(--bar-y) + 20svh)}}
+  @keyframes bounce{
+    0%{opacity:0;translate:calc(var(--gx) + var(--dir) * 22vw) calc(var(--bar-y) - var(--fl0,13svh));rotate:0deg}
+    12%{opacity:.9}
+    50%{opacity:.9;translate:calc(var(--gx) + var(--dir) * 22vw) calc(var(--bar-y) - 20px * var(--m));rotate:0deg;animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+    100%{opacity:0;translate:calc(var(--gx) + var(--dir) * 40vw) calc(var(--bar-y) - 60px);rotate:calc(var(--dir) * 50deg)}}
+  /* 3: 선로 침목이 흘러가고 묶음은 실려 가듯 조금씩 흔들린다 */
+  .js[data-s="3"] .rail{animation:sleepers .9s linear infinite}
+  .js[data-s="3"] .p.k>b{animation:ride 1.8s ease-in-out calc(var(--i) * -.18s) infinite}
+  @keyframes sleepers{to{background-position:0 0,0 12px}}
+  @keyframes ride{0%,100%{translate:0 0}50%{translate:0 1.5px}}
+  /* 4: 빨간 점이 맥박처럼, 알림은 숨 쉬듯 */
+  .js:is([data-s="4"],[data-s="4p"]) .dot::after{animation:pulse 2.4s ease-out 1.7s infinite}
+  .js:is([data-s="4"],[data-s="4p"]) .nt{animation:breathe 4.2s ease-in-out 1.6s infinite}
+  @keyframes pulse{0%{opacity:.55;scale:1}70%,100%{opacity:0;scale:3}}
+  @keyframes breathe{0%,100%{translate:0 0}50%{translate:0 -1.5%}}
+  /* 5: 올리라는 표시가 살짝 */
+  .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
+  @keyframes nudge{0%,60%,100%{translate:0 2px}30%{translate:0 -2px}}
+}
+/* 움직임 줄임: 연출 없이 상태만 바로 바뀐다 */
+@media (prefers-reduced-motion:reduce){
+  .js *,.js *::before,.js *::after,.js{transition-duration:0s !important;transition-delay:0s !important}
+}
+
+/* ═════ 넓은 화면: 글은 왼쪽, 무대는 오른쪽 ═════ */
+@media (min-width:900px){
+  :root{--pad:min(6vw,88px);--hd:72px;--m:1.5;--bar-y:54svh;--gx:72vw;--kw:76px;--kh:26px;--bt:16svh;--bb:86svh;--cx:59vw;--cw:26vw}
+  .hd{padding:0 var(--pad)}
+  .wm{font-size:21px}
+  .big{font-size:min(6.4vw,92px);letter-spacing:-.04em;line-height:1.06}
+  .s1 .big{font-size:min(8.4vw,120px)}
+  .s4 .big{font-size:min(5.6vw,80px)}
+  .sub{font-size:21px;margin-top:22px}
+  .s1 .sub{font-size:23px}
+  .s1 .tx{right:auto;width:58vw;bottom:15svh}
+  .s2 .tx,.s3 .tx,.s4 .tx,.s5 .tx{top:30svh;right:auto;width:40vw}
+  .p{translate:calc(var(--X) * 1vw) calc(var(--Y) * 1svh)}
+  .p.wd{display:block}
+  .js[data-s="2"] .p.o{translate:calc(var(--X2) * 1vw) calc(var(--bar-y) + var(--y2) * 1.5)}
+  .js:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.o{translate:calc(var(--X2) * 1vw) 112svh}
+  .bar{height:16px;border-radius:8px}
+  .bar.l{left:46vw;width:calc(var(--gx) - 46vw - 6vw)}
+  .bar.r{left:calc(var(--gx) + 6vw);width:calc(100vw - var(--gx) - 6vw)}
+  .bar-k{left:46vw;font-size:16px}
+  .js .ctl{left:var(--pad);right:var(--pad);padding:0;top:calc(100svh - 84px)}
+  .pg{font-size:15px}
+  .pg-bar{gap:18px;margin-top:10px}
+  .pg-bar i,.js .pg-bar i:nth-child(n){width:auto;height:auto;background:none;display:flex;flex-direction:column;gap:7px}
+  .pg-bar i::before{content:"";display:block;width:56px;height:3px;border-radius:2px;background:rgb(238 232 218 / .22);transition:background-color .4s}
+  .pg-bar span{display:block;font-size:13px;color:var(--on-dark-2)}
+  .js[data-n="1"] .pg-bar i:nth-child(-n+1)::before,.js[data-n="2"] .pg-bar i:nth-child(-n+2)::before,.js[data-n="3"] .pg-bar i:nth-child(-n+3)::before,.js[data-n="4"] .pg-bar i::before{background:var(--oli-l)}
+  .js[data-n="1"] .pg-bar i:nth-child(1) span,.js[data-n="2"] .pg-bar i:nth-child(2) span,.js[data-n="3"] .pg-bar i:nth-child(3) span,.js[data-n="4"] .pg-bar i:nth-child(4) span{color:var(--on-dark)}
+  .pg-t{display:none}
+  .js[data-n] .pg-bar i:nth-child(n){width:auto;background:none}
+  .js .go5{top:calc(100svh - 84px)}
+}
+
+/* ═════════ H2: 장면 1~3 변형(data-v)과 미리 보기 틀(data-f) ═════════
+   v=h 지금 판(선로·끈) / v=x 신문 다발 배달(묶음 + 밤길) / v=y 우편 분류(분류함 칸 → 봉투)
+   f=bezel 폰 테두리가 화면 가장자리에 남음 / f=mat 종이 액자(여백 + 안쪽 선) / f=blur 가장자리가 흐려짐 */
+:root{--bx:50vw;--fm:0;--fb:0}
+.road,.cr{display:none}
+[data-v="x"] .road,[data-v="x"] .cr{display:block}
+[data-v="x"] .rail{display:none}
+.js .p.k{z-index:calc(10 + var(--i))}
+/* 함께 움직이는 운반물(끈·봉투): 4에서 묶음과 같이 작아져 알림 자리로 */
+.cr{position:absolute;inset:0;pointer-events:none;transform-origin:var(--bx) var(--oy);transition:translate .62s cubic-bezier(.55,0,.35,1),scale .62s cubic-bezier(.55,0,.35,1),opacity .25s .4s}
+.js:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .cr{translate:calc(var(--nx) - var(--bx)) calc(var(--ny) - var(--oy));scale:.07;opacity:0}.cr.fr{z-index:40}
+
+/* ── x: 신문 다발. 열 장이 한 더미로 쌓이고 끈이 열십자로 둘러진다. 밤길이 다가온다 ── */
+[data-v="x"]{--bw:58vw;--bh:34vw;--oy:56svh}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"]) .p.k{width:var(--bw);height:var(--bh);rotate:calc(var(--rj) * .4);scale:1;opacity:1;
+  translate:calc(var(--bx) - var(--bw) / 2 + var(--j) * .5) calc(var(--oy) - var(--bh) / 2 + 14px - var(--i) * 3px);--td:1s;--tl:calc(.05s + var(--i) * .05s);--te:var(--swing)}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"]) .p.k>b{border-radius:3px;--pc:var(--pp-1);box-shadow:0 1px 0 rgb(70 62 46 / .35),var(--sh-dark)}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"]) .p.k>b::before{opacity:1;left:10%;right:10%;top:16%;height:7%;width:auto;min-height:3px;border:0;border-radius:2px;background:rgb(70 62 46 / .42);box-shadow:0 calc(var(--bh) * .2) 0 rgb(70 62 46 / .22),0 calc(var(--bh) * .34) 0 rgb(70 62 46 / .22),0 calc(var(--bh) * .48) 0 rgb(70 62 46 / .18)}
+.js[data-v="x"] .p.k>b::after{display:none}
+.js[data-v="x"]:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{width:var(--bw);height:var(--bh);rotate:0deg;translate:calc(var(--nx) - var(--bw) / 2) calc(var(--ny) - var(--bh) / 2);--tl:0s}
+.str{position:absolute;background:var(--accent);box-shadow:0 1px 2px rgb(8 8 3 / .4);transition:scale .45s var(--ease)}
+.str.h{left:calc(var(--bx) - var(--bw) / 2 - 5px);width:calc(var(--bw) + 10px);top:calc(var(--oy) - 13px);height:7px;scale:0 1}
+.str.v{left:calc(var(--bx) - 3.5px);width:7px;top:calc(var(--oy) - var(--bh) / 2 - 18px);height:calc(var(--bh) + 26px);scale:1 0;transform-origin:50% 0}
+.str.k{left:calc(var(--bx) - 9px);top:calc(var(--oy) - 18px);width:18px;height:17px;border-radius:50%;scale:0}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"]) .str{scale:1;transition-delay:.95s}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"]) .str.v{transition-delay:1.05s}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"]) .str.k{transition-delay:1.15s}
+.js[data-dir="b"] .str{transition-delay:0s !important}
+/* 밤길: 저 멀리서 이리로 넓어지는 길, 가운데 끊긴 선, 양옆을 지나가는 등불 */
+.road{--rc:46vw;--rw:44vw;--rH:calc(var(--bb) + 30px - max(262px,36svh));position:absolute;left:calc(var(--bx) - 46vw);width:92vw;top:max(262px,36svh);bottom:calc(100svh - var(--bb) - 30px);opacity:0;transition:opacity .8s var(--ease)}
+.road::before{content:"";position:absolute;inset:0;clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);
+  background:linear-gradient(180deg,rgb(238 232 218 / 0),rgb(238 232 218 / .07));}
+.road::after{content:"";position:absolute;left:calc(50% - 2px);width:4px;top:6%;bottom:0;
+  background:repeating-linear-gradient(180deg,rgb(226 204 152 / .55) 0 14px,transparent 14px 34px);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 40%);mask-image:linear-gradient(180deg,transparent,#000 40%)}
+.lamp{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:#e9cf8e;box-shadow:0 0 10px 3px rgb(233 207 142 / .45);opacity:0}
+.js[data-v="x"]:is([data-s="3"],[data-s="3b"]) .road{opacity:1;transition-delay:.3s}
+.js[data-v="x"][data-s="3b"] .road{opacity:.35}
+
+/* ── 미리 보기 틀 ── */
+.frm{display:none}
+.js .frm{display:block;position:absolute;left:var(--fx);top:var(--fy);width:var(--fw);height:var(--fh);border-radius:var(--fr);pointer-events:none;opacity:0;transition:opacity .5s var(--ease) .7s}
+.js:is([data-s="5"]) .frm{opacity:1}
+/* bezel: 폰 테두리가 화면 가장자리에 얇게 남고, 유리 같은 안쪽 그늘 */
+[data-f="bezel"]{--fm:14;--fb:78;--pho:1}
+[data-f="bezel"] .frm{box-shadow:inset 0 0 0 1px rgb(36 33 28 / .12),inset 0 0 26px rgb(36 33 28 / .16);
+  background:linear-gradient(125deg,rgb(255 255 255 / .16),transparent 32%)}
+.js[data-f="bezel"][data-n="5"]{--bgc:var(--dawn)}
+/* 안내: 틀 아래 여백에 한 줄(알약 없이). blur는 어둡게 끊긴 바닥 위에 */
+.js:is([data-f="bezel"],[data-f="mat"]) .go5{background:none;box-shadow:none;top:calc(100svh - 64px - env(safe-area-inset-bottom));font-size:15px}
+.js[data-f="bezel"] .go5{color:var(--on-dark)}
+.js[data-n="5"]:not([data-s="5"]) .go5{opacity:0}
+
+@media (prefers-reduced-motion:no-preference){
+  .js[data-v="x"][data-s="3"] .road::after{animation:dash .7s linear infinite}
+  .js[data-v="x"][data-s="3"] .lamp{animation:lamp 2.4s cubic-bezier(.5,0,.9,.6) var(--ld) infinite}
+  @keyframes dash{to{background-position:0 34px}}
+  @keyframes lamp{0%{opacity:0;translate:calc(var(--rc) + var(--ls) * var(--rw) * .1) 0;scale:.4}25%{opacity:.9}90%{opacity:.9}100%{opacity:0;translate:calc(var(--rc) + var(--ls) * var(--rw)) var(--rH);scale:1.2}}
+    }
+@media (min-width:900px){
+  :root{--bx:72vw}
+  [data-v="x"]{--bw:24vw;--bh:14vw;--oy:52svh}
+  .road{--rc:22vw;--rw:21vw;--rH:78svh;left:calc(var(--bx) - 22vw);width:44vw;top:14svh;bottom:8svh}
+  [data-f="bezel"]{--fm:30;--fb:96}
+  .js:is([data-f="bezel"],[data-f="mat"],[data-f="blur"]) .go5{top:calc(100svh - 74px)}
+  .lamp{width:11px;height:11px}
+}
+/* ═════ H3: 규칙 카드(data-r=card|tune), 꼬리표, 바꾸면 달라짐, 화면 풀림(data-u=1) ═════ */
+/* 걸러진 것은 막대 위에 남지 않고 떨어져 사라진다(카드가 보이도록) */
+.js:not([data-r="bar"])[data-s="2"] .p.o{translate:calc(var(--x2) * 1vw) 108svh;opacity:0;--te:var(--drop)}
+.js:not([data-r="bar"]) .flow{--fl0:6svh}
+@media (min-width:900px){
+  .js:not([data-r="bar"])[data-s="2"] .p.o{translate:calc(var(--X2) * 1vw) 108svh}
+}
+/* 화면 풀림(u=1): 알림이 눌리고(4p) → 잠금 화면이 위로 걷히며 → 아래 목록이 커진다 */
+.js.js[data-s="4p"] .nt{scale:.95;background:rgb(235 230 216 / .96);transition:scale .14s ease-out,background-color .14s}
+.js[data-u="1"]:is([data-s="5"],[data-s="6"]) .lock{translate:0 -104%;opacity:1;transition-delay:0s,0s,0s,0s,.5s,0s,.05s}
+.js[data-u="1"]:is([data-s="5"],[data-s="6"]) :is(.lk-d,.nt){opacity:1}
+.js[data-u="1"][data-s="6"] .lock{opacity:0}
+/* 규칙 카드 판의 통과 줄: 틈을 지나 두 줄로 가지런히(꼬리표가 가려지지 않게) */
+:root{--kw2:min(42vw,170px);--p5:calc((100svh - var(--bar-y) - 112px) / 5)}
+.js:not([data-r="bar"])[data-s="2"] .p.k{width:var(--kw2);height:min(calc(var(--p5) - 8px),30px);rotate:0deg;
+  translate:calc(var(--gx) - 6px - var(--kw2) + var(--col) * (var(--kw2) + 12px)) calc(var(--bar-y) + 26px + var(--row) * var(--p5))}
+@media (min-width:900px){:root{--kw2:11vw}}
+
+/* ═════ H4: 장면 2를 글자 없는 그림으로 — data-r = light(빛의 띠) | layers(겹친 거름판) | funnel(깔때기) ═════
+   공통: 많은 조각 → 무언가를 지나 → 적고 가지런한 종이 두 줄. 그림 안 글자 0(칩·꼬리표·"내 규칙" 꼬리말 없음) */
+.fx>*{display:none}
+.fx>*{position:absolute;opacity:0;transition:opacity .5s var(--ease),translate .6s var(--ease),scale .6s var(--ease)}
+@media (prefers-reduced-motion:no-preference){
+      @keyframes shimmer{50%{opacity:.6}}
+        }
+
+/* ═════ H5: 장면 2를 다시 — 경로를 탄다 · 폭이 맞는다 · 모양을 지킨다 ═════
+   data-r = belt(컨베이어) | funnel2(깔때기, 출구 = 한 장 폭) | beam2(빛의 띠, 한 줄로)
+   1) 통과하는 종이는 장면 1~4 내내 64x42 한 가지 상자, 크기는 비율을 지키는 scale로만(안의 줄·세모가 찌그러지지 않음)
+   2) 장면 1 → 2는 물건마다 경유점을 둔 키프레임: 흩어진 자리 → 거르는 것 → 통과/걸림 → 아래 한 더미. 줄 선 순서(--q)대로 차례로
+   3) 통과한 것은 출구 폭 안에서 한 더미로 쌓이고(폭 ≤ 틈), 그 더미가 그대로 장면 3의 다발이 된다 */
+:root{--ks:1.4;--py:calc(100svh - 134px);--qd:46ms;--kd:1.05s;
+  --F0:max(300px,42svh);--F1:calc(var(--py) - 92px);--fo1:24vw;--fo2:9vw;
+  --B:max(330px,45svh);--L:calc(var(--py) - 104px);--bl0:4vw;--bl1:96vw}
+.p.k{width:64px !important;height:42px !important;--s1:var(--s1n);
+  --p1x:calc(var(--x) * 1vw + var(--w0) / 2 - 32px);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5 + var(--h0) / 2 - 21px);
+  --pkx:calc(var(--gx) - 32px + var(--j) * .25);--pky:calc(var(--py) - 21px - var(--i) * 3px);
+  translate:var(--p1x) var(--p1y);scale:var(--s1)}
+.p.o{--p1x:calc(var(--x) * 1vw);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5)}
+/* 안의 표시: 상자가 고정이니 기본 규칙 그대로(H4의 장면 3용 덮어쓰기를 되돌림) */
+.js.js[data-v="x"] .p.k:not(.v)>b::before{left:12%;right:16%;top:22%;height:9%;min-height:3px;width:auto;border:0;border-radius:2px;opacity:1;background:rgb(70 62 46 / .32);
+  box-shadow:0 calc(var(--h) * .2) 0 rgb(70 62 46 / .22),0 calc(var(--h) * .4) 0 rgb(70 62 46 / .18)}
+.js.js[data-v="x"] .p.k.v>b::before{left:40%;right:auto;width:0;height:0;min-height:0;top:30%;border-radius:0;background:none;box-shadow:none;opacity:1;
+  border-left:calc(var(--h) * .3) solid rgb(77 92 44 / .75);border-top:calc(var(--h) * .19) solid transparent;border-bottom:calc(var(--h) * .19) solid transparent}
+.js.js[data-v="x"] .p.k>b{border-radius:5px}
+/* 장면 2 끝: 출구 아래 한 더미 */
+.js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"])[data-s="2"] .p.k{translate:var(--pkx) var(--pky);scale:var(--ks);rotate:calc(var(--rj) * .3);opacity:1}
+/* 장면 3: 더미가 그대로 커져 다발(같은 상자, 같은 비율) */
+[data-v="x"]{--kb:3.4;--bw:calc(64px * var(--kb));--bh:calc(42px * var(--kb))}
+.js.js[data-v="x"]:is([data-s="3"],[data-s="3b"]) .p.k{translate:calc(var(--bx) - 32px + var(--j) * .5) calc(var(--oy) - 7px - var(--i) * 3px);scale:var(--kb);rotate:calc(var(--rj) * .3);--tl:calc(.04s + (9 - var(--i)) * .018s)}
+.js.js[data-v="x"]:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{translate:calc(var(--nx) - 32px) calc(var(--ny) - 21px);scale:.25;rotate:0deg}
+.js[data-r="beam2"] .beam2{display:block}
+.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"])[data-s="2"] .fx>*{opacity:1;translate:0 0;scale:1;transition-delay:0s}
+.beam2{left:calc(var(--gx) - 34vw);width:68vw;top:calc(var(--L) - 22px);height:44px;scale:.2 1;
+  background:radial-gradient(60% 50% at 50% 50%,rgb(233 214 160 / .30),transparent 72%)}
+.beam2::after{content:"";position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:linear-gradient(90deg,transparent,rgb(246 232 190 / .95) 25%,rgb(246 232 190 / .95) 75%,transparent);box-shadow:0 0 14px 2px rgb(233 214 160 / .45)}
+.js.js[data-r="beam2"][data-s="2"] .p.o{translate:calc(var(--gx) + var(--sd) * 30vw - var(--w) / 2) calc(var(--L) - 50px + var(--lv) * 16px);rotate:calc(var(--r2) * .5);opacity:.3;
+  --tl:calc(var(--q) * var(--qd));--td:1s}
+
+@media (prefers-reduced-motion:no-preference){
+  /* 앞으로 들어설 때만 경로를 탄다(되감기는 곧은 전환). 같은 속성의 전환이 경로를 덮지 않게 전환을 끈다 */
+  .js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"])[data-s="2"][data-dir="f"] .p{transition:none}
+  .js.js[data-r="beam2"][data-s="2"][data-dir="f"] .p.k{animation:k-beam var(--kd) linear calc(var(--q) * var(--qd)) both}
+  .js.js[data-r="beam2"][data-s="2"][data-dir="f"] .p.o{transition:translate 1s cubic-bezier(.4,0,.3,1) calc(var(--q) * var(--qd)),rotate 1s calc(var(--q) * var(--qd)),opacity 1s calc(var(--q) * var(--qd))}
+        @keyframes k-beam{
+    0%{translate:var(--p1x) var(--p1y);scale:var(--s1);rotate:var(--r);filter:brightness(1);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+    36%{translate:calc(var(--gx) - 32px) calc(var(--L) - 104px);scale:var(--ks);rotate:0deg;filter:brightness(.7);animation-timing-function:cubic-bezier(.45,0,.55,1)}
+    62%{translate:calc(var(--gx) - 32px) calc(var(--L) - 21px);scale:var(--ks);filter:brightness(1.25)}
+    100%{translate:var(--pkx) var(--pky);scale:var(--ks);rotate:calc(var(--rj) * .3);filter:brightness(1)}}
+  @keyframes belt{to{background-position:20px 0}}
+          .js.js[data-r="beam2"][data-s="2"] .fl.ps{animation:f-beam-in 4s var(--dl) infinite}
+  .js.js[data-r="beam2"][data-s="2"] :is(.fl.bl,.fl.br){animation:f-beam-off 4s var(--dl) infinite}
+  @keyframes f-beam-in{0%{opacity:0;translate:calc(var(--gx) - 14px) calc(var(--L) - 150px);filter:brightness(.7)}15%{opacity:.8}
+    55%{translate:calc(var(--gx) - 14px) calc(var(--L) - 9px);filter:brightness(.7)}62%{filter:brightness(1.4);opacity:1}100%{opacity:0;translate:calc(var(--gx) - 14px) calc(var(--py) - 70px);filter:brightness(1.4)}}
+  @keyframes f-beam-off{0%{opacity:0;translate:calc(var(--gx) - 14px) calc(var(--L) - 150px)}15%{opacity:.7}
+    50%{opacity:.7;translate:calc(var(--gx) - 14px + var(--dir) * 4vw) calc(var(--L) - 60px)}100%{opacity:0;translate:calc(var(--gx) + var(--dir) * 30vw) calc(var(--L) - 40px)}}
+  .js.js[data-r="beam2"][data-s="2"] .beam2::after{animation:shimmer 3.2s ease-in-out infinite}
+}
+@media (min-width:900px){
+  :root{--ks:1.6;--py:calc(100svh - 160px);--qd:36ms;--F0:24svh;--fo1:13vw;--fo2:5vw;--B:40svh;--bl0:46vw;--bl1:98vw}
+  .p.k{--s1:var(--s1w);--p1x:calc(var(--X) * 1vw + var(--w0) * .75 - 32px);--p1y:calc(var(--Y) * 1svh + var(--h0) * .75 - 21px)}
+  .p.o{--p1x:calc(var(--X) * 1vw);--p1y:calc(var(--Y) * 1svh)}
+  .js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"]) .p{--q:var(--Q);--sd:var(--SD)}
+  .beam2{left:calc(var(--gx) - 20vw);width:40vw}
+  [data-v="x"]{--kb:4.8}
+  .js.js[data-r="beam2"][data-s="2"] .p.o{translate:calc(var(--gx) + var(--sd) * 17vw - var(--w) * .75) calc(var(--L) - 70px + var(--lv) * 20px)}
+}
+/* 머무는 동안 흐르는 조각도 통과하는 종이와 비슷한 크기로 */
+.js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"]) .fl{width:calc(40px * var(--m));height:calc(26px * var(--m))}
+.js.landed .bits .p{animation:none}
+
+/* ═════ H5 고침(v2): 묶음은 장면 2의 더미부터 알림 속으로 사라질 때까지 같은 물건 ═════
+   더미·다발·작아지는 묶음 = 같은 종이들이 같은 생김새로, 바뀌는 것은 통째 위치와 비율뿐.
+   각 장의 엇갈림(--j, 3px 층)은 묶음 비율(--u)에 따라 함께 줄고 늘어, 묶음 전체가 한 물체처럼 닮은꼴로 움직인다. 끈(.cr)과 같은 곡선·같은 시간 */
+.js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k>b{--pc:var(--pp-1);box-shadow:0 1px 0 rgb(70 62 46 / .35),var(--sh-dark);animation:none}
+.js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{rotate:calc(var(--rj) * .3)}
+[data-v="x"]{--Sg:.07}
+/* 장면 2 더미: 다발을 ks/kb 비율로 줄인 것과 같은 모양 */
+.js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"])[data-s="2"] .p.k{--u:calc(var(--ks) / var(--kb));
+  translate:calc(var(--gx) - 32px + var(--u) * var(--j) * .5) calc(var(--py) - 21px + var(--u) * (14px - var(--i) * 3px))}
+/* 장면 3: 다발. 엇갈림 없이 통째로(계단 없음) */
+.js.js[data-v="x"]:is([data-s="3"],[data-s="3b"]) .p.k{translate:calc(var(--bx) - 32px + var(--j) * .5) calc(var(--oy) - 21px + 14px - var(--i) * 3px);scale:var(--kb);--tl:0s;--td:1s;--te:var(--swing)}
+/* 장면 4: 끈 묶음(.cr)과 똑같은 변환으로 알림 자리로(중심 O=(bx,oy)에서 Sg배로 줄며 nx,ny로) */
+.js.js[data-v="x"]:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{
+  translate:calc(var(--nx) - 32px + var(--Sg) * var(--j) * .5) calc(var(--ny) - 21px + var(--Sg) * (14px - var(--i) * 3px));scale:calc(var(--kb) * var(--Sg));--tl:0s}
+.js:is([data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .cr{scale:var(--Sg,.07)}
+/* 알림이 눌린 뒤(4p → 5): 카드는 눌린 그대로 잠금 화면과 함께 올라간다(따로 먼저 튀지 않게) */
+.js[data-u="1"]:is([data-s="4p"],[data-s="5"],[data-s="6"]) .nt{translate:0 0;scale:.95;opacity:1;background:rgb(235 230 216 / .96);animation:none;transition:scale .14s ease-out,background-color .14s}
+.js[data-u="1"]:is([data-s="4p"],[data-s="5"],[data-s="6"]) .dot{scale:1}
+/* 잠금 화면은 커지는 속도보다 빨리 걷힌다: 알림이 먼저 빠지고 빈 어두운 화면만 남는 순간이 없게(0.42초에 다 올라감) */
+.js[data-u="1"]:is([data-s="5"],[data-s="6"]) .lock{transition-duration:1s,1s,1s,1s,.3s,1s,.42s;transition-delay:0s,0s,0s,0s,.2s,0s,0s;
+  transition-timing-function:var(--swing),var(--swing),var(--swing),var(--swing),ease,var(--swing),cubic-bezier(.45,0,.75,.3)}
+.js[data-u="1"]:is([data-s="5"],[data-s="6"]) .lock{transition-delay:0s,0s,0s,0s,.08s,0s,0s;transition-duration:1s,1s,1s,1s,.3s,1s,.42s;
+  transition-timing-function:var(--swing),var(--swing),var(--swing),var(--swing),ease-in,var(--swing),cubic-bezier(.3,.55,.4,1)}
+/* 묶음이 알림 자리로 다 들어가는 순간(장면 4 시작 0.62초)에 알림이 바로 이어 나타난다(빈 화면 공백 제거) */
+.js.js:is([data-s="4"]) .nt{transition:opacity .35s .58s,translate .45s var(--ease) .58s,scale .45s var(--ease) .58s}
+.js.js:is([data-s="4"]) .dot{transition:scale .4s cubic-bezier(.3,1.7,.5,1) .85s}
+
+/* ═════ v3: 세로 가운데 맞춤 ═════
+   좁은 화면: 장면 2의 그림(줄 → 빛 → 더미)을 문구 아래와 조작 줄 위 사이의 가운데로(빛 = 그 가운데).
+   넓은 화면: 문구는 머리와 조작 줄 사이에서 세로 가운데, 그림도 같은 높이(빛 = 화면 가운데). 모두 화면 높이에 비례 */
+[data-r="beam2"]{--L:calc(50svh + 70px);--py:calc(var(--L) + 104px)}
+@media (min-width:900px){
+  .js .sc:is(.s2,.s3,.s4) .tx{top:var(--hd);bottom:84px;display:flex;flex-direction:column;justify-content:center}
+  [data-r="beam2"]{--L:calc(50svh - 6px);--py:calc(var(--L) + 104px)}
+  [data-v="x"]{--oy:calc(50svh - 6px)}
+  /* 장면 1: 흩어진 조각을 머리 아래 ~ 조작 줄 위 안으로(세로 8~65svh) */
+  .p{translate:calc(var(--X) * 1vw) calc((8 + (var(--Y) - 11) * .72) * 1svh)}
+  .p.k{--p1y:calc((8 + (var(--Y) - 11) * .72) * 1svh + var(--h0) * .75 - 21px)}
+  .p.o{--p1y:calc((8 + (var(--Y) - 11) * .72) * 1svh)}
+}

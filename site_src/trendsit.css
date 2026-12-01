@@ -27,6 +27,11 @@ code.ic{font-family:inherit;font-size:.94em;background:var(--board);box-shadow:i
 .wm b{font-weight:500}
 .wk-b,.sheet-x{display:inline-flex;align-items:center;min-height:var(--tgt);padding:0 14px;border:0;border-radius:999px;cursor:pointer;
   background:var(--board);color:var(--ink);font-size:15px;box-shadow:var(--sh-1)}
+/* 소개로 가는 조용한 글자 링크(목록 머리에만, 지난 주차 단추 왼쪽) */
+.top-r{display:inline-flex;align-items:center;gap:6px}
+.intro{display:inline-flex;align-items:center;min-height:var(--tgt);padding:0 10px;color:var(--muted);text-decoration:none;font-size:15px;border-radius:8px}
+.intro:active{background:var(--press)}
+@media (hover:hover){.intro:hover{color:var(--ink)}}
 .wk-b::after{content:"";width:7px;height:7px;margin-left:9px;border-right:1.5px solid var(--ink-2);border-top:1.5px solid var(--ink-2);rotate:135deg;translate:0 -2px}
 .back{display:inline-flex;align-items:center;gap:8px;min-height:var(--tgt);padding:0 8px;margin-left:-8px;color:var(--ink);text-decoration:none;font-size:15px;border-radius:8px}
 .back .arr{width:8px;height:8px;border-left:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);rotate:45deg}
