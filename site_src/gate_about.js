@@ -123,13 +123,74 @@ async function edge(wk, base, about) {
   return r;
 }
 
+// A-3 소개 움직임(2026-12-01 회귀 목록): 390·834·1280·2000에서
+// ① 장면 2 더미 끝 튐 0 — 경로 키프레임이 끝난 자리(data-dir=f, 애니메이션 끝) = 머무는 자리(data-dir=d), 조각마다 1px 안
+// ② 조각 안 표시 가운데 — 글 조각의 줄 세 개(::before top + 그림자 두 줄)의 가운데가 상자 높이의 50% ± 4%
+// ③ 장면 2 빛의 띠 세로 자리 — 넓은 화면(900 이상)은 화면 높이의 50% ± 12%, 좁은 화면은 머리(72) 아래·조작 줄 위
+// ④ 다발 → 알림(3 → 3b → 4)이 덜컹하지 않음 — 시간축 40ms마다 묶음(통과한 조각들)의 테두리 상자가 한 걸음에 화면 짧은 변의 20% 넘게 옮겨지거나 크기가 1.6배 넘게 바뀌지 않음, 단계 경계에서 2px 안
+const MSIZES = [[390, 844, true], [834, 1194, true], [1280, 800, false], [2000, 1284, false]];
+const union = (p) => p.evaluate(() => { const rs = [...document.querySelectorAll('.p.k')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+  const l = Math.min(...rs.map((q) => q.left)), t = Math.min(...rs.map((q) => q.top)), r = Math.max(...rs.map((q) => q.right)), b = Math.max(...rs.map((q) => q.bottom)); return { cx: (l + r) / 2, cy: (t + b) / 2, w: r - l, h: b - t }; });
+async function scrubState(p, state, out) {   // 상태를 바꾸고 생긴 전환을 멈춰 40ms씩 옮기며 묶음 상자를 잰다. 바꾸기 직전 모습도 한 장(전환 없이 바뀌면 그 사이가 한 걸음)
+  if (!out.length) out.push({ state: 'before', t: 0, ...(await union(p)) });
+  await p.evaluate((s) => { document.documentElement.dataset.s = s; }, state);
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  const end = await p.evaluate(() => { window.__A = document.getAnimations().filter((a) => typeof a.effect.getComputedTiming().endTime === 'number' && a.effect.target && a.effect.target.closest && a.effect.target.closest('.p.k')); for (const a of window.__A) a.pause();
+    return Math.max(0, ...window.__A.map((a) => a.effect.getComputedTiming().endTime)); });
+  for (let t = 0; t <= end + 40; t += 40) { await p.evaluate((t) => { for (const a of window.__A) a.currentTime = t; }, t); out.push({ state, t, ...(await union(p)) }); }
+  await p.evaluate(() => { for (const a of window.__A) a.finish(); });
+}
+async function aboutMotion(wk, base, about) {
+  const out = {};
+  for (const [W, H, touch] of MSIZES) {
+    const ctx = await wk.newContext({ viewport: { width: W, height: H }, isMobile: touch, hasTouch: touch }), p = await ctx.newPage(), r = out[`${W}x${H}`] = { bad: [] };
+    await p.goto(base + about); await sleep(2400);
+    // ② 장면 1의 글 조각 안 줄 가운데
+    r.inner = await p.evaluate(() => [...document.querySelectorAll('.p:not(.v)>b')].map((b) => { const q = b.getBoundingClientRect(), c = getComputedStyle(b, '::before');
+      const offs = (c.boxShadow.match(/(-?[\d.]+)px (-?[\d.]+)px/g) || []).map((m) => parseFloat(m.split(' ')[1])), top = parseFloat(c.top), lh = parseFloat(c.height) || 0;
+      const H = b.offsetHeight;   // 변형 전 높이(::before 값도 변형 전)
+      return q.height > 4 && H > 4 && offs.length ? +(((top + top + Math.max(...offs) + lh) / 2) / H).toFixed(3) : null; }).filter((v) => v !== null));
+    const off = r.inner.filter((v) => Math.abs(v - 0.5) > 0.04);   // 지금 0.489~0.504, 옛 식(원래 높이 기준)은 약 0.42
+    if (!r.inner.length || off.length) r.bad.push(`조각 안 줄 가운데 ${off.slice(0, 3)}(조각 ${r.inner.length})`);
+    // ① ③ 장면 2
+    await p.evaluate(() => window.__h.show(2)); await sleep(3600);
+    const rest = await p.evaluate(() => [...document.querySelectorAll('.p.k')].map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top]; }));
+    const pathEnd = await p.evaluate(async () => { document.documentElement.dataset.dir = 'f'; await new Promise((r) => requestAnimationFrame(() => r()));
+      for (const a of document.getAnimations()) if (a.animationName === 'k-beam') a.finish();
+      return [...document.querySelectorAll('.p.k')].map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top]; }); });
+    r.pileJump = +Math.max(0, ...rest.map((q, i) => Math.hypot(q[0] - pathEnd[i][0], q[1] - pathEnd[i][1]))).toFixed(1);
+    if (r.pileJump > 1) r.bad.push(`더미 끝 튐 ${r.pileJump}px`);
+    await p.evaluate(() => { document.documentElement.dataset.dir = 'd'; }); await sleep(300);
+    const beam = await p.evaluate(() => { const b = document.querySelector('.beam2').getBoundingClientRect(), c = document.querySelector('.ctl').getBoundingClientRect(); return { y: (b.top + b.bottom) / 2, ctl: c.top, h: innerHeight }; });
+    r.beamY = +(beam.y / beam.h).toFixed(3);
+    if (W >= 900 ? Math.abs(r.beamY - 0.5) > 0.12 : !(beam.y > 72 && beam.y < beam.ctl)) r.bad.push(`빛의 띠 세로 ${Math.round(beam.y)}/${beam.h}`);
+    // ④ 3 → 3b → 4
+    await p.evaluate(() => window.__h.show(3)); await sleep(2400);
+    const seq = []; await scrubState(p, '3b', seq); await scrubState(p, '4', seq);
+    const vmin = Math.min(W, H); let worst = 0;
+    for (let i = 1; i < seq.length; i++) {
+      const a = seq[i - 1], b = seq[i], mv = Math.hypot(b.cx - a.cx, b.cy - a.cy) / vmin, sz = Math.max(b.w / a.w, a.w / b.w, b.h / a.h, a.h / b.h);
+      worst = Math.max(worst, mv);
+      if (mv > 0.2 || (a.w > 8 && b.w > 8 && sz > 1.6)) r.bad.push(`${a.state}→${b.state} ${b.t}ms 묶음이 한 걸음에 ${Math.round(mv * 100)}%·${sz.toFixed(2)}배`);
+    }
+    r.bundleSteps = seq.length; r.bundleWorst = +worst.toFixed(3);
+    r.bad = r.bad.slice(0, 4);
+    await ctx.close();
+  }
+  return out;
+}
+
 async function aboutAll(wk, base, list) {
   const about = list + 'about/', b = await wk.launch(), out = { list };
+  const only = (process.env.GATE_ONLY || '').split(',').includes('aboutmotion');   // 되돌림 시험(regress.py)에서 움직임만
   try {
-    out.touch = await touchFlow(b, base, about);
-    out.desk = await deskFlow(b, base, about);
-    out.layout = await layout(b, base, about, list);
-    out.edge = await edge(b, base, about);
+    if (!only) {
+      out.touch = await touchFlow(b, base, about);
+      out.desk = await deskFlow(b, base, about);
+      out.layout = await layout(b, base, about, list);
+      out.edge = await edge(b, base, about);
+    }
+    out.motion = await aboutMotion(b, base, about);
   } finally { await b.close(); }
   return out;
 }

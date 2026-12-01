@@ -354,7 +354,7 @@ def browser_checks(site, data):
     base = f"http://127.0.0.1:{server.server_address[1]}"
     pages = pick_pages(data)
     try:
-        r = subprocess.run([node, str(SRC / "gate.js"), pw, base, json.dumps(pages), str(SRC / "tokens.css")], capture_output=True, text=True, timeout=600)
+        r = subprocess.run([node, str(SRC / "gate.js"), pw, base, json.dumps(pages), str(SRC / "tokens.css")], capture_output=True, text=True, timeout=2400)   # 2026-12-02: 열 때 아래 띠(P-4)·인용 Chromium이 더해져 10분을 넘음
     finally:
         server.shutdown()
     if r.returncode != 0:
@@ -373,8 +373,8 @@ def browser_checks(site, data):
                 miss.append(f'1280에서 .rt 셀 줄바꿈 {g["rtWrapBad"]}건(S7a)')
             for k, m in (("cmptOverflowBad", "표(.cmpt-wrap)가 자신만 가로 스크롤하지 않음(5.9)"), ("imgBad", "이미지 로드 실패(naturalWidth 0)(5.9)"), ("rtOverlapBad", "375에서 .rt 셀 글자 겹침 쌍(S7a)")):
                 miss += [f"{m} {g[k]}건"] if g[k] else []
-            if e["vw"] == 375 and g["tileOverflowBad"]:
-                miss.append(f'375에서 타일 글자 잘림 {g["tileOverflowBad"]}건(5.9)')
+            if g["tileOverflowBad"]:   # 2026-12-01: 375만 → 모든 폭(1280 옆 열도 좁다)
+                miss.append(f'{e["vw"]}에서 타일 글자 잘림 {g["tileOverflowBad"]}건(5.9)')
             bad += [f'{e["vw"]} {e["page"]}: {m}' for m in miss]
         n = sum(x["browser"] == name for x in out["gates"])
         extra = ""
@@ -396,19 +396,22 @@ def browser_checks(site, data):
         (b["tabRepos"] == {"topics": "hidden", "repos": "visible"}, f'#repos 탭 {b["tabRepos"]}'),
         (b["tabClick"] == {"topics": "hidden", "repos": "visible"}, f'탭 클릭 {b["tabClick"]}'),
         (b["tabScroll"]["diff"] <= 1, f'두 탭의 scrollY 차 {b["tabScroll"]["diff"]}px(C-10)'),
+        (b["tabScroll"]["keep"]["y"] == 60 and b["tabScroll"]["keep"]["grew"] == 0, f'스크롤 60에서 탭: scrollY {b["tabScroll"]["keep"]["y"]}, 기록 +{b["tabScroll"]["keep"]["grew"]}'),
         (b["tabScroll"]["topics"]["navTop"] >= 0 and b["tabScroll"]["repos"]["navTop"] >= 0,
          f'탭 이동 뒤 머리가 화면 밖(D-40) {b["tabScroll"]}')) if not ok]
     check("A10 동작(Chromium): 툴팁 0.15초 뒤·0.6초 유지·1초 뒤 닫힘·동시에 하나(1280), 색인 탭(375 기본·#repos·클릭, 1280 두 판), 상세 머리·옆 열 따라옴(1280)", not problems, "; ".join(problems))
     _check_mobile_tab_scroll(out["tabScrollMobile"])
     cp.judge_paper(check, out["paper"])
+    cp.judge_band(check, out["paper"].get("band"))
     cp.judge_about(check, out["about"])
 
 
 def _check_mobile_tab_scroll(tm):
     mobile_problems = [m for ok, m in (
+        (tm["keep"]["y"] == 60 and tm["keep"]["grew"] == 0, f'스크롤 60에서 탭: scrollY {tm["keep"]["y"]}, 기록 +{tm["keep"]["grew"]}(WebKit 375)'),
         (tm["diff"] <= 1, f'두 탭의 scrollY 차 {tm["diff"]}px(C-10, WebKit 375)'),
         (tm["topics"]["navTop"] >= 0 and tm["repos"]["navTop"] >= 0, f'탭 이동 뒤 머리가 화면 밖(D-40, WebKit 375) {tm}')) if not ok]
-    check("A10 동작(WebKit 375): 탭 클릭 scrollY 차 1px 이하·머리 안 가려짐(5.9)", not mobile_problems, "; ".join(mobile_problems))
+    check("A10 동작(WebKit 375): 탭 클릭 scrollY 차 1px 이하·머리 안 가려짐(5.9), 내려 둔 채 탭 = 스크롤 그대로·기록 안 쌓임", not mobile_problems, "; ".join(mobile_problems))
 
 
 def main():

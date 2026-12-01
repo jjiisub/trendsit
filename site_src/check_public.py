@@ -134,7 +134,8 @@ def judge_paper(check, out):
                 bad.append(f"{w}: 종이 스크롤 {b['y']}에서 바깥 배경이 빠짐 {b}")
             if not b["wide"] and (not b["bottomFree"] or (i == 0 and not all(b["scrim"]))):
                 bad.append(f"{w}: 종이 스크롤 {b['y']}에서 위 틈 어둠막 {b['scrim']}·아래 가장자리 비움 {b['bottomFree']}")
-        bad += [f"{w}: {m}" for ok, m in ((want(r["outside"], home), "바깥 누르기로 안 닫힘"), (want(r["escClose"], home), "Esc로 안 닫힘")) if not ok]
+        bad += [f"{w}: {m}" for ok, m in ((want(r["outside"], home), "바깥 누르기로 안 닫힘"), (want(r["escClose"], home), "Esc로 안 닫힘"),
+                                         (r.get("pinJump", 99) <= 2, f"스크롤 400에서 열 때 뒤 목록이 {r.get('pinJump')}px 튐")) if not ok]
         # 주차 시트: 닫은 뒤 인라인 전환이 남지 않고(다시 열어도 올라옴), Esc는 내려가는 전환을 거친 뒤 닫힘
         bad += [f"{w}: 시트 {m}" for ok, m in ((not r["sheetStyle"], f"닫은 뒤 인라인 스타일 남음 '{r['sheetStyle']}'"),
                                               (r["sheetReopen"]["open"] and r["sheetReopen"]["anim"], f"다시 열 때 움직임 없음 {r['sheetReopen']}"),
@@ -144,7 +145,7 @@ def judge_paper(check, out):
         else:
             bad += [f"{w}: {m}" for ok, m in ((r["gripTap"]["ov"], "손잡이 탭으로 닫힘"), (want(r["gripBack"], home), "손잡이 뒤 뒤로")) if not ok]
     check("P-1 종이(WebKit 390·834·1280, 폭마다 같은 항목): 열기·뒤로·손으로 닫기 scrollY 불변, 다음 2번 뒤 뒤로 한 번 = 목록, 바깥·Esc 닫기, ×(마우스)/손잡이 탭 안 닫힘(터치), 앞으로·새로고침, "
-          "시트(닫기 scrollY·다시 열기 움직임·Esc 내려감), 배경 고정(스크롤 0·600·끝, 폰은 아래 가장자리 비움), 바로 연 상세, 넘침 0, 오류 0",
+          "시트(닫기 scrollY·다시 열기 움직임·Esc 내려감), 스크롤 400에서 열 때 뒤 목록 튐 0, 배경 고정(스크롤 0·600·끝, 폰은 아래 가장자리 비움), 바로 연 상세, 넘침 0, 오류 0",
           not bad, "; ".join(bad[:4]) or "; ".join(f"{w} 닫기 {r['before']['y']}→{r['closed2']['y']}" for w, r in out["flows"].items()))
     e = out["edge"]
     bad = [m for ok, m in ((e["slowEarly"]["sk"] and e["slowEarly"]["title"] == e["slowRow"], f"느린 망: 빈 종이 {e['slowEarly']}"), (not e["slowLate"]["sk"] and e["slowLate"]["ov"], "느린 망: 채워지지 않음"),
@@ -153,17 +154,30 @@ def judge_paper(check, out):
                            (e["nojs"]["path"] == e["nojs"]["want"] and e["nojs"]["paper"] and e["nojs"]["rowsAllLinks"] and e["nojs"]["sheet"], f"스크립트 끔 {e['nojs']}")) if not ok]
     check("P-2 종이 가장자리(WebKit 390): 느린 망 빈 종이 → 채움, 가져오기 실패 → 그 문서로 이동, 움직임 줄임 scrollY 불변, 스크립트 끔 = 행 링크·시트 popover",
           not bad, "; ".join(bad))
-    c, bad = out.get("cite") or {}, []
+    judge_cite(check, out)
+
+
+def judge_cite(check, out):
+    """gate.js citeHit 결과(WebKit·Chromium 390·834·1280): 인용 번호 배지·누를 영역(P-3)."""
+    c, bad = {**{f"{w}": a for w, a in (out.get("cite") or {}).items()}, **{f"{w} Chromium": a for w, a in (out.get("citeCr") or {}).items()}}, []
     for w, a in c.items():
-        touch = w != "1280"
+        touch = not w.startswith("1280")
         for ok, m in ((a["refs"] > 0, "인용 번호 없음"), (a["ratioMax"] <= 1.25, f"배지 높이가 글자의 {a['ratioMax']}배(1.25 넘음)"),
                       (a["hit"] == (44 if touch else 28), f"누를 영역 목표 {a['hit']}"), (a["hitMinSolo"] >= a["hit"] - 2, f"혼자 있는 번호(칸 밖)의 누를 가로폭 최소 {a['hitMinSolo']}"),
                       (a["hitMin"] >= 24, f"누를 폭 최소 {a['hitMin']}(붙은 번호·위아래 줄 포함)"), (not a["wrong"], f"엉뚱한 번호 {a['wrong']}"),
                       (not a["widen"], f"줄 간격 벌어짐 {a['widen']}"), (a["overflow"] <= 0, f"가로 넘침 {a['overflow']}"), (not a.get("outCell"), f"누를 영역이 칸 밖 {a.get('outCell')}")):
             if not ok:
                 bad.append(f"{w}: {m}")
-    check("P-3 인용 번호(WebKit 390·834·1280): 배지 ≤ 글자 1.25배, 누를 영역 터치 44·마우스 28(칸 밖 혼자 있는 번호 전폭, 붙은 번호·위아래 줄·칸 안 번호도 24 이상), 엉뚱한 번호 0, 줄 간격 벌어짐 0, 칸(수치 라벨·사건 글) 밖 0, 넘침 0",
+    check("P-3 인용 번호(WebKit·Chromium 390·834·1280): 배지 ≤ 글자 1.25배, 누를 영역 터치 44·마우스 28(칸 밖 혼자 있는 번호 전폭, 붙은 번호·위아래 줄·칸 안 번호도 24 이상), 엉뚱한 번호 0, 줄 간격 벌어짐 0, 칸(수치 라벨·사건 글) 밖 0, 넘침 0",
           bool(c) and not bad, "; ".join(bad[:4]) or "; ".join(f"{w}: 번호 {a['refs']}·배지 {a['ratioMax']}배·최소 {a['hitMin']}px" for w, a in c.items()))
+
+
+def judge_band(check, band):
+    """gate.js paperBands 결과(WebKit·Chromium × 390×844·390×950·834·1280 × 스크롤 0·400·끝): 올라오는 층이 fixed 아님·화면 아래 150px 넘게 덮음,
+    시간축 40ms마다 아래 120px 띠의 종이 윗변 아래 줄이 종이색, 시작 때 종이가 아직 아래(확 뜨지 않음)·윗변이 줄곧 올라감, 교체 뒤 띠 종이색·바탕/theme-color 종이색."""
+    bad = [f"{r['browser']} {r['w']}x{r['h']} 스크롤 {r['where']}: {m}" for r in band or [] for m in r["bad"]]
+    check("P-4 열 때 화면 아래 띠(WebKit·Chromium 390×844·390×950·834·1280 × 스크롤 0·400·끝, 시간축 40ms): 올라오는 층은 fixed 아님·아래 150px 넘게, 띠는 종이색, 시작 때 종이는 아래(확 뜨지 않음), 교체 뒤 띠·바탕·theme-color 종이색",
+          bool(band) and not bad, "; ".join(bad[:4]) or f"{len(band)}경우 × 시점 {sum(r['frames'] for r in band)}")
 
 
 def check_about(check, site, pages, page_url):
@@ -214,3 +228,7 @@ def judge_about(check, out):
     bad += [] if is_list(e["rmLeave"]) else [f"움직임 줄임 끝 → 목록 {e['rmLeave']}"]
     check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0, 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림",
           not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))
+    mo = out.get("motion") or {}
+    bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
+    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음",
+          bool(mo) and not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 튐 {r['pileJump']}·띠 {r['beamY']}·최대 걸음 {r['bundleWorst']}" for k, r in mo.items()))

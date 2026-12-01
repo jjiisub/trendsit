@@ -148,20 +148,24 @@
   };
   const pre = () => { const n = C.querySelector(".pn-next"); n && get(slugOf(n.href)).catch(() => {}); };
 
+  const stop = (e) => e.preventDefault(), hold = (on) => { for (const t of ["touchmove", "wheel"]) (on ? addEventListener : removeEventListener)(t, stop, { passive: false }); };
   const open = async (s, pop) => {
     const p = get(s); let d;
     try { d = await Promise.race([p, wait(140)]); } catch { return fail(s); }
     history.scrollRestoration = "manual";   // 목록 항목에 걸어 둔다(기록 항목마다 따로라 pushState보다 먼저): 돌아올 때 브라우저가 스크롤을 건드리지 않게
     if (!pop) history.pushState({ s2: s, k: 1 }, "", url(s));
     k = (history.state && history.state.k) || 1;
-    // 종이는 먼저 화면에 고정된 층(.fly)으로 올라오고(문서는 그대로), 다 올라온 다음 한 번에 목록을 얼리고 문서를 종이로 바꾼다(겉보기는 그대로).
-    // 얼리기·scrollTo(0)를 올라옴과 같은 때에 하면 아이폰이 주소창을 다시 펼치며 화면 높이가 바뀐다
+    // 종이는 먼저 보이는 화면 자리에 놓인 층(.fly)으로 올라오고(문서는 그대로), 다 올라온 다음 한 번에 목록을 얼리고 문서를 종이로 바꾼다(겉보기는 그대로).
+    // 얼리기·scrollTo(0)를 올라옴과 같은 때에 하면 아이폰이 주소창을 다시 펼치며 화면 높이가 바뀐다.
+    // 층은 fixed가 아니라 문서 좌표의 absolute(top = 지금 scrollY): 아이폰 사파리(26)는 fixed 층을 아래 막대 위까지만 그려 막대 뒤 띠에 뒤 목록이 비쳤다(12/1 실기 녹화).
+    // 올라오는 동안은 스크롤을 막는다(층이 문서와 함께 밀리지 않게)
     cur = s0 = s; Y = Y0 = scrollY; L.inert = true; L.style.transformOrigin = `50% ${Y0}px`; pin(Y0);
     H.classList.add("up"); TC.content = getComputedStyle(H).getPropertyValue("--lift").trim();   // 올라오는 동안에도 바탕·막대는 종이색
-    O.classList.add("fly"); document.body.append(O); fill(d || skel(s));
+    O.style.top = Y0 + "px"; O.classList.add("fly"); hold(true); document.body.append(O); fill(d || skel(s));
     pose(0); await frame(); await pose(1, 520, false, LIFT);
+    hold(false);
     if (cur !== s || closing) return;
-    Y0 = scrollY; O.classList.remove("fly"); freeze(Y0); scrollTo(0, 0); focus();   // 올라오는 동안 뒤 문서가 밀렸으면 그 자리로
+    Y0 = scrollY; O.classList.remove("fly"); O.style.top = ""; freeze(Y0); scrollTo(0, 0); focus();   // 올라오는 동안 뒤 문서가 밀렸으면 그 자리로
     if (!d) { try { d = await p; } catch { return fail(s); } if (cur === s) refill(d); }
     pre();
   };
@@ -184,7 +188,7 @@
     const a = rowOf(cur) || rowOf(s0); if (a) seat(a);   // 지난 흐름으로 다른 주의 글에 가 있었으면 처음 연 행으로
     if (go && k) { quiet = true; history.go(-k); }
     await pose(0, 300);
-    O.remove(); C.replaceChildren(); P.style.cssText = S.style.cssText = ""; thaw();   // 같은 프레임에: 종이를 걷고 목록을 얼린 자리 그대로 푼다
+    O.remove(); O.classList.remove("fly"); O.style.top = ""; C.replaceChildren(); P.style.cssText = S.style.cssText = ""; thaw();   // 같은 프레임에: 종이를 걷고 목록을 얼린 자리 그대로 푼다
     document.title = title0; history.scrollRestoration = "auto"; cur = null; k = 0; closing = false;
     if (a) {   // 초점은 누른 행으로 돌아온다. 손으로 닫았으면 초점 테두리는 그리지 않는다(판이 이미 그 행을 가리킨다)
       a.classList.toggle("nf", !kb); a.focus({ preventScroll: true });

@@ -413,8 +413,10 @@ html.up #list{background:var(--floor)}
 .sk-l:nth-of-type(2){width:88%}.sk-l:nth-of-type(3){width:56%}
 @media (prefers-reduced-motion:no-preference){.sk-l{animation:sk 1.2s ease-in-out infinite alternate}}
 @keyframes sk{to{opacity:.45}}
-/* 올라오는 동안만: 종이는 화면에 고정된 층. 아래는 보이는 화면 밖까지(아이폰 아래 막대 뒤로 뒤 목록이 비치지 않게) */
-.ov.fly{position:fixed;left:0;right:0;top:0;bottom:auto;height:calc(100lvh + 160px);overflow:hidden}
+/* 올라오는 동안만: 종이는 보이는 화면 자리(top = scrollY, paper.js)에 놓인 문서 좌표의 층. 아래는 보이는 화면 밖까지(아이폰 아래 막대 뒤로 뒤 목록이 비치지 않게).
+   fixed로 두면 아이폰 사파리가 아래 막대 위까지만 그려 막대 뒤 띠에 목록이 비친다(2026-12-01 실기 녹화) */
+.ov.fly{position:absolute;left:0;right:0;bottom:auto;height:calc(100lvh + 160px);overflow:hidden}
+.ov.fly .ov-s{position:absolute;height:100%}
 .ov.fly .sh-in{min-height:calc(100lvh + 160px - var(--gap))}
 @media (min-width:600px){
   .ov{--gap:calc(64px + env(safe-area-inset-top));padding:var(--gap) var(--gut) 0}
