@@ -1,6 +1,7 @@
 # TrendsIT 사이트 검증 중 공개 화면 쪽(2026-12-01 종이 디자인 이식에서 check.py를 나눔: check.py 줄 수 상한 480).
 # check.py가 불러 쓴다. 판정 결과는 check.py의 check()로 기록한다(같은 PASS/FAIL 줄).
-#  - C-4 스크립트 규칙(새): 공개 쪽은 빌드가 넣은 인라인 스크립트(paper.js) 하나만, src 있는 script 0, 다른 출처로 가는 요청 문자열 0, 관리 화면은 script 0
+#  - C-4 스크립트 규칙(새): 공개 쪽은 빌드가 넣은 인라인 스크립트(paper.js) 하나만, src 있는 script 0, 다른 출처로 가는 요청 문자열 0, 관리 화면은 script 0.
+#    소개(/about/)만 예외로 landing.js 하나(인라인, 해시 일치, 요청 통로 0)
 #  - 공개 화면에서 관리 화면(소스·키워드·실행 기록)으로 가는 링크 0
 #  - S6-1 5.9 내용 검사(옛 섹션 제목, 슬라이드 img, 핵심 수치 자식 수, C-9 공개 표시, &t= 시점 링크)
 #  - 목록 위에 뜨는 종이(gate.js paperAll) 판정
@@ -17,10 +18,16 @@ def is_admin(site, f):
     return f.relative_to(site).parts[0] in ADMIN
 
 
-def check_scripts(check, site, pages, script_src, page_url):
+def is_about(site, f):
+    return f.relative_to(site).as_posix() == "about/index.html"
+
+
+def check_scripts(check, site, pages, script_src, page_url, landing_src):
     """C-4(2026-12-01 개정, 'script 0' → 허용 조건): 공개 쪽 script는 인라인 하나(내용 = paper.js, 해시 비교)이고 주차 목록·상세에만.
-    src 있는 script 0, 관리 화면 script 0, 스크립트 글에 다른 출처 주소·eval·다른 요청 통로 0, fetch는 url() 한 곳뿐."""
+    소개(/about/)는 landing.js 하나(해시 비교, 소개 쪽에만). src 있는 script 0, 관리 화면 script 0,
+    스크립트 글에 다른 출처 주소·eval·다른 요청 통로 0, paper.js의 fetch는 url() 한 곳뿐, landing.js는 fetch 0."""
     want = hashlib.sha256(script_src.encode()).hexdigest()
+    want_a = hashlib.sha256(landing_src.encode()).hexdigest()
     bad = []
     for f, p in pages.items():
         u = page_url(site, f)
@@ -30,15 +37,17 @@ def check_scripts(check, site, pages, script_src, page_url):
             bad += [f"{u} 관리 화면 script {len(p.scripts)}"] if p.scripts else []
             continue
         paper = re.fullmatch(r"index\.html|(?:week|topic)/[^/]+/index\.html", f.relative_to(site).as_posix())
-        if len(p.scripts) != (1 if paper else 0):
-            bad.append(f"{u} script {len(p.scripts)}개(주차 목록·상세는 1, 나머지 0)")
-        bad += [f"{u} 인라인 script가 paper.js와 다름" for _, text in p.scripts if hashlib.sha256(text.encode()).hexdigest() != want]
-    hits = SCRIPT_BANNED.findall(script_src)
+        if len(p.scripts) != (1 if paper or is_about(site, f) else 0):
+            bad.append(f"{u} script {len(p.scripts)}개(주차 목록·상세·소개는 1, 나머지 0)")
+        k, name = (want_a, "landing.js") if is_about(site, f) else (want, "paper.js")
+        bad += [f"{u} 인라인 script가 {name}와 다름" for _, text in p.scripts if hashlib.sha256(text.encode()).hexdigest() != k]
+    hits = SCRIPT_BANNED.findall(script_src) + SCRIPT_BANNED.findall(landing_src)
     fetches = re.findall(r"\bfetch\((.*?)\)\.then", script_src)
-    check("C-4 공개 쪽 script = 빌드가 넣은 인라인 paper.js 하나(해시 일치, 주차 목록·상세만), src 있는 script 0, 관리 화면 script 0",
-          not bad, "; ".join(bad[:3]) or f"sha256 {want[:12]}")
-    check("C-4 스크립트 글: 다른 출처 주소·eval·XHR·beacon·소켓·워커 0, fetch는 같은 출처 상세 주소(url(s)) 한 곳",
-          not hits and fetches == ["url(s)"], f"금지 {hits[:3]} fetch {fetches}")
+    about = site / "about" / "index.html"
+    check("C-4 공개 쪽 script = 빌드가 넣은 인라인 하나(주차 목록·상세 = paper.js, 소개 = landing.js, 해시 일치), src 있는 script 0, 관리 화면 script 0",
+          not bad and about in pages, "; ".join(bad[:3]) or f"paper {want[:12]} landing {want_a[:12]}")
+    check("C-4 스크립트 글: 다른 출처 주소·eval·XHR·beacon·소켓·워커 0, fetch는 paper.js의 같은 출처 상세 주소(url(s)) 한 곳, landing.js는 fetch 0",
+          not hits and fetches == ["url(s)"] and "fetch(" not in landing_src, f"금지 {hits[:3]} fetch {fetches}")
 
 
 def check_public_links(check, site, pages, page_url):
@@ -131,3 +140,53 @@ def judge_paper(check, out):
                            (e["nojs"]["path"] == e["nojs"]["want"] and e["nojs"]["paper"] and e["nojs"]["rowsAllLinks"] and e["nojs"]["sheet"], f"스크립트 끔 {e['nojs']}")) if not ok]
     check("P-2 종이 가장자리(WebKit 390): 느린 망 빈 종이 → 채움, 가져오기 실패 → 그 문서로 이동, 움직임 줄임 scrollY 불변, 스크립트 끔 = 행 링크·시트 popover",
           not bad, "; ".join(bad))
+
+
+def check_about(check, site, pages, page_url):
+    """소개(/about/, 2026-12-01 랜딩 이식): 기본 주소 /는 최신 주차 목록 그대로, 주차 목록 머리마다 '소개' 링크 하나,
+    소개의 목록 길(바로 목록·끝 장면·액자)은 모두 /, 액자 iframe은 스크립트가 채움(src 없음), 홈 화면 앱 start_url = /."""
+    about, home = site / "about" / "index.html", site / "index.html"
+    lists = [f for f in pages if re.fullmatch(r"index\.html|week/[^/]+/index\.html", f.relative_to(site).as_posix())]
+    bad = [] if about in pages else ["about/index.html 없음"]
+    bad += [f"{page_url(site, f)} 소개 링크 {n}개" for f in lists if (n := sum(1 for t, _r, k, h in pages[f].links if t == "a" and h == "/about/")) != 1]
+    if about in pages:
+        p, text = pages[about], about.read_text(encoding="utf-8")
+        hrefs = {h for t, _r, k, h in p.links if t == "a"}
+        bad += [f"소개 링크 {sorted(hrefs)}"] if hrefs - {"/", *(f"#s{i}" for i in range(1, 6))} or "/" not in hrefs else []
+        bad += ["소개 iframe에 src(스크립트가 채워야 함) 또는 iframe 수 ≠ 1"] if len(re.findall(r"<iframe(?![^>]*\bsrc=)", text)) != 1 or "<iframe" in text.replace("<iframe", "", 1) else []
+    bad += ["/가 주차 목록이 아님"] if home not in pages or "home-desk" not in home.read_text(encoding="utf-8") else []
+    man = (site / "manifest.webmanifest").read_text(encoding="utf-8") if (site / "manifest.webmanifest").is_file() else ""
+    bad += [] if re.search(r'"start_url":\s*"/"', man) else ["manifest start_url ≠ /"]
+    check("A-0 소개(/about/) 있음, 기본 주소 / = 최신 주차 목록, 주차 목록마다 '소개' 링크 하나, 소개의 목록 길은 모두 /, 액자 iframe은 비어 있음(스크립트가 채움), manifest start_url = /",
+          not bad, "; ".join(bad[:3]))
+
+
+def judge_about(check, out):
+    """gate_about.js 결과 판정(WebKit). A-1 넘기기·끝·복귀, A-2 배치·끝 상태 픽셀·스크립트 끔·움직임 줄임."""
+    t, d, e, lst = out["touch"], out["desk"], out["edge"], out["list"]
+    is_list = lambda s: s["path"] == lst and s["list"] and not s["about"]  # noqa: E731
+    bad = [m for ok, m in (
+        (t["prevented"] and t["seq"] == [2, 3, 4, 5], f"밀기로 1 → 5 {t['seq']}"),
+        (t["frame"]["path"] == lst and t["frame"]["list"] and t["frame"]["pe"] == "none", f"액자 = 같은 출처 실제 목록(누를 수 없음) {t['frame']}"),
+        (t["fastNow"] == 2 and t["fastAfter"] == 2, f"빠른 네 번 밀기 = 한 장면 {t['fastNow']}→{t['fastAfter']}"),
+        (t["at70After"] == 4, f"70%에서 다시 밀기 = 다음 장면 줄 세움 {t['at70After']}"), (t["up"] == 3 and t["tiny"] == 3, f"위로 밀기 {t['up']}, 14px {t['tiny']}"),
+        (is_list(t["end"]) and t["vt"], f"끝에서 목록 문서(전환 {t['vt']}) {t['end']}"), (is_list(t["listTop"]), f"목록에서 위로 {t['listTop']}"),
+        (t["back"]["cur"] == 5 and t["back"]["s"] == "5", f"뒤로 = 장면 5 {t['back']}"), (t["intro"]["about"] and t["intro"]["cur"] == 1, f"목록의 소개 링크 {t['intro']}"),
+        (d["inertia"] == 2 and d["notch"] == 3 and d["key"] == 4 and d["btn"] == 5, f"휠 관성·한 칸·키·단추 {d['inertia']},{d['notch']},{d['key']},{d['btn']}"),
+        (d["home"] == 1 and d["keys3Now"] == 2 and d["keys3After"] == 3, f"Home·키 셋 연타(하나만 줄 세움) {d['home']},{d['keys3Now']}→{d['keys3After']}"),
+        (is_list(d["screenClick"]), f"장면 5 액자 누르기 → 목록 {d['screenClick']}"), (not t["errs"] and not d["errs"], f"스크립트 오류 {(t['errs'] + d['errs'])[:2]}")) if not ok]
+    check("A-1 소개(WebKit 390 터치·1280 휠/키/단추): 1 → 5 한 장면씩, 연타 = 한 장면(키·단추는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
+          not bad, "; ".join(bad[:4]))
+    bad = []
+    for k, r in out["layout"].items():
+        bad += [f"{k} 장면 {s['n']} 넘침 {s['over']}" for s in r["scenes"] if s["over"] > 0]
+        bad += [f"{k} 장면 {s['n']} 조작 줄 겹침(그림 {s['figBot']}·글 {s['txtBot']} > {s['ctlTop']})" for s in r["scenes"] if s["overlap"]]
+        bad += [f"{k} 끝 상태 ≠ 목록 첫 화면 {r['endDiff']}"] if r["endDiff"]["n"] or not r["endDiff"]["same"] else []
+    for w, n in e["nojs"].items():
+        steps = [b - a for a, b in zip(n["secs"], n["secs"][1:])]
+        if not (n["snap"].startswith("y") and len(n["secs"]) == 5 and all(s >= n["vh"] - 1 for s in steps) and n["over"] <= 0 and "/" in n["links"] and not n["frame"]):
+            bad.append(f"스크립트 끔 {w}: {n}")
+    bad += [f"움직임 줄임 장면 {n}: {v}" for n, v in e["rm"].items() if not v["still"] or v["cur"] != int(n)]
+    bad += [] if is_list(e["rmLeave"]) else [f"움직임 줄임 끝 → 목록 {e['rmLeave']}"]
+    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0, 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림",
+          not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))

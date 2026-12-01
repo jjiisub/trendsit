@@ -1,6 +1,7 @@
 // 관문 9 측정 + 동작 검사(S6a, 2026-12-01 종이 디자인 이식으로 개정). check.py가 부른다. 사이트에는 나가지 않음(측정 전용).
 // 사용: node gate.js <playwright-core 경로> <기준 URL> <페이지 JSON: [{name, path, topic}]> <tokens.css>
-// 출력(stdout): JSON {gates: [...], touch: {...}, behavior: {...}, paper: {...}, external: [...]}. 판정은 check.py(+check_public.py)가 한다.
+// 출력(stdout): JSON {gates: [...], touch: {...}, behavior: {...}, paper: {...}, about: {...}, external: [...]}. 판정은 check.py(+check_public.py)가 한다.
+// 소개(/about/) 관문은 gate_about.js(장면 넘김·끝에서 목록·끝 상태 픽셀 차이 등).
 const fs = require('fs');
 const pw = require(process.argv[2]);
 const base = process.argv[3];
@@ -398,6 +399,7 @@ async function paperAll(wk, pages) {
   out.touch = await touch(webkit, pages.find((p) => p.topic).path);
   out.tabScrollMobile = await tabAnchorScroll(webkit, pages[0].path, { width: 375, height: 812 });
   out.paper = await paperAll(pw.webkit, pages);
+  out.about = await require('./gate_about.js').aboutAll(pw.webkit, base, pages[0].path);
   await webkit.close();
   out.tokens = TOKENS;
   process.stdout.write(JSON.stringify(out));

@@ -128,10 +128,10 @@ def _check_markup_links(site, data, pages, files):
     """A7 페이지 존재, M-1 마크업, M-2 근거 id 노출, C-3 내부 링크, A5 링크 규칙. 계속 돌아도 되면 True."""
     runs_pages = ["runs/index.html", *(f'runs/{w["week"]}/index.html' for w in data["run_weeks"]),
                   *(f'runs/{r["week"]}/{r["id"]}/index.html' for r in data["runs"] if r["kind"] != "steps")]
-    missing = [p for p in ("index.html", "404.html", "week/index.html", "sources/index.html", "keywords/index.html", *runs_pages) if not (site / p).exists()]
+    missing = [p for p in ("index.html", "404.html", "week/index.html", "about/index.html", "sources/index.html", "keywords/index.html", *runs_pages) if not (site / p).exists()]
     stale = (site / "runs" / "weeks").exists()
     n_run_pages = len([f for f in files if f.relative_to(site).parts[0] == "runs"])
-    check("A7 페이지 존재: 홈, 404, 전체 주차, 소스, 키워드, 실행 기록(주차별·주마다 run 목록·run 1건마다, C-3), runs/weeks/ 없음",
+    check("A7 페이지 존재: 홈, 404, 전체 주차, 소개, 소스, 키워드, 실행 기록(주차별·주마다 run 목록·run 1건마다, C-3), runs/weeks/ 없음",
           not missing and not stale and n_run_pages == len(runs_pages), f"html {len(files)}개, 없는 것 {missing[:2]}, runs 쪽 {n_run_pages}/{len(runs_pages)}")
     broken = [f"{page_url(site, f)} 중첩 어긋남 {p.mismatch}" for f, p in pages.items() if p.mismatch or p.open]
     # 빌드가 만든 깨짐만: 엔티티가 태그로 쪼개짐(&#<span ..>x27</span>;). 데이터 원문 글자(<span, &amp;)는 &lt;span, &amp;amp;로 나가므로 걸리지 않음
@@ -193,18 +193,20 @@ def _check_fonts_css_ops(site, data, pages, files):
     ext = [h for p in pages.values() for tag, rel, _k, h in p.links if tag in ("link", "script", "img", "source") and not is_internal(h)]
     ext += re.findall(r"@import|url\(\s*[\"']?(?:https?:)?//[^)]*", css)
     check("C-4 외부 요청 0: link·script·img·@import·url()에 http 없음(스크립트 규칙은 아래 C-4 두 줄)", not ext, "; ".join(map(str, ext[:3])))
-    faces = re.findall(r"@font-face\{[^}]*\}", css)
-    got = sorted((w, f) for face in faces for w in re.findall(r"font-weight:(\d+)", face) for f in re.findall(r'url\("fonts/([^"]+)"\)', face))
     want = sorted((w, f"Pretendard-{n}.{part}.woff2") for w, n in (("400", "Regular"), ("500", "Medium")) for part in ("core", "rest"))
+    got = {f.name.split(".")[0]: sorted((w, x) for face in re.findall(r"@font-face\{[^}]*\}", f.read_text(encoding="utf-8"))
+                                      for w in re.findall(r"font-weight:(\d+)", face) for x in re.findall(r'url\("fonts/([^"]+)"\)', face)) for f in css_files}
     names = [f.name for f in css_files]
     googles = [f.name for f in [*files, *css_files] if re.search(r"fonts\.(googleapis|gstatic)", f.read_text(encoding="utf-8"))]
     big = [f.name for f in (site / "assets/fonts").glob("*.woff2") if f.stat().st_size > 160 * 1024]
-    check("A6 @font-face = 400·500 × 글꼴 조각(core·rest) 넷, 파일 존재·조각마다 160KB 이하(전체 글꼴 아님), CSS 파일명에 해시, Google Fonts 문자열 0",
-          got == want and all((site / "assets/fonts" / f).is_file() for _, f in want) and not big and len(names) == 1
-          and re.fullmatch(r"trendsit\.[0-9a-f]{10}\.css", names[0]) and not googles, f"faces {got} css {names} 큰 파일 {big} google {googles}")
+    check("A6 @font-face = 400·500 × 글꼴 조각(core·rest) 넷(목록·소개 CSS 같은 조각), 파일 존재·조각마다 160KB 이하(전체 글꼴 아님), CSS 파일명에 해시(trendsit·landing 하나씩), Google Fonts 문자열 0",
+          set(got) == {"trendsit", "landing"} and all(v == want for v in got.values()) and all((site / "assets/fonts" / f).is_file() for _, f in want) and not big
+          and len(names) == 2 and all(re.fullmatch(r"(?:landing|trendsit)\.[0-9a-f]{10}\.css", n) for n in names) and not googles,
+          f"faces {got} css {names} 큰 파일 {big} google {googles}")
     # 관리 화면: 조작 요소 0. 공개 화면: button은 popover(주차 시트) 여닫기뿐, 폼 요소 0
-    banned = [f"{page_url(site, f)} <{t}>" for f, p in pages.items() for t in OPS_BANNED if p.tags.get(t) and (t != "button" or cp.is_admin(site, f) or None in p.buttons)]
-    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)뿐, 관리 화면 button 0", not banned, "; ".join(banned[:3]))
+    banned = [f"{page_url(site, f)} <{t}>" for f, p in pages.items() for t in OPS_BANNED if p.tags.get(t)
+              and (t != "button" or cp.is_admin(site, f) or (None in p.buttons and not cp.is_about(site, f)))]
+    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)와 소개의 장면 넘김(이전·다음)뿐, 관리 화면 button 0", not banned, "; ".join(banned[:3]))
     own = [s for s in data_strings(data) if any(w in s for w in FORBIDDEN_TEXT)]
     hits = []
     for f, p in pages.items():
@@ -254,8 +256,9 @@ def static_checks(site, data, pages):
         return
     _check_fonts_css_ops(site, data, pages, files)
     cp.check_s6_1_content(check, site, data, pages, data_strings, page_url, parse)
-    cp.check_scripts(check, site, pages, (SRC / "paper.js").read_text(encoding="utf-8"), page_url)
+    cp.check_scripts(check, site, pages, (SRC / "paper.js").read_text(encoding="utf-8"), page_url, (SRC / "landing.js").read_text(encoding="utf-8"))
     cp.check_public_links(check, site, pages, page_url)
+    cp.check_about(check, site, pages, page_url)
     _check_s7a_runs(site, data, pages)
 
 
@@ -355,7 +358,7 @@ def browser_checks(site, data):
     finally:
         server.shutdown()
     if r.returncode != 0:
-        for n in ("A8 관문 9 Chromium", "A9 관문 9 WebKit", "A10 동작", "P-1 종이"):
+        for n in ("A8 관문 9 Chromium", "A9 관문 9 WebKit", "A10 동작", "P-1 종이", "A-1 소개"):
             check(n, False, f"gate.js 실패(종료 {r.returncode}): {r.stderr.strip()[-300:]}")
         return
     out = json.loads(r.stdout)
@@ -398,6 +401,7 @@ def browser_checks(site, data):
     check("A10 동작(Chromium): 툴팁 0.15초 뒤·0.6초 유지·1초 뒤 닫힘·동시에 하나(1280), 색인 탭(375 기본·#repos·클릭, 1280 두 판), 상세 머리·옆 열 따라옴(1280)", not problems, "; ".join(problems))
     _check_mobile_tab_scroll(out["tabScrollMobile"])
     cp.judge_paper(check, out["paper"])
+    cp.judge_about(check, out["about"])
 
 
 def _check_mobile_tab_scroll(tm):

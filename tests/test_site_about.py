@@ -1,0 +1,124 @@
+"""소개(/about/, 2026-12-01 랜딩 이식): 기본 주소는 목록 그대로, 소개 쪽에만 실리는 CSS·스크립트, 문구 원칙, 검사기의 소개 규칙. 임시 폴더만 쓴다."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "site_src"
+BUILD = SRC / "build.py"
+FIXTURE = ROOT / "tests" / "fixtures" / "site" / "site.json"
+
+
+def build(out: Path, base: str = "/") -> None:
+    r = subprocess.run([sys.executable, str(BUILD), "--data", str(FIXTURE), "--out", str(out), "--base", base], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("about") / "site"
+    build(out)
+    return out
+
+
+def read(site: Path, rel: str) -> str:
+    return (site / rel).read_text(encoding="utf-8")
+
+
+def test_root_is_latest_list_and_lists_link_to_about_once(site):
+    home = read(site, "index.html")
+    assert "home-desk" in home and 'class="sc' not in home
+    for f in [site / "index.html", *site.glob("week/*/index.html")]:
+        if f.parent.name == "week":
+            continue
+        assert f.read_text(encoding="utf-8").count('href="/about/"') == 1, f
+    assert json.loads(read(site, "manifest.webmanifest"))["start_url"] == "/"
+
+
+def test_about_assets_only_on_about(site):
+    about = read(site, "about/index.html")
+    js = (SRC / "landing.js").read_text(encoding="utf-8")
+    scripts = re.findall(r"<script>(.*?)</script>", about, re.S)
+    assert scripts == [js] and "<script src" not in about
+    css = re.findall(r'href="/assets/(landing\.[0-9a-f]{10}\.css)"', about)
+    assert len(css) == 1 and (site / "assets" / css[0]).is_file()
+    for f in site.rglob("*.html"):
+        if f.relative_to(site).as_posix() != "about/index.html":
+            t = f.read_text(encoding="utf-8")
+            assert "landing." not in t and "__h" not in t, f  # 목록·상세·관리 쪽 전송량은 그대로
+
+
+def test_about_copy_principles(site):
+    about = read(site, "about/index.html")
+    stage = re.search(r'<div class="stage".*?\n</div>\n', about, re.S)[0]
+    assert not re.sub(r"<[^>]+>", "", stage).strip()  # 그림 안 글자 없음
+    text = re.sub(r"<script>.*?</script>|<[^>]+>", " ", about.split("<body>")[1], flags=re.S)
+    assert not re.search(r"열\s*장|열\s*개|\d+\s*(?:개|장|건)", text)  # 개수 표현 없음(조작 줄의 장면 번호 n/4만)
+    for s in ("흩어진", "내 기준으로", "한 다발로 묶어", "월요일 아침,", "이번 주 브리핑이 도착했습니다", "한 번 더 올리면 이 목록으로 들어갑니다"):
+        assert s in about
+    # 목록으로 가는 길(바로 목록·장면 5·끝 안내)은 모두 기본 주소, 액자 iframe은 스크립트가 채운다
+    assert set(re.findall(r'<a [^>]*href="([^"#][^"]*)"', about)) == {"/"} and re.search(r"<iframe(?![^>]*src=)", about)
+
+
+def test_about_glyphs_in_core_font():
+    import build_landing as bl  # noqa: PLC0415
+
+    core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
+    js = (SRC / "landing.js").read_text(encoding="utf-8")
+    words = "".join(h + s + c for h, s, c in bl.SCENES) + "".join(bl.LAB) + "".join(re.findall(r"'([^']*)'", re.search(r"const LAB = .*", js)[0]))
+    words += "열면 바로 이번 주 목록 보기 바로 목록 월요일 아침 이번 주 브리핑이 도착했습니다 한 번 더 올리면 이 목록으로 들어갑니다 소개"
+    assert {c for c in words if "가" <= c <= "힣"} <= core
+
+
+sys.path.insert(0, str(SRC))
+
+
+def test_stage_is_deterministic():
+    import build_landing as bl  # noqa: PLC0415
+
+    a, b = bl.stage_html(), bl.stage_html()
+    assert a == b and a.count('class="p ') == 30 and len(re.findall(r'class="p [^"]*\bk"', a)) == 10
+
+
+def test_base_path_rewrites_about_links(tmp_path):
+    out = tmp_path / "site"
+    build(out, "/preview/x/")
+    about = read(out, "about/index.html")
+    assert 'href="/preview/x/"' in about and 'href="/preview/x/assets/landing.' in about and 'href="/"' not in about
+    assert 'href="/preview/x/about/"' in read(out, "index.html")
+
+
+def test_checker_about_rules(site, tmp_path):
+    import check  # noqa: PLC0415
+
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+    def failed(root):
+        check.results.clear()
+        pages = {f: check.parse(f) for f in sorted(root.rglob("*.html"))}
+        with contextlib.redirect_stdout(io.StringIO()):
+            check.static_checks(root, data, pages)
+        return {n.split()[0] + " " + n.split()[1] for n, ok, _ in check.results if not ok}
+
+    assert failed(site) == set()
+    bad = tmp_path / "s1"
+    shutil.copytree(site, bad)
+    p = bad / "about" / "index.html"
+    p.write_text(p.read_text(encoding="utf-8").replace("<script>", "<script>fetch('/x');"), encoding="utf-8")
+    (bad / "index.html").write_text(read(bad, "index.html").replace('<a class="intro" href="/about/">소개</a>', ""), encoding="utf-8")
+    assert failed(bad) == {"C-4 공개", "A-0 소개(/about/)"}
+    bad2 = tmp_path / "s2"
+    shutil.copytree(site, bad2)
+    shutil.rmtree(bad2 / "about")
+    (bad2 / "index.html").write_text(read(bad2, "index.html").replace('href="/about/"', 'href="/week/"'), encoding="utf-8")
+    assert {"A7 페이지", "A-0 소개(/about/)", "C-4 공개"} <= failed(bad2)
