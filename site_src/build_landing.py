@@ -136,6 +136,7 @@ def render(B):
             f"<title>{esc(title)}</title>\n"
             '<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
             '<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f2119">\n'
+            '<link rel="manifest" href="/manifest.webmanifest">\n'  # 홈 화면에 더해도 start_url = /(목록)
             f'<meta name="description" content="{esc(DESC)}">\n'
             '<meta property="og:type" content="website"><meta property="og:site_name" content="TrendsIT">\n'
             f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(DESC)}">\n'
