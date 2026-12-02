@@ -3,13 +3,14 @@
 # 무대의 종이 조각은 시안과 같은 씨앗으로 만든다(같은 배치). 기본 주소 /는 지금처럼 최신 주차 목록이고, 소개는 /about/에만 있다.
 # CSS(landing.css)·스크립트(landing.js)는 이 쪽에만 실린다: 목록·상세의 전송량은 그대로.
 import hashlib
+import html
 import random
 
 NAV = "3"  # 진행 표시(12/2 fix-about2 비교 nav.html): 1 오른쪽 세로 점 / 2 하단 세로 눈금 + 꺾쇠 / 3 가로 점 + 따라다니는 꺾쇠 / b 가로 점 + 가운데 꺾쇠 / c 꺾쇠만 / d 점만
 LOCK_DATE = True  # 잠금 화면 날짜(2026-12-02 사용자: 날짜까지가 낫다): True = "11월 30일 월요일", False = 요일만
 LOCK_TIME = "8:00"  # 장면 4 잠금 화면 시각 = 알림이 오는 대략의 시각(주간 발행 월요일 07시 시작). 12/7 실측 뒤 메인이 조정할 수 있다
 DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(build.DEFAULT_DESC와 같은 글)
-LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·바로 목록이 모두 이 주소
+LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·머리의 "홈으로"가 모두 이 주소
 
 
 def f1(v):
@@ -99,12 +100,13 @@ def stage_html():
             f'<div class="fx"><i class="beam2"></i></div><div class="flow">{flow}</div>\n<i class="rail"></i><i class="ph"></i>\n</div>\n')
 
 
-SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 문구는 확정 시안 그대로(개수 표현 없음)
-    ("흩어진<br>기술 소식을,", "<em>내 기준</em>으로 추려, 월요일 아침<br> 한 묶음으로 가져다 놓습니다.", "어떻게 오나"),
-    ("내 기준으로<br>추리고", "넣을 말·뺄 말은 내가 정하고,<br> 언제든 바꿉니다.", "다음"),
-    ("한 다발로 묶어<br>밤새 실어 오고", "같은 이야기는 한 장으로 묶고,<br> 출처를 달아 싣습니다.", "다음"),
-    ("월요일 아침,<br>알림 하나로", "묶음이 도착하면<br> 휴대폰 알림으로 알려 드립니다.", "다음"),
+SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 2026-12-02 사용자 문구(개수 표현 없음)
+    ("매일<br>모으고", "공식 블로그와 커뮤니티,<br> YouTube, GitHub에서.", "다음"),
+    ("취향대로<br>고르고", "주제도, 순서도<br> 전부 내 마음대로.", "다음"),
+    ("하나로<br>엮어서", "출처를 남기고<br> 관련된 소식은 한데 모읍니다.", "다음"),
+    ("문 앞에<br>둡니다", "한 주에 한 번,<br> 알림과 함께.", "다음"),
 ]
+TTL_B = ["매일 곳곳에서<br>모으고", "내 취향대로<br>고르고", "하나로<br>엮어서", "문 앞에<br>가져다 둡니다"]  # 제목 길이 비교(?ttl=b, 12/2). 기본은 SCENES의 짧은 제목
 
 
 WM = '<span>trends</span><i>:</i><b>IT</b>'  # 워드마크 글자(머리·시작 화면의 큰 로고가 같은 글자)
@@ -181,12 +183,12 @@ def body_html(date="12월 7일 월요일"):
             '<a class="cue" href="#s1">다음</a></div></section>\n')
     for i, (h, sub, cue) in enumerate(SCENES, 1):
         secs += (f'<section class="sc s{i}" id="s{i}" aria-labelledby="h{i}"><div class="in">\n'
-                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1">{h}</h2>\n<p class="sub">{sub}</p></div>\n'
+                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1" data-b="{html.escape(TTL_B[i - 1])}">{h}</h2>\n<p class="sub">{sub}</p></div>\n'
                  f'<a class="cue" href="#s{i + 1}">{cue}</a></div></section>\n')
     secs += ('<section class="sc s5" id="s5" aria-labelledby="h5"><div class="in">\n'
-             f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">열면 바로<br>이번 주 목록</h2>\n<a class="go" href="{LIST}">이번 주 목록 보기</a></div></div></section>\n')
+             f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">이번 주<br>브리핑</h2>\n<a class="go" href="{LIST}">홈으로</a></div></div></section>\n')
     return (f'<header class="hd"><a class="wm" href="#s0" aria-label="trends:IT 소개 처음으로">{WM}</a>'
-            f'<a class="skip" href="{LIST}">바로 목록</a></header>\n<div class="sky" aria-hidden="true"><i class="glow"></i></div>\n'
+            f'<a class="skip" href="{LIST}">홈으로</a></header>\n<div class="sky" aria-hidden="true"><i class="glow"></i></div>\n'
             + stage_html()
             + f'<div class="lg" aria-hidden="true">{big_logo()}</div>\n'
             + '<div class="screen" aria-hidden="true"><div class="scr-in"><iframe tabindex="-1" loading="eager"></iframe></div><i class="frm"></i>\n'
@@ -195,7 +197,7 @@ def body_html(date="12월 7일 월요일"):
             f'<main class="doc">\n{secs}</main>\n'
             '<nav class="ctl" aria-label="소개 장면"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
             '<button class="nx" type="button"><span class="vh">다음 장면</span><span class="chv" aria-hidden="true"><i></i><i></i><i></i></span></button></nav>\n'
-            f'<a class="go5" href="{LIST}">한 번 더 올리면 이 목록으로 들어갑니다</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
+            f'<a class="go5" href="{LIST}">지금 바로 열어 보세요</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
 
 
 def render(B):

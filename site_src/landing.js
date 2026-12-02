@@ -9,26 +9,30 @@
   const T = { 1: 1900, 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
   const fr = $('.screen iframe'), nx = $('.nx');
   let cur = 0, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
-  R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;
-  const nv = new URLSearchParams(location.search).get('nav'); if (/^[123bcd]$/.test(nv || '')) R.dataset.nav = nv;   // 진행 표시 비교용(12/2 fix-about2)   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
+  R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
+  const nv = new URLSearchParams(location.search).get('nav'); if (/^[123bcde]$/.test(nv || '')) R.dataset.nav = nv;   // 진행 표시 비교용(12/2 fix-about2)
+  const tl = new URLSearchParams(location.search).get('ttl');   // 제목 비교용(12/2): b = 조금 긴 제목, c = 제목 작게·덧붙임 크게
+  if (tl === 'b') document.querySelectorAll('h2[data-b]').forEach((h) => { h.innerHTML = h.dataset.b; }); if (/^[bc]$/.test(tl || '')) R.dataset.ttl = tl;
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
   addEventListener('load', () => setTimeout(load, 1500));
   // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 폰 화면은 실제 아이폰 비율(폭:높이 = 9:19.5, 모서리 = 폭의 14%, 2026-12-02 fix-about).
   // 좁으면 글 아래 ~ 조작 줄 위 사이 가운데(높이가 모자라면 폭을 줄여 비율을 지킨다), 넓으면 오른쪽에 세로 폰
   const PR = 9 / 19.5;
+  // 조작 줄 윗변. 진행 표시 비교 e(쌓인 꺾쇠를 장면 1~4에도)는 꺾쇠 단추가 점 줄보다 16px 높아 그 윗변(12/2)
+  const ctlTop = () => (R.dataset.nav === 'e' ? $('.ctl').offsetTop - 16 : $('.ctl').offsetTop);
   function fit() {
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
     if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = Math.max(0, W / 2 - 800) + Math.min(W, 1600) * .72 - w / 2;   // 가운데 1600px 안의 72%(CSS --o·--v와 같은 식)
       y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
-    else { const top = tx.offsetTop + tx.offsetHeight + 24, av = $('.ctl').offsetTop - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
+    else { const top = tx.offsetTop + tx.offsetHeight + 24, av = ctlTop() - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
     const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .14, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
     Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
     // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
-    if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = $('.ctl').offsetTop;
+    if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = ctlTop();
       v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 152); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
     else { R.style.removeProperty('--L'); R.style.removeProperty('--oy'); }
     // 큰 로고 → 머리 워드마크: 큰 로고의 놓인 자리(변형 전)에서 워드마크 자리·비율까지

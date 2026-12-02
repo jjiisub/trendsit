@@ -663,3 +663,13 @@ html:not(.js) .stage{top:100vh;top:100lvh}
   .p.k{--PX:calc(var(--PC) - var(--w0) * .75);--PY:calc(72px + (100svh - 124px) * (.1 + var(--CY) * .008) - 21px);--p1x:calc(var(--PX) + var(--w0) * .75 - 32px);--p1y:calc(var(--PY) + var(--h0) * .75 - 21px)}
   .p.o{--p1x:var(--PX);--p1y:var(--PY)}
 }
+
+/* 제목 비교(12/2, ?ttl=c): 제목 한 단계 작게(0.8배)·덧붙임 한 단계 크게(1.15배) — 넓은 화면에서 제목만 덩그러니 보이는지 비교 */
+.js[data-ttl="c"] .big{font-size:calc(var(--T) * .8)}
+.js[data-ttl="c"] .s1 .big{font-size:calc(var(--T) * .92)}
+.js[data-ttl="c"] .sub{font-size:calc(var(--S) * 1.15)}
+/* 진행 표시 비교 e(12/2): 점 없이 시작 화면의 쌓인 꺾쇠(흘러내림)를 장면 1~4에도 같은 자리에. 꺾쇠가 점 줄보다 키가 커 무대 아래 한계(--sb)를 그만큼 올린다 */
+.js[data-nav="e"] .dots{visibility:hidden}
+.js[data-nav="e"]:not([data-n="0"]):not([data-n="5"]) .nx:not(:focus-visible){opacity:1;clip-path:none;pointer-events:auto}
+:root[data-nav="e"]{--sb:calc(var(--ct) - 28px)}
+@media (min-width:900px){:root[data-nav="e"]{--sb:calc(var(--ct) - 32px)}}
