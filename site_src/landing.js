@@ -1,10 +1,9 @@
 /* 소개(/about/)의 유일한 스크립트. 빌드가 소개 문서에만 인라인으로 넣는다(원본 landing/protos/H5 v3 h.js, 2026-12-01 확정).
    꺼져 있으면 장면 다섯이 세로 문서로 놓이고 스냅만 걸린다(모든 길은 링크). 외부 요청 없음.
-   밀기·휠·키·단추 한 번 = 한 장면, 연출은 시간으로 재생. 마지막 장면은 폰 테두리 액자 안의 실제 최신 목록(iframe), 한 번 더 = 액자가 걷히며 목록 문서로. */
+   밀기·휠·키·화살표 한 번 = 한 장면, 연출은 시간으로 재생. 마지막 장면은 폰 테두리 액자 안의 실제 최신 목록(iframe), 한 번 더 = 액자가 걷히며 목록 문서로. */
 (() => {
   const R = document.documentElement, $ = (s) => document.querySelector(s), LIST = $('.go5').href;   // 이어질 목록 = 최신 주차 목록(기본 주소)
   const secs = [...document.querySelectorAll('.sc')], N = secs.length, rm = matchMedia('(prefers-reduced-motion: reduce)');
-  const LAB = ['흩어진 소식', '내 기준', '묶음', '알림', '미리 보기'], NX = ['어떻게 오나', '다음', '다음', '열어 보기', '열기'];
   // 장면별 연출 시간. 4·5는 경유 상태를 먼저 거친다: 더미가 다발 가운데로 모인 뒤(3b) 알림으로, 알림이 눌린 뒤(4p, 0.2초) 잠금 화면이 위로 걷힌다
   const T = { 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
   const fr = $('.screen iframe'), nx = $('.nx');
@@ -18,7 +17,7 @@
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
     if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * .49; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
-    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 16 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
+    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 24 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
     const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .1, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
@@ -37,7 +36,6 @@
     if (!back && !rm.matches && VIA[n] && n - cur === 1) { R.dataset.s = VIA[n][0]; later(() => { R.dataset.s = n; }, VIA[n][1]); } else R.dataset.s = n;
     cur = n; R.dataset.n = n;
     secs.forEach((s, i) => { s.classList.toggle('on', i + 1 === n); s.inert = i + 1 !== n; });
-    $('.pg-n').textContent = Math.min(n, 4); $('.pg-t').textContent = LAB[n - 1]; nx.firstChild.textContent = NX[n - 1];
     $('#live').textContent = `소개 ${n}/${N}: ${secs[n - 1].querySelector('h1,h2').textContent}`;
     if (how === 'kbd') secs[n - 1].querySelector('h1,h2').focus({ preventScroll: true });
     busy = 1; t0 = performance.now(); dur = rm.matches ? 60 : back ? 700 : T[n] || 1000;
@@ -58,7 +56,6 @@
     if (cur + d > N) leave(); else show(cur + d, how);
   }
   nx.addEventListener('click', () => step(1, 'btn'));
-  $('.pv').addEventListener('click', () => step(-1, 'btn'));
   $('.screen').addEventListener('click', () => { if (cur === N) leave(); });
   // 장면 5의 알약도 같은 길(틀이 걷힌 뒤 목록). 새 탭·수정 키는 링크 그대로
   $('.go5').addEventListener('click', (e) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(); });

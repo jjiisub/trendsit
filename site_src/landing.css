@@ -111,25 +111,18 @@ h1:focus,h2:focus{outline:none}
 .scr-in iframe{pointer-events:none}
 .js .s5{color:var(--on-dark)}
 
-/* 조작줄: 무엇의 진행인지(소개 n/4 · 이름) + 이전·다음 */
-.js .ctl{display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;z-index:7;top:calc(100svh - 62px - env(safe-area-inset-bottom));height:56px;padding:0 12px 0 var(--pad);
-  transition:opacity .35s var(--ease),visibility 0s}
-.pg{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;font-size:14px;color:var(--on-dark-2);line-height:1.3;font-variant-numeric:tabular-nums}
-.pg-n{font-weight:500;color:var(--on-dark)}
-.pg-t{margin-left:8px;color:var(--on-dark)}
-.pg-bar{flex-basis:100%;display:flex;gap:4px;margin-top:7px}
-.pg-bar i{display:block;width:18px;height:3px;border-radius:2px;background:rgb(238 232 218 / .22);transition:background-color .4s,width .4s var(--ease)}
-.pg-bar span{display:none}
-.js[data-n="1"] .pg-bar i:nth-child(-n+1),.js[data-n="2"] .pg-bar i:nth-child(-n+2),.js[data-n="3"] .pg-bar i:nth-child(-n+3),.js[data-n="4"] .pg-bar i{background:var(--oli-l)}
-.js[data-n="1"] .pg-bar i:nth-child(1),.js[data-n="2"] .pg-bar i:nth-child(2),.js[data-n="3"] .pg-bar i:nth-child(3),.js[data-n="4"] .pg-bar i:nth-child(4){width:30px}
-.pv,.nx{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:22px;transition:opacity .3s,background-color .2s}
-.pv{width:44px;border:1px solid rgb(238 232 218 / .22)}
-.pv::before{content:"";width:9px;height:9px;border-left:1.5px solid currentColor;border-top:1.5px solid currentColor;rotate:45deg;translate:0 2px}
-.js[data-n="1"] .pv{opacity:0;pointer-events:none}
-.nx{gap:9px;padding:0 18px 0 20px;background:var(--on-dark);color:var(--dusk-1);font-size:15px;font-weight:500}
-.nx::after{content:"";width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -2px}
-.pv:active,.nx:active{scale:.97}
-@media (hover:hover){.nx:hover{background:#fff}.pv:hover{background:rgb(238 232 218 / .08)}.skip:hover{color:var(--on-dark)}}
+/* 조작줄: 하단 가운데에 진행 점 넷(글자 없음) + 다음 장면 아래 화살표 하나. 모든 폭에서 같은 자리·같은 뜻.
+   이전 = 위로 밀기·휠·↑·PageUp, 처음 = 워드마크. 장면 이름·번호는 화면에 쓰지 않고 #live로 읽어 준다 */
+.js .ctl{display:flex;flex-direction:column;align-items:center;position:fixed;left:50%;translate:-50% 0;z-index:7;top:calc(100svh - 62px - env(safe-area-inset-bottom));height:56px;
+  padding-top:2px;transition:opacity .35s var(--ease),visibility 0s}
+.dots{display:flex;gap:7px;height:5px}
+.dots i{width:5px;height:5px;border-radius:50%;background:rgb(238 232 218 / .24);transition:background-color .4s}
+.js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l)}
+/* 누를 영역 44, 보이는 것은 작은 꺾쇠 */
+.nx{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-top:3px;border-radius:22px;color:var(--on-dark);opacity:.8;transition:opacity .2s}
+.nx::before{content:"";width:11px;height:11px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -3px}
+.nx:active{opacity:.5}
+@media (hover:hover){.nx:hover{opacity:1}.skip:hover{color:var(--on-dark)}}
 
 /* 마지막: 폰 화면이 가득 찬 뒤 — 한 번 더 올리면 목록 문서로 */
 .js .go5{display:flex;align-items:center;gap:8px;position:fixed;left:50%;translate:-50% 0;z-index:9;top:calc(100svh - 64px - env(safe-area-inset-bottom));min-height:44px;padding:0 20px;
@@ -261,6 +254,9 @@ h1:focus,h2:focus{outline:none}
   .js:is([data-s="4"],[data-s="4p"]) .nt{animation:breathe 4.2s ease-in-out 1.6s infinite}
   @keyframes pulse{0%{opacity:.55;scale:1}70%,100%{opacity:0;scale:3}}
   @keyframes breathe{0%,100%{translate:0 0}50%{translate:0 -1.5%}}
+  /* 1: 다음 화살표가 처음에 두 번만 아주 느리게 까딱(그 뒤 멈춤) */
+  .js[data-n="1"] .nx::before{animation:dip 3.2s ease-in-out 2.6s 2}
+  @keyframes dip{0%,100%{translate:0 -3px}50%{translate:0 0}}
   /* 5: 올리라는 표시가 살짝 */
   .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
   @keyframes nudge{0%,60%,100%{translate:0 2px}30%{translate:0 -2px}}
@@ -290,16 +286,7 @@ h1:focus,h2:focus{outline:none}
   .bar.l{left:46vw;width:calc(var(--gx) - 46vw - 6vw)}
   .bar.r{left:calc(var(--gx) + 6vw);width:calc(100vw - var(--gx) - 6vw)}
   .bar-k{left:46vw;font-size:16px}
-  .js .ctl{left:var(--pad);right:var(--pad);padding:0;top:calc(100svh - 84px)}
-  .pg{font-size:15px}
-  .pg-bar{gap:18px;margin-top:10px}
-  .pg-bar i,.js .pg-bar i:nth-child(n){width:auto;height:auto;background:none;display:flex;flex-direction:column;gap:7px}
-  .pg-bar i::before{content:"";display:block;width:56px;height:3px;border-radius:2px;background:rgb(238 232 218 / .22);transition:background-color .4s}
-  .pg-bar span{display:block;font-size:13px;color:var(--on-dark-2)}
-  .js[data-n="1"] .pg-bar i:nth-child(-n+1)::before,.js[data-n="2"] .pg-bar i:nth-child(-n+2)::before,.js[data-n="3"] .pg-bar i:nth-child(-n+3)::before,.js[data-n="4"] .pg-bar i::before{background:var(--oli-l)}
-  .js[data-n="1"] .pg-bar i:nth-child(1) span,.js[data-n="2"] .pg-bar i:nth-child(2) span,.js[data-n="3"] .pg-bar i:nth-child(3) span,.js[data-n="4"] .pg-bar i:nth-child(4) span{color:var(--on-dark)}
-  .pg-t{display:none}
-  .js[data-n] .pg-bar i:nth-child(n){width:auto;background:none}
+  .js .ctl{top:calc(100svh - 84px)}
   .js .go5{top:calc(100svh - 84px)}
 }
 

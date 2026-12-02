@@ -210,15 +210,19 @@ def judge_about(check, out):
         (t["at70After"] == 4, f"70%에서 다시 밀기 = 다음 장면 줄 세움 {t['at70After']}"), (t["up"] == 3 and t["tiny"] == 3, f"위로 밀기 {t['up']}, 14px {t['tiny']}"),
         (is_list(t["end"]) and t["vt"], f"끝에서 목록 문서(전환 {t['vt']}) {t['end']}"), (is_list(t["listTop"]), f"목록에서 위로 {t['listTop']}"),
         (t["back"]["cur"] == 5 and t["back"]["s"] == "5", f"뒤로 = 장면 5 {t['back']}"), (t["intro"]["about"] and t["intro"]["cur"] == 1, f"목록의 소개 링크 {t['intro']}"),
-        (d["inertia"] == 2 and d["notch"] == 3 and d["key"] == 4 and d["btn"] == 5, f"휠 관성·한 칸·키·단추 {d['inertia']},{d['notch']},{d['key']},{d['btn']}"),
+        (d["inertia"] == 2 and d["notch"] == 3 and d["key"] == 4 and d["btn"] == 5, f"휠 관성·한 칸·키·다음 화살표 {d['inertia']},{d['notch']},{d['key']},{d['btn']}"),
+        (d["keyUp"] == d["keys3After"] - 1, f"↑ = 이전 장면 {d['keys3After']}→{d['keyUp']}"),
         (d["home"] == 1 and d["keys3Now"] == 2 and d["keys3After"] == 3, f"Home·키 셋 연타(하나만 줄 세움) {d['home']},{d['keys3Now']}→{d['keys3After']}"),
         (is_list(d["screenClick"]), f"장면 5 액자 누르기 → 목록 {d['screenClick']}"), (not t["errs"] and not d["errs"], f"스크립트 오류 {(t['errs'] + d['errs'])[:2]}")) if not ok]
-    check("A-1 소개(WebKit 390 터치·1280 휠/키/단추): 1 → 5 한 장면씩, 연타 = 한 장면(키·단추는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
+    check("A-1 소개(WebKit 390 터치·1280 휠/키/다음 화살표): 1 → 5 한 장면씩, ↑ = 이전 장면, 연타 = 한 장면(키·화살표는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
           not bad, "; ".join(bad[:4]))
     bad = []
     for k, r in out["layout"].items():
         bad += [f"{k} 장면 {s['n']} 넘침 {s['over']}" for s in r["scenes"] if s["over"] > 0]
         bad += [f"{k} 장면 {s['n']} 조작 줄 겹침(그림 {s['figBot']}·글 {s['txtBot']} > {s['ctlTop']})" for s in r["scenes"] if s["overlap"]]
+        # 장면 1~4: 보이는 단추 = 다음 화살표 하나, 누름 영역 44 이상, 하단 가운데(±1px). 장면 5는 단추 없이 끝 안내(.go5)
+        bad += [f"{k} 장면 {s['n']} 단추 {s['btns']}" for s in r["scenes"] if s["n"] < 5 and not (len(s["btns"]) == 1 and min(s["btns"][0]["w"], s["btns"][0]["h"]) >= 44 and abs(s["btns"][0]["cx"]) <= 1)]
+        bad += [f"{k} 장면 5 단추 {s['btns']}" for s in r["scenes"] if s["n"] == 5 and s["btns"]]
         bad += [f"{k} 끝 상태 ≠ 목록 첫 화면 {r['endDiff']}"] if r["endDiff"]["n"] or not r["endDiff"]["same"] else []
     for w, n in e["nojs"].items():
         steps = [b - a for a, b in zip(n["secs"], n["secs"][1:])]
@@ -226,7 +230,7 @@ def judge_about(check, out):
             bad.append(f"스크립트 끔 {w}: {n}")
     bad += [f"움직임 줄임 장면 {n}: {v}" for n, v in e["rm"].items() if not v["still"] or v["cur"] != int(n)]
     bad += [] if is_list(e["rmLeave"]) else [f"움직임 줄임 끝 → 목록 {e['rmLeave']}"]
-    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0, 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림",
+    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0, 장면 1~4 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44)·장면 5 단추 0, 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림",
           not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))
     mo = out.get("motion") or {}
     bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]

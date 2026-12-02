@@ -70,12 +70,20 @@ def test_about_copy_principles(site):
     assert set(re.findall(r'<a [^>]*href="([^"#][^"]*)"', about)) == {"/"} and re.search(r"<iframe(?![^>]*src=)", about)
 
 
+def test_about_one_next_arrow(site):
+    """조작 줄 = 진행 점 넷(글자 없음) + 다음 장면 아래 화살표 하나(이름은 숨은 글자). 이전 단추·장면 이름 글자 없음(이전은 위로 밀기·↑·워드마크)."""
+    about = read(site, "about/index.html")
+    nav = re.search(r'<nav class="ctl".*?</nav>', about, re.S)[0]
+    assert re.findall(r"<button[^>]*>(.*?)</button>", about, re.S) == ['<span class="vh">다음 장면</span>']
+    assert nav.count("<i></i>") == 4 and not re.sub(r"<[^>]+>|다음 장면", "", nav).strip()
+    assert "이전 장면" not in about and 'class="pv"' not in about
+
+
 def test_about_glyphs_in_core_font():
     import build_landing as bl  # noqa: PLC0415
 
     core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
-    js = (SRC / "landing.js").read_text(encoding="utf-8")
-    words = "".join(h + s + c for h, s, c in bl.SCENES) + "".join(bl.LAB) + "".join(re.findall(r"'([^']*)'", re.search(r"const LAB = .*", js)[0]))
+    words = "".join(h + s + c for h, s, c in bl.SCENES)
     words += "열면 바로 이번 주 목록 보기 바로 목록 월요일 아침 이번 주 브리핑이 도착했습니다 한 번 더 올리면 이 목록으로 들어갑니다 소개"
     assert {c for c in words if "가" <= c <= "힣"} <= core
 
@@ -117,6 +125,11 @@ def test_checker_about_rules(site, tmp_path):
     p.write_text(p.read_text(encoding="utf-8").replace("<script>", "<script>fetch('/x');"), encoding="utf-8")
     (bad / "index.html").write_text(read(bad, "index.html").replace('<a class="intro" href="/about/">소개</a>', ""), encoding="utf-8")
     assert failed(bad) == {"C-4 공개", "A-0 소개(/about/)"}
+    bad3 = tmp_path / "s3"
+    shutil.copytree(site, bad3)
+    p = bad3 / "about" / "index.html"
+    p.write_text(p.read_text(encoding="utf-8").replace('<button class="nx"', '<button class="pv" type="button"></button><button class="nx"'), encoding="utf-8")
+    assert failed(bad3) == {"C-5 form·input·select·textarea"}
     bad2 = tmp_path / "s2"
     shutil.copytree(site, bad2)
     shutil.rmtree(bad2 / "about")

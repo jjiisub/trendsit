@@ -1,6 +1,6 @@
 // 소개(/about/) 관문(A-1·A-2, 2026-12-01 랜딩 이식). gate.js가 aboutAll(pw.webkit, base, list)로 부르고, 판정은 check_public.judge_about.
-// 재는 것: 장면 1 → 5를 입력(밀기·휠·키·단추)으로 넘기기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
-// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 스크립트 끔, 움직임 줄임.
+// 재는 것: 장면 1 → 5를 입력(밀기·휠·키·다음 화살표)으로 넘기기, ↑로 되돌아가기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
+// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 장면 1~4의 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44), 스크립트 끔, 움직임 줄임.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const phone = (h, o = {}) => ({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true, ...o });
 const desk = (w, h, o = {}) => ({ viewport: { width: w, height: h }, ...o });
@@ -62,10 +62,11 @@ async function deskFlow(wk, base, about) {
   await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면
   await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(1600);
   await p.keyboard.press('ArrowDown'); r.key = (await st(p)).cur; await sleep(1600);
-  await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);
+  await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);   // 다음 화살표(하단 가운데)
   await p.keyboard.press('Home'); await sleep(900); r.home = (await st(p)).cur;
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowDown');
   await sleep(150); r.keys3Now = (await st(p)).cur; await sleep(3500); r.keys3After = (await st(p)).cur;   // 키는 하나만 줄 세운다: 셋 = 두 장면
+  await p.keyboard.press('ArrowUp'); await sleep(900); r.keyUp = (await st(p)).cur;   // 이전 장면 단추가 없으니 ↑가 되돌아가는 길
   await p.keyboard.press('End'); await sleep(2000); await p.mouse.click(640, 400); await p.waitForURL((u) => !u.pathname.endsWith('/about/'), { timeout: 5000 }).catch(() => {}); await sleep(800);
   r.screenClick = await st(p);   // 장면 5의 액자를 누르면 바깥 문서가 목록으로
   await ctx.close();
@@ -84,9 +85,10 @@ async function layout(wk, base, about, list) {
         let els = n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
         if (n === 2) els.push(...[...document.querySelectorAll('.fx>*')].filter(vis));
         const rs = els.map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.bottom > 0 && q.top < innerHeight);
+        const btns = [...document.querySelectorAll('button')].filter(vis).map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
         const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
         const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(...kids.map((q) => q.bottom));
-        return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top),
+        return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top), btns,
           overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2) };
       }, n));
     }

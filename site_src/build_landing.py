@@ -5,7 +5,6 @@
 import hashlib
 import random
 
-LAB = ["흩어진 소식", "내 기준", "묶음", "알림"]
 DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(build.DEFAULT_DESC와 같은 글)
 LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·바로 목록이 모두 이 주소
 
@@ -118,9 +117,8 @@ def body_html():
             '<div class="lock"><p class="lk-d">월요일 아침</p><div class="nt"><span class="nt-i"><b>t:</b><i class="dot"></i></span>'
             '<span class="nt-t"><b>trends:IT</b><span>이번 주 브리핑이 도착했습니다</span></span></div></div></div>\n'
             f'<main class="doc">\n{secs}</main>\n'
-            '<nav class="ctl" aria-label="소개 장면"><p class="pg"><span class="pg-k">소개</span> <b class="pg-n">1</b><span class="pg-o">/4</span><span class="pg-t">흩어진 소식</span>\n'
-            f'<span class="pg-bar" aria-hidden="true">{"".join(f"<i><span>{t}</span></i>" for t in LAB)}</span></p>\n'
-            '<button class="pv" type="button" aria-label="이전 장면"></button><button class="nx" type="button"><span>어떻게 오나</span></button></nav>\n'
+            '<nav class="ctl" aria-label="소개 장면"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+            '<button class="nx" type="button"><span class="vh">다음 장면</span></button></nav>\n'
             f'<a class="go5" href="{LIST}">한 번 더 올리면 이 목록으로 들어갑니다</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
 
 
