@@ -51,7 +51,7 @@ async function touchFlow(wk, base, about) {
   await p.evaluate(() => scrollTo(0, 500)); await sleep(150); await swipe(p, -300).catch(() => null); await p.evaluate(() => scrollTo(0, -999)); await sleep(300);
   r.listTop = await st(p);
   await p.goBack(); await sleep(1500); r.back = await st(p);
-  await p.goForward(); await sleep(1200); await p.click('a.intro'); await p.waitForURL(/\/about\/$/, { timeout: 5000 }).catch(() => {}); await sleep(600); r.intro = await st(p);
+  await p.goForward(); await sleep(1200); await p.click('a.intro:not(.to-adm)'); await p.waitForURL(/\/about\/$/, { timeout: 5000 }).catch(() => {}); await sleep(600); r.intro = await st(p);
   await ctx.close();
   return r;
 }
