@@ -26,7 +26,8 @@
   --sh-tip:0 6px 20px rgb(60 46 24 / .14);   /* 출처 툴팁(떠 있는 카드) */
 
   --font:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
-  --r-1:10px; --r-2:14px; --r-3:20px;   /* 행·이어 읽기 / 판·종이 / 시트·띄운 종이 */
+  --r-0:6px; --r-1:10px; --r-2:14px; --r-3:20px;   /* 반경 단계(2026-12-02): 배지·작은 칩·꼬리표 / 단추·입력 칸·칩·행·안쪽 판 / 판·종이 / 시트·띄운 종이·저장 막대.
+     단추·칩·입력 칸은 판보다 작은 둥근 사각형(알약·원형 금지), 안쪽 요소는 바깥 판 반경 − 안쪽 여백 이하. 점(진행 점·빨간 점)만 원, 스위치는 관례대로 알약 */
   --gut:10px;           /* 책상 가장자리 → 판 */
   --pad:16px;           /* 판 안 */
   --tgt:44px;           /* 누를 영역 */
@@ -41,7 +42,7 @@
   --fs-xs:13px; --fs-sm:14px; --fs-ui:15px; --fs-base:16px; --fs-md:17px; --fs-lg:19px; --fs-xl:20px; --fs-2xl:26px;
   --lh-tight:1.3; --lh-title:1.45; --lh-meta:1.5; --lh-body:1.6;
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px;
-  --target-lg:44px; --radius-s:4px; --radius-m:8px; --maxw:720px; --gutter:20px;
+  --target-lg:44px; --maxw:720px; --gutter:20px;
 }
 @media (min-width:600px){:root{--gut:24px;--pad:24px}}
 @media (min-width:1024px){:root{--gutter:32px;--maxw:960px}}

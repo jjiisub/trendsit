@@ -270,6 +270,8 @@ def static_checks(site, data, pages):
     cp.check_public_links(check, site, pages, page_url)
     cp.check_about(check, site, pages, page_url)
     cp.check_detail_figs(check, site, data, page_url)
+    cp.check_head_lines(check, site, data, page_url)
+    cp.check_radius(check, [SRC / "trendsit.css", SRC / "tokens.css", SRC.parent / "trendsit" / "admin" / "ui" / "admin.css"])
     _check_s7a_runs(site, data, pages)
     admin = site.parent / "site_admin"
     if admin.is_dir():  # 실행 기록 쪽(관리 영역): 같은 S7a 검사를 그 폴더에
@@ -407,6 +409,8 @@ def browser_checks(site, data):
     _check_mobile_tab_scroll(out["tabScrollMobile"])
     cp.judge_paper(check, out["paper"])
     cp.judge_band(check, out["paper"].get("band"))
+    cp.judge_close(check, out["paper"].get("close"))
+    cp.judge_srcflash(check, out["paper"].get("srcFlash"))
     cp.judge_about(check, out["about"])
 
 

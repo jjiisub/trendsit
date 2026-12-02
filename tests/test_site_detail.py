@@ -144,14 +144,34 @@ def test_date_figure_ignored_without_events_visual(sites):
     assert "목표" not in F.section_inner(one, one["sections"][0], 0, iter(range(1, 99)))
 
 
-# ---------- 2단계: 한눈에, 인용 번호 ----------
-def test_glance_at_start_of_body_with_badges(sites):
+# ---------- 2단계: 한눈에(glance) = 핵심 수치 뒤쪽 줄, 인용 번호 ----------
+def test_glance_lines_join_head_figures_without_label(sites):
     h = topic(sites["r"], "w41-long")
+    assert "한눈에" not in h and 'class="glance' not in h and 'class="gl"' not in h  # 따로 그리는 블록·라벨 없음
     body = h[h.index('<div class="paper-body">'):]
-    assert body.startswith('<div class="paper-body"><section class="glance" aria-labelledby="h-gl"><h2 class="glance-h" id="h-gl">한눈에</h2><ol class="gl">')
-    gl = re.search(r'<ol class="gl">.*?</ol>', body, re.S).group(0)
-    assert len(re.findall(r'class="gl-v num"', gl)) == 2 and "150ms" in text(gl) and "Decision API 응답" in text(gl)
-    assert re.findall(r'aria-label="출처 (\d+)"', gl) == ["1", "2", "3"]  # 줄 안 번호는 화면 번호 오름차순
+    assert body.startswith('<div class="paper-body"><section class="sec"')  # 본문은 바로 절부터
+    figs = re.search(r'<dl class="figs n(\d)">(.*?)</dl>', h, re.S)
+    vals = re.findall(r'<dt class="fig-v num">(.*?)</dt>', figs.group(2))
+    base = re.findall(r'<dt class="fig-v num">(.*?)</dt>', re.search(r'<dl class="figs n\d">(.*?)</dl>', topic(sites["base"], "w41-long"), re.S).group(1))
+    assert vals[:len(base)] == base and [text(v) for v in vals[len(base):]] == ["3단계"]  # 기존 줄 뒤에 같은 모양으로(150ms는 이미 핵심 수치 값이라 뺌)
+    assert figs.group(1) == str(len(vals))
+    last = re.findall(r'<div class="fig">.*?</div>', figs.group(2), re.S)[-1]
+    assert "새 추론 단계" in text(last) and len(re.findall(r'aria-label="출처 \d+"', last)) == 2  # 라벨 끝 근거 번호
+
+
+def test_head_lines_dedupe_and_cap():
+    t = {"summary": "", "head_tiles": [{"value": "~12점", "label": "a", "refs": []}, {"value": "3개", "label": "b", "refs": []}],
+         "glance": [{"lead": "12 점", "text": "겹침", "refs": []}, {"lead": "51.2% → 90.5%", "text": "c", "refs": []}, {"lead": "x", "text": ""},
+                    {"lead": "1", "text": "d", "refs": []}, {"lead": "2", "text": "e", "refs": []}, {"lead": "3", "text": "f", "refs": []}]}
+    assert [x["value"] for x in F.head_lines(t)] == ["~12점", "3개", "51.2% → 90.5%", "1", "2"]
+
+
+def test_pair_value_keeps_sign_with_second_value():
+    B.load(base_data())
+    one = next(t for t in B.C.topics.values())
+    B.C.srcs, B.C.nums = {s["id"]: s for s in one["sources"]}, B.src_order(one)
+    h = B.tile_html({"value": "73.9% vs 72.8%", "label": "l", "refs": []}, one, iter(range(1, 9)))
+    assert 'vs</span>&nbsp;<span class="nb">72.8%</span>' in h
 
 
 def test_citation_ids_unique_and_in_document_order(sites):

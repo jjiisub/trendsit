@@ -275,7 +275,8 @@ def table_html(t, g, ctr):
 def tile_html(x, t, ctr):
     """수치 한 줄: 값 | 라벨(끝에 인용) + 보조 글. 종이 위에 1px 선으로만 나눈다."""
     note = f'<span class="fig-s">{title_html(x["note"])}</span>' if x.get("note") else ""
-    return f'<div class="fig"><dt class="fig-v num">{rich(x["value"])}</dt><dd class="fig-l">{with_end(x["label"], cites(t, x["refs"], ctr))}{note}</dd></div>'
+    v = re.sub(r' (→|(?:<span class="nb">)?vs\.?(?:</span>)?) ', r" \1&nbsp;", rich(x["value"]))  # 전후·비교 한 쌍("51.2% → 90.5%")이 갈리면 기호는 뒤 값과 함께 다음 줄로
+    return f'<div class="fig"><dt class="fig-v num">{v}</dt><dd class="fig-l">{with_end(x["label"], cites(t, x["refs"], ctr))}{note}</dd></div>'
 
 
 def tiles_wrap_html(items, t, ctr):
@@ -406,9 +407,10 @@ def render_topic(t):
     head = (f'<div class="paper-head"><h1 class="t-t" id="tt" tabindex="-1">{title_html(t["title"])}{chk_mark("title")}</h1>'
             f'<p class="t-s">{rich(t["summary"])}{chk_mark("summary")}</p>{topic_meta(t)}'
             + ('<p class="unchk">근거 대조를 마치지 못한 글. 출처 원문과 함께 읽기</p>' if t.get("critic_failed") else "") + "</div>")
-    tiles = f'<h2 class="side-h">핵심 수치</h2>{tiles_wrap_html(build_figs.tile_order(t), t, ctr)}' if t.get("head_tiles") else ""  # 요약 형광 값 먼저, 문서 순서(형광 첫 번째·인용 id)
+    lines = build_figs.head_lines(t)  # 요약 형광 값 먼저, 그 뒤 glance 줄(겹치는 값 빼고 5줄까지)
+    tiles = f'<h2 class="side-h">핵심 수치</h2>{tiles_wrap_html(lines, t, ctr)}' if lines else ""
     side_a = f'<div class="side-a">{tiles}{follow}</div>' if (follow := follow_html(t)) or tiles else ""
-    secs = build_figs.glance_html(t, ctr) + "".join(section_html(t, s, j, video_url, ctr) for j, s in enumerate(t["sections"]))  # 한눈에(있으면) → 절
+    secs = "".join(section_html(t, s, j, video_url, ctr) for j, s in enumerate(t["sections"]))
     body = (
         '<span class="vt-a" id="n"></span><span class="vt-a" id="p"></span>'
         f'<header class="top"><div class="top-in"><a class="back" href="{back}"><span class="arr" aria-hidden="true"></span>{esc(w["label"])}</a></div></header>'

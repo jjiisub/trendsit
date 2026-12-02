@@ -1,7 +1,7 @@
 # 상세 본문의 그림(2026-12-02 본문 가독성 개선, 시안 R: detail-design/정리.md). build.py가 부른다.
 # 1단계(빌드만, 모든 토픽): 막대는 값 순서 한 줄(이름 | 막대 | 값), 사건 흐름은 날짜 간격에 비례한 세로 타임라인,
 #   수치(%) 두 열 표는 전후 점, 영상 구간은 한 줄 글자·이미 나온 구간은 다시 안 냄, 그림 출처 줄에 매체 이름(출처 2개 이상).
-# 2단계(site.json의 선택 칸, 없으면 1단계와 바이트까지 같음): topic.glance('한눈에'), section.figures(유형 8개).
+# 2단계(site.json의 선택 칸, 없으면 1단계와 바이트까지 같음): topic.glance(핵심 수치 뒤쪽 줄로), section.figures(유형 8개).
 # 값은 원문 표기 그대로 찍고, 숫자는 막대 길이·점 자리 계산에만 읽는다(num). 색은 토큰 변수만(CSS trendsit.css).
 import datetime
 import re
@@ -173,17 +173,20 @@ def tile_order(t):
     return sorted(t.get("head_tiles") or [], key=lambda x: not hit(x))
 
 
-# ---------------------------------------------------------------- 2단계: 한눈에, 절 그림(figures)
-def glance_html(t, ctr):
-    """본문 맨 앞 '한눈에'(4줄까지): 앞 값(18px) + 한 줄 설명과 근거 번호. 칸이 없으면 빈 글자."""
-    lines = [x for x in (t.get("glance") or [])[:4] if x.get("lead") and x.get("text")]
-    if not lines:
-        return ""
-    rows = "".join(f'<li><span class="gl-v num">{B.title_html(x["lead"])}</span><span class="gl-t">{B.with_end(x["text"], B.cites(t, x.get("refs") or [], ctr))}</span></li>'
-                   for x in lines)
-    return f'<section class="glance" aria-labelledby="h-gl"><h2 class="glance-h" id="h-gl">한눈에</h2><ol class="gl">{rows}</ol></section>'
+def head_lines(t):
+    """머리 핵심 수치 줄(2026-12-02): head_tiles(요약 형광 값 먼저) 뒤에 site.json glance 줄을 같은 모양(값 · 라벨 · 근거)으로 잇는다.
+    '한눈에'는 따로 그리지 않는다(값 + 설명이라 핵심 수치와 같은 종류). 값이 이미 핵심 수치에 있는 줄은 빼고 합쳐 5줄까지."""
+    key = lambda v: re.sub(r"\s+", "", B.plain(v)).lstrip("~")  # noqa: E731
+    out = tile_order(t)
+    seen = {key(x.get("value", "")) for x in out}
+    for g in t.get("glance") or []:
+        if g.get("lead") and g.get("text") and key(g["lead"]) not in seen:
+            seen.add(key(g["lead"]))
+            out.append({"value": g["lead"], "label": g["text"], "refs": g.get("refs") or []})
+    return out[:5]
 
 
+# ---------------------------------------------------------------- 2단계: 절 그림(figures)
 def fig_compare(f):
     cols, rows = f["cols"], f["rows"]
     mx = []

@@ -44,6 +44,12 @@ ITEMS = [
     ("R13", "소개 조각 안 표시 가운데(넓은 화면)", [("landing.css", ".p{--hh:calc(var(--h) * var(--m))}", ".p{--hh:var(--h)}")], "aboutmotion", ("A-3",), []),
     ("R14", "소개 장면 2 세로 자리(PC, 모의 회귀: 고정 px)", [("landing.css", '[data-r="beam2"]{--L:calc(50svh - 6px);', '[data-r="beam2"]{--L:330px;')], "aboutmotion", ("A-3",), []),
     ("R15", "다발 → 알림 덜컹(모의 회귀: 다발이 알림으로 작아지는 전환을 즉시)", [("landing.css", "--td:.62s;--tl:calc(var(--i) * .028s);", "--td:0s;--tl:0s;")], "aboutmotion", ("A-3",), []),
+    ("R16", "닫을 때 아래 막대 띠(닫는 동안 뒤 목록·어둠막 fixed)", [("paper.js", "    if (p < 1) loose(true);", "    if (false) loose(true);")], "close", ("P-5",), []),
+    ("R16b", "읽던 자리에서 닫을 때 종이가 화면에 남음(내려가는 거리 = 화면 높이만)", [("paper.js", "(innerHeight + (lo ? ly : 0))", "innerHeight")], "close", ("P-5",), []),
+    ("R17", "같은 근거 번호를 다시 눌러도 안 칠해짐(다시 칠하기 뺌)", [("paper.js", 'if (x && x.matches(":target")) {', "if (false) {")], "srcflash", ("P-6",), []),
+    ("R17b", "도착한 출처가 칠한 채 그대로(움직임 뺌)", [("trendsit.css", "animation:src-hl 1.8s var(--ease-p)", "animation:none")], "srcflash", ("P-6",), []),
+    ("R18", "'한눈에' 줄이 핵심 수치에 안 붙음(모의 회귀: glance 줄 버림)", [("build_figs.py", "    return out[:5]", "    return tile_order(t)")], "static", ("A9 '한눈에'",), []),
+    ("R19", "단추가 판보다 둥긂(모의 회귀: 단추 알약)", [("../trendsit/admin/ui/admin.css", "padding:0 18px;border:0;border-radius:var(--r-1);cursor:pointer;", "padding:0 18px;border:0;border-radius:999px;cursor:pointer;")], "static", ("A9 반경",), []),
 ]
 
 
@@ -65,6 +71,10 @@ def judge(out, only, data):
         b = out["behavior"]
         collect("A10 Chromium 탭", b["tabScroll"]["keep"]["y"] == 60 and b["tabScroll"]["keep"]["grew"] == 0, str(b["tabScroll"]["keep"]))
         check._check_mobile_tab_scroll(out["tabScrollMobile"])
+    if only == "close":
+        cp.judge_close(cp_check, out["paper"].get("close"))
+    if only == "srcflash":
+        cp.judge_srcflash(cp_check, out["paper"].get("srcFlash"))
     if only == "aboutmotion":
         mo = out["about"]["motion"]
         bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
@@ -78,6 +88,7 @@ def run_item(item, data_path, base_only):
     try:
         src = tmp / "site_src"
         shutil.copytree(SRC, src, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(SRC.parent / "trendsit" / "admin" / "ui", tmp / "trendsit" / "admin" / "ui")   # 관리 화면 CSS(반경 검사용 사본)
         applied = True
         if not base_only:
             for f, old, new in patches:
@@ -93,6 +104,14 @@ def run_item(item, data_path, base_only):
         r = subprocess.run([sys.executable, str(src / "build.py"), "--data", str(data_path), "--out", str(site)], capture_output=True, text=True)
         if r.returncode:
             return iid, name, f"빌드 실패 {r.stderr[-200:]}", []
+        if only == "static":
+            data = json.loads(pathlib.Path(data_path).read_text(encoding="utf-8"))
+            res = []
+            collect = lambda n, ok, d="": res.append((n, bool(ok), d))  # noqa: E731
+            cp.check_head_lines(collect, site, data, check.page_url)
+            cp.check_radius(collect, [src / "trendsit.css", src / "tokens.css", tmp / "trendsit" / "admin" / "ui" / "admin.css"])
+            res = [x for x in res if x[0].startswith(prefixes)]
+            return iid, name, "잡음" if any(not ok for _, ok, _ in res) else "놓침", res
         node, pw = check.find_playwright()
         handler = type("Q", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(site)))

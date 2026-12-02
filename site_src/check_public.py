@@ -82,8 +82,8 @@ def check_s6_1_content(check, site, data, pages, data_strings, page_url, parse):
                     bad_img.append(f"{page_url(site, f)} img 파일 없음 {href}")
     check("A9 슬라이드 img src는 /assets/slides/뿐이고 파일 존재", not bad_img, "; ".join(bad_img[:3]))
     bad_tiles = [f"{page_url(site, f)} .figs n{n} 실제 {cnt}개" for f, p in pages.items() for n, cnt in p.tiles
-                 if n is None or not 1 <= int(n) <= 4 or int(n) != cnt]
-    check("A9 핵심 수치(.figs) 자식 수 1~4와 n{k} 클래스 일치", not bad_tiles, "; ".join(bad_tiles[:3]))
+                 if n is None or not 1 <= int(n) <= 5 or int(n) != cnt]   # 2026-12-02: glance 줄을 합쳐 5줄까지(head_tiles는 여전히 4까지)
+    check("A9 핵심 수치(.figs) 자식 수 1~5와 n{k} 클래스 일치", not bad_tiles, "; ".join(bad_tiles[:3]))
     bad_chk, bad_t = [], []
     for t in data["topics"]:
         f = site / "topic" / t["id"] / "index.html"
@@ -135,7 +135,8 @@ def judge_paper(check, out):
             if not b["wide"] and (not b["bottomFree"] or (i == 0 and not all(b["scrim"]))):
                 bad.append(f"{w}: 종이 스크롤 {b['y']}에서 위 틈 어둠막 {b['scrim']}·아래 가장자리 비움 {b['bottomFree']}")
         bad += [f"{w}: {m}" for ok, m in ((want(r["outside"], home), "바깥 누르기로 안 닫힘"), (want(r["escClose"], home), "Esc로 안 닫힘"),
-                                         (r.get("pinJump", 99) <= 2, f"스크롤 400에서 열 때 뒤 목록이 {r.get('pinJump')}px 튐")) if not ok]
+                                         (r.get("pinJump", 99) <= 2, f"스크롤 400에서 열 때 뒤 목록이 {r.get('pinJump')}px 튐"),
+                                         (r.get("pinStuck") is None or abs(r["pinStuck"] - 72) <= 2, f"스크롤 400에서 토픽 판이 붙어 있지 않음({r.get('pinStuck')}) — 튐 검사 조건이 안 만들어짐")) if not ok]
         # 주차 시트: 닫은 뒤 인라인 전환이 남지 않고(다시 열어도 올라옴), Esc는 내려가는 전환을 거친 뒤 닫힘
         bad += [f"{w}: 시트 {m}" for ok, m in ((not r["sheetStyle"], f"닫은 뒤 인라인 스타일 남음 '{r['sheetStyle']}'"),
                                               (r["sheetReopen"]["open"] and r["sheetReopen"]["anim"], f"다시 열 때 움직임 없음 {r['sheetReopen']}"),
@@ -178,6 +179,38 @@ def judge_band(check, band):
     bad = [f"{r['browser']} {r['w']}x{r['h']} 스크롤 {r['where']}: {m}" for r in band or [] for m in r["bad"]]
     check("P-4 열 때 화면 아래 띠(WebKit·Chromium 390×844·390×950·834·1280 × 스크롤 0·400·끝, 시간축 40ms): 올라오는 층은 fixed 아님·아래 150px 넘게, 띠는 종이색, 시작 때 종이는 아래(확 뜨지 않음), 교체 뒤 띠·바탕·theme-color 종이색",
           bool(band) and not bad, "; ".join(bad[:4]) or f"{len(band)}경우 × 시점 {sum(r['frames'] for r in band)}")
+
+
+def judge_close(check, close):
+    """gate.js paperCloses 결과(WebKit 390·834·1280 끌기·Esc·뒤로·바깥(·×), Chromium 같은 폭 끌기 제외 × 종이 스크롤 0·400, 시간축 40ms):
+    닫는 동안 화면 아래 40px에 닿는 fixed 요소 0(아이폰 사파리가 그 바탕색으로 아래 막대 띠를 칠하는 조건, 2026-12-02 실기 녹화), 닫기 시작 때 뒤 목록 그대로,
+    끝 시점에 종이가 화면 밖·어둠막 0, 닫힌 직후 행 자리 그대로·fixed 0·바탕/theme-color 목록 쪽, 닫는 동안 theme-color 목록 쪽, scrollY 그대로."""
+    bad = [f"{r['browser']} {r['w']} {r['how']} 스크롤 {r['where']}: {m}" for r in close or [] for m in r["bad"]]
+    check("P-5 닫을 때 화면 아래(WebKit·Chromium 390·834·1280 × 끌기·Esc·뒤로·바깥·× × 종이 스크롤 0·400, 시간축 40ms): 아래 가장자리에 닿는 fixed 0, 뒤 목록 튐 0, 끝에 종이 화면 밖, 닫힌 직후 그대로·theme-color 목록",
+          bool(close) and not bad, "; ".join(bad[:4]) or f"{len(close)}경우 × 시점 {sum(r['frames'] for r in close)}")
+
+
+def judge_srcflash(check, rs):
+    """gate.js srcFlash 결과: 근거 번호로 도착한 출처가 형광(accent-soft)에서 원래로 1.5~2초, 다시 누르면 다시 칠함(띄운 종이·바로 연 상세, WebKit·Chromium 390·834·1280),
+    움직임 줄임 = 칠한 채 움직임 없음, 스크립트 끔 = CSS만으로 칠했다 돌아옴(390)."""
+    soft, bad = "rgb(225, 229, 204)", []
+    for r in rs or []:
+        k, f = f"{r['browser']} {r['w']} {r['mode']}", r.get("first")
+        if not f or r["hash"] != r["want"]:
+            bad.append(f"{k}: 출처로 이동 안 함 {r['hash']}→{f}")
+            continue
+        if r["mode"] == "rm":
+            if f["anim"] or f["bg"] != soft:
+                bad.append(f"{k}: 움직임 줄임 {f}")
+            continue
+        if not (f["anim"] and 1500 <= f["dur"] <= 2000 and f["b0"] == soft and f["b1"] not in (soft,) and f["bm"] not in (soft, f["b1"])):
+            bad.append(f"{k}: 칠했다 돌아옴 아님 {f}")
+        if r["mode"] != "nojs":
+            a = r.get("again") or {}
+            if r.get("settled") not in ("rgba(0, 0, 0, 0)", "transparent") or not (a.get("anim") and a.get("t0", 1e9) < 600):
+                bad.append(f"{k}: 다시 누름 {a}·가라앉은 뒤 {r.get('settled')}")
+    check("P-6 근거 번호 → 출처 형광이 1.5~2초에 원래로, 다시 누르면 다시(WebKit·Chromium 390·834·1280 띄운 종이·바로 연 상세, 움직임 줄임 = 칠한 채, 스크립트 끔 = CSS만)",
+          bool(rs) and not bad, "; ".join(bad[:4]) or f"{len(rs)}경우")
 
 
 def check_about(check, site, pages, page_url):
@@ -248,3 +281,47 @@ def check_detail_figs(check, site, data, page_url):
         if len(secs) != len(set(secs)):
             dup.append(page_url(site, f))
     check("A9 상세 막대 값 큰 순서(전후 쌍 제외)·영상 구간 쪽마다 한 번(2026-12-02)", not unsorted and not dup, "; ".join((unsorted + dup)[:3]))
+
+
+def check_head_lines(check, site, data, page_url):
+    """'한눈에'를 핵심 수치에 합침(2026-12-02): 공개 쪽에 '한눈에' 블록·라벨 0, glance 줄(값이 head_tiles와 겹치지 않는 것)은 핵심 수치 목록 뒤쪽 줄로 나오고,
+    합친 줄은 5개까지, 목록 클래스 n{k}는 줄 수와 같다."""
+    bad = []
+    for t in data["topics"]:
+        f = site / "topic" / t["id"] / "index.html"
+        raw = f.read_text(encoding="utf-8")
+        if "한눈에" in raw or 'class="glance' in raw:
+            bad.append(f"{page_url(site, f)}: 한눈에 블록")
+        m = re.search(r'<dl class="figs n(\d+)">(.*?)</dl>', raw, re.S)
+        vals = [re.sub(r"<[^>]+>|&nbsp;", " ", v) for v in re.findall(r'<dt class="fig-v num">(.*?)</dt>', m.group(2))] if m else []
+        key = lambda v: re.sub(r"\s+", "", v.replace("==", "")).lstrip("~")  # noqa: E731
+        tiles = {key(x.get("value", "")) for x in t.get("head_tiles") or []}
+        want = []
+        for g in t.get("glance") or []:
+            if g.get("lead") and g.get("text") and key(g["lead"]) not in tiles and key(g["lead"]) not in want:
+                want.append(key(g["lead"]))
+        got = [key(v) for v in vals]
+        if m and (int(m.group(1)) != len(vals) or len(vals) > 5):
+            bad.append(f"{page_url(site, f)}: 핵심 수치 {len(vals)}줄(n{m.group(1)})")
+        room = max(0, 5 - len(t.get("head_tiles") or []))
+        if [k for k in want[:room] if k not in got]:
+            bad.append(f"{page_url(site, f)}: glance 줄이 핵심 수치에 없음 {[k for k in want[:room] if k not in got]}")
+    check("A9 '한눈에'는 핵심 수치 뒤쪽 줄로(블록·라벨 0, 겹치는 값 제외, 5줄까지, 2026-12-02)", not bad, "; ".join(bad[:3]))
+
+
+def check_radius(check, css_files):
+    """반경 단계(2026-12-02): 공개·관리 CSS의 border-radius는 토큰(--r-0~3)·0·50%(점)·4px 이하(선·막대 끝·포커스)만. 999px 같은 알약 값과 그 밖의 px 값 금지.
+    예외는 스위치(.sw, 관례상 알약)와 슬라이더 손잡이(.trk .hd, 원) 두 곳."""
+    bad = []
+    for f in css_files:
+        txt = re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", txt):
+            for v in re.findall(r"border-radius\s*:\s*([^;}]+)", body):
+                for part in v.replace("!important", "").split():
+                    if re.fullmatch(r"var\(--r-[0-3]\)|0|50%|inherit|[0-4](?:\.\d+)?px", part):
+                        continue
+                    if re.search(r"\.sw\b|\.trk \.hd", sel):
+                        continue
+                    bad.append(f"{f.name} {sel.strip()[-40:]}: {part}")
+    check("A9 반경은 단계 토큰(--r-0~3)·점(50%)·4px 이하만, 단추·칩 알약 0(공개·관리 CSS, 2026-12-02)", not bad, "; ".join(bad[:4]) or f"{len(css_files)}파일")
+
