@@ -26,8 +26,8 @@ const drawRuns = () => { $('#runs').innerHTML = (all ? groups : groups.slice(0, 
   }
   return `<li><div class="rr bad"><span class="w">${when}${dot}${what}${many ? ` ${rs.length}회` : ''}<span class="stt">${r.status === 'partial' ? '일부 실패' : r.status === 'stopped' ? '중단' : '실패'}</span></span><span class="s">${mins(sec)}</span>
     <span class="m">원인: ${esc(cause(r))}</span>
-    ${(r.fail || []).length ? `<ul class="fl"><li>${esc(r.fail.map((f) => NAME[f.name] || '기타 단계').join(' · '))} ${/BudgetExceeded|예산/.test(r.fail.map((f) => f.error).join(' ')) ? '건너뜀' : '실패'}</li></ul>` : ''}</div></li>`;
-}).join('') + (!all && groups.length > 10 ? `<li><div class="more"><button class="btn sm" type="button" id="r-more">${groups.length - 10}묶음 더 보기</button></div></li>` : ''); };
+    ${(r.fail || []).length ? `<ul class="fl"><li>${r.fail.map((f) => esc(NAME[f.name] || '기타 단계')).join(dot)} ${/BudgetExceeded|예산/.test(r.fail.map((f) => f.error).join(' ')) ? '건너뜀' : '실패'}</li></ul>` : ''}</div></li>`;
+}).join('') + (!all && groups.length > 10 ? `<li><div class="more"><button class="btn sm" type="button" id="r-more">${groups.length - 10}줄 더 보기</button></div></li>` : ''); };
 drawRuns();
 $('#runs').addEventListener('click', (e) => { if (e.target.closest('#r-more')) { all = true; drawRuns(); } });
 const days = ['화', '수', '목', '금', '토', '일', '월'];

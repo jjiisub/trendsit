@@ -1,6 +1,6 @@
 // 기준 설정: 키워드·제외어(+지난주 기준 미리보기), 정렬 기준(항목별 독립 가중치 + 정렬 미리보기), 토픽 수(+예상 시간·비용)
 (async () => {
-const { api, esc, $, n, paint, saveFlow, toast, debounce, loadWhen, stepper, failed, keepFocus } = window.ADM;
+const { api, esc, $, n, dot, paint, saveFlow, toast, debounce, loadWhen, stepper, failed, keepFocus } = window.ADM;
 const qs = new URLSearchParams(location.search);
 let K, S, R, T;
 try { [K, S, R, T] = await Promise.all([api('keywords'), api('keywords/stats'), api('rank'), api('topics'), loadWhen()]); }
@@ -35,7 +35,7 @@ function drawK() {
     if (r.add) return `<li class="held"><div class="kw"><span class="kw-b"><span class="kw-n">${esc(r.nm)}</span><span class="kw-m">추가 예정</span></span>
       <button class="btn sm quiet" type="button" data-del="${r.j}">취소</button></div></li>`;
     const k = r.k, i = r.i, ch = k.on !== k.saved;
-    const meta = k.source === 'pending' ? '준비 중' : `지난주 ${k.st.matched}건${k.st.only ? ` · 단독 일치 ${k.st.only}건` : ''}`;
+    const meta = k.source === 'pending' ? '준비 중' : `지난주 ${k.st.matched}건${k.st.only ? `${dot}단독 일치 ${k.st.only}건` : ''}`;
     const al = k.st.aliasHits?.length ? `<details class="fold"><summary><span class="chev" aria-hidden="true"></span>같은 말 ${k.aliases.length}개</summary>
         <ul class="al">${k.st.aliasHits.map(([a, c]) => `<li>${esc(a)}<span class="num">${c}</span></li>`).join('')}</ul></details>` : '';
     return `<li class="${open === i || ch ? 'held' : ''}"><div class="kw${k.on ? '' : ' off'}">
@@ -63,7 +63,7 @@ function showPv(p) {
   if (!p) { $('#pv-b').innerHTML = '<dl class="dl idle"><div class="in"><dt>추가</dt><dd>+0건</dd></div><div><dt>제외</dt><dd>&minus;0건</dd></div></dl><p class="note mt10">변경 없음</p>'; return; }
   $('#p-k').textContent = `지난주 ${n(p.scanned)}건 기준`;
   $('#pv-b').innerHTML = `<dl class="dl"><div class="in"><dt>추가</dt><dd>+${p.gain}건</dd></div><div><dt>제외</dt><dd>&minus;${p.lose}건</dd></div></dl>
-    <p class="note mt10">통과 ${n(p.pass_before)} → ${n(p.pass_after)}건${p.lose_reached_editor ? ` · 상위 ${R.limit} 중 ${p.lose_reached_editor}건 제외` : ''}</p>
+    <p class="note mt10">통과 ${n(p.pass_before)} → ${n(p.pass_after)}건${p.lose_in_cut ? `${dot}상위 ${p.cut} 안 글 ${p.lose_in_cut}건 제외` : ''}</p>
     ${p.examples.length ? `<ul class="exl">${p.examples.map((x) => `<li><span class="d">${x.d}</span><span><span class="tag${x.gain ? '' : ' o'}">${x.gain ? '추가' : '제외'}</span>${esc(x.t)}<span class="s">${esc(x.s)}</span></span></li>`).join('')}</ul>` : ''}`;
 }
 $('#kws').addEventListener('click', (e) => {
@@ -103,7 +103,7 @@ function drawW() {
 }
 function updW() {
   KEYS.forEach((x) => { const li = $(`#wts li[data-k="${x}"]`); li.classList.toggle('moved', w[x] !== sw[x]);
-    li.querySelector('.v').innerHTML = `${w[x]}<small>${pct(x)}%${w[x] !== sw[x] ? ` · 저장값 ${sw[x]}` : ''}</small>`;
+    li.querySelector('.v').innerHTML = `${w[x]}<small>${pct(x)}%${w[x] !== sw[x] ? `${dot}저장값 ${sw[x]}` : ''}</small>`;
     li.querySelector('.fill').style.width = w[x] + '%'; li.querySelector('.hd').style.left = w[x] + '%';
     const t = li.querySelector('.trk'); t.setAttribute('aria-valuenow', w[x]); t.setAttribute('aria-valuetext', `${w[x]}, 비율 ${pct(x)}%`);
     li.querySelector('[data-d="-1"]').disabled = w[x] <= 0 || total() - w[x] <= 0; li.querySelector('[data-d="1"]').disabled = w[x] >= 100; });
@@ -126,7 +126,7 @@ $('#wts').addEventListener('keydown', (e) => { const t = e.target.closest('.trk'
   e.preventDefault(); if (setW(k, w[k] + d)) { updW(); render(); } });
 $('#w-reset').addEventListener('click', () => { w = { ...sw }; updW(); render(); });
 
-$('#v-k').textContent = R.has_features ? `지난주 묶음 ${R.clusters.length}개` : '';
+$('#v-k').textContent = R.has_features ? `지난주 이야기 ${R.clusters.length}개` : '';
 function preview2() {
   if (!RK) { $('#pv-s').innerHTML = '<span>미리보기 없음</span>'; $('#pv').innerHTML = ''; return; }
   const before = RK.rank(savedMode === 'weighted' ? sw : null), b = before.pos, r = RK.rank(moved() || savedMode === 'weighted' ? w : null);
@@ -138,14 +138,14 @@ function preview2() {
     if (k > CUT + 20 && c.id !== hl) { grp.push(k); return; }
     if (show(c, i)) { flush(); const was = b[c.id], dir = was <= CUT && k > CUT ? `<b class="out">상위 ${CUT} 이탈</b>` : was > CUT && k <= CUT ? `<b>상위 ${CUT} 진입</b>` : k <= CUT ? `상위 ${CUT} 안` : `상위 ${CUT} 밖`;
       out.push(`<li data-id="${c.id}"${c.id === hl ? ' class="me"' : ''}><span class="r num">${k}</span><div><div class="t">${esc(c.topic || c.label)}</div>
-        <div class="m">${c.id === hl ? '선택한 글 · ' : ''}${was}위 → ${dir}${c.pub ? ' · 지난주 토픽' : ''}</div></div></li>`); }
+        <div class="m">${c.id === hl ? `선택한 글${dot}` : ''}${was}위 → ${dir}${c.pub ? `${dot}지난주 토픽` : ''}</div></div></li>`); }
     else grp.push(k);
     if (k === CUT) { flush(); out.push(`<li class="cut">상위 ${CUT}</li>`); }
   });
   flush();
   $('#pv').innerHTML = out.join('');
   const into = r.order.filter((c, i) => i < CUT && b[c.id] > CUT).length, pubs = RK.C.filter((c) => c.pub), kept = pubs.filter((c) => r.pos[c.id] <= CUT).length;
-  $('#pv-s').innerHTML = !moved() ? `<span>변경 없음 · 지난주 토픽 ${pubs.length}개 중 ${pubs.filter((c) => b[c.id] <= CUT).length}개 상위 ${CUT} 안</span>`
+  $('#pv-s').innerHTML = !moved() ? `<span>변경 없음${dot}지난주 토픽 ${pubs.length}개 중 ${pubs.filter((c) => b[c.id] <= CUT).length}개 상위 ${CUT} 안</span>`
     : `<span>상위 ${CUT} 교체 <b>${into}건</b></span><span>지난주 토픽 ${pubs.length}개 중 <b>${kept}개</b> 유지</span>`;
 }
 
@@ -153,12 +153,18 @@ function preview2() {
 let savedTc = T.max, tc = savedTc;
 const t7 = (m) => { const t = 7 * 60 + Math.round(m); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 $('#t-k').textContent = `최대 ${T.hard_max}`;
-const est = (x) => ({ min: T.per_topic.min.map((v) => v * x), usd: T.per_topic.usd.map((v) => v * x) });
+// 예상 = 최근 주간 발행마다 (고정 + 편집장 × 상위 N + 작성·검수 × 토픽 수)를 지금 설정으로 다시 계산한 범위와 옛 식(토픽당 평균 × 토픽 수)의 합.
+// 단계 기록이 없는 옛 실행만 있으면 토픽당 평균 × 토픽 수(옛 식)
+const est = (x) => { const M = T.model || [];
+  if (!M.length) return { min: T.per_topic.min.map((v) => v * x), usd: T.per_topic.usd.map((v) => v * x) };
+  const ms = M.map((m) => (m.fixed_sec + m.cand_sec * T.editor + m.topic_sec * x) / 60), us = M.map((m) => m.fixed_usd + m.cand_usd * T.editor + m.topic_usd * x);
+  const o = { min: T.per_topic.min.map((v) => v * x), usd: T.per_topic.usd.map((v) => v * x) };   // 옛 식과 합쳐 범위가 줄지 않게(묶기 단계는 소스 수에 따라 늘 수 있음)
+  return { min: [Math.min(...ms, o.min[0]), Math.max(...ms, o.min[1])], usd: [Math.min(...us, o.usd[0]), Math.max(...us, o.usd[1])] }; };
 function estD() {
   const e = est(tc), wr = T.weekly_runs;
   $('#tc').innerHTML = `${tc}개<small>${tc !== savedTc ? `저장값 ${savedTc}개` : '&nbsp;'}</small>`;
   $('#est').innerHTML = `<div><dt>소요 시간</dt><dd>${Math.round(e.min[0])}~${Math.round(e.min[1])}분</dd></div><div><dt>주당 비용</dt><dd>$${e.usd[0].toFixed(2)}~$${e.usd[1].toFixed(2)}</dd></div><div><dt>도착</dt><dd>월 ${t7(e.min[0])}~${t7(e.min[1])}</dd></div>`;
-  $('#est-k').textContent = wr.length ? `최근 발행 ${wr.length}회 기준 예상치` : '예상치 없음';
+  $('#est-k').innerHTML = wr.length ? `최근 발행 ${wr.length}회 기준 예상치${dot}상위 ${T.editor} 검토` : '예상치 없음';
   $('#tc-m').disabled = tc <= T.min; $('#tc-p').disabled = tc >= T.hard_max;
 }
 stepper($('#tc-m'), -1, (d) => { if (tc + d < T.min) return; tc += d; estD(); render(); });

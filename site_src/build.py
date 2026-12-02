@@ -22,10 +22,9 @@ import build_runs
 SRC = pathlib.Path(__file__).resolve().parent
 ROOT = SRC.parent
 SITE_URL = "https://trendsit.jiseop.com"
-DEFAULT_DESC = "AI가 매주 정리하는 개인 기술 브리핑"
+DEFAULT_DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(메타·manifest·바닥 공통, 12/2 소개 문장에 맞춤)
 CH_ORDER = ["text", "video", "github"]
 STATUS_LABELS = {"ok": "정상", "partial": "일부 실패", "failed": "실패", "skipped": "건너뜀", "stopped": "중단", "running": "실행 중"}
-TABS = [("briefing", "/", "브리핑"), ("admin", "/admin/", "관리"), ("runs", "/admin/runs/", "실행 기록")]  # 실행 기록 쪽(관리 영역)의 메뉴
 # 글꼴: 굵기마다 두 조각(static/fonts, 만드는 법은 fonts_src/subset.sh). core = 사이트에 쓰인 한글 + 라틴·문장부호(먼저 고름),
 # rest = 나머지 KS X 1001 한글(core에 없는 글자가 나올 때만 받음). 나중에 선언한 쪽을 먼저 고르므로 rest → core 순서
 FONT_CSS = "".join(
@@ -34,7 +33,7 @@ FONT_CSS = "".join(
 SCRIPT = (SRC / "paper.js").read_text(encoding="utf-8")  # 공개 쪽 인라인 스크립트(check.py가 이 파일과 같은지 해시로 본다)
 WM = '<a class="wm" href="/" aria-label="trends:IT 홈"><span>trends</span><i>:</i><b>IT</b></a>'
 DOT = '<span class="dot" aria-hidden="true"></span>'
-FOOT = ('<footer class="foot"><p>trends:IT는 AI가 매주 글·<wbr>영상·<wbr>GitHub 레포를 모아 출처를 달아 정리하는 기술 동향 브리핑입니다.</p></footer>')
+FOOT = f'<footer class="foot"><p>trends:IT, {DEFAULT_DESC}</p></footer>'
 C = SimpleNamespace()  # 한 번의 빌드 동안 쓰는 색인(load가 채움)
 
 
@@ -149,14 +148,15 @@ def src_order(t):
 
 # ---------------------------------------------------------------- 페이지 틀
 def admin_header(active):
-    """실행 기록 쪽(/admin/runs/, site_admin)의 메뉴. 공개 화면에는 이 메뉴를 두지 않는다."""
-    links = "".join(f'<a href="{h}"{" aria-current=\"page\"" if k == active else ""}>{lb}</a>' for k, h, lb in TABS)
-    return f'<header class="wrap ahd" id="top"><nav class="nav" aria-label="관리 메뉴"><a class="wordmark" href="/">TrendsIT</a>{links}</nav></header>'
+    """실행 기록 쪽(/admin/runs/, site_admin)의 머리: 관리 화면 하위 화면과 같은 모양(‹ 실행 기록 / trends:IT).
+    공개 사이트로 가는 길은 관리 홈의 "브리핑 보기" 하나뿐이라 여기에는 두지 않는다(12/2 UX 재확인 P1)."""
+    return ('<header class="top" id="top"><div class="top-in"><a class="back" href="/admin/runs"><span class="arr" aria-hidden="true"></span>실행 기록</a>'
+            '<span class="crumb">trends<span class="wm-dot">:</span>IT</span></div></header>')
 
 
 def page(title, body, active, path, desc=DEFAULT_DESC, week=None, kind=None):
     """kind: 'h' 주차 목록, 'd' 상세(둘 다 paper.js 인라인), 'o' 그 밖의 공개 쪽(전체 주차·404), None = 관리 화면(v1 머리·바닥 그대로)."""
-    theme = "#fbf9f3" if kind is None else "#e7e1d4"
+    theme = "#e7e1d4"
     head = (f'<!doctype html>\n<html lang="ko"{f" class=\"{kind}\"" if kind else ""}><head><meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             f"<title>{esc(title)}</title>\n"
@@ -164,13 +164,13 @@ def page(title, body, active, path, desc=DEFAULT_DESC, week=None, kind=None):
             f'<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="{theme}">\n'
             '<link rel="manifest" href="/manifest.webmanifest">\n'  # 5단계 알림: 홈 화면 앱(standalone). 서비스워커 등록은 /admin/push/ 화면만
             f'<meta name="description" content="{esc(desc)}">\n'
-            '<meta property="og:type" content="website"><meta property="og:site_name" content="TrendsIT">\n'
+            '<meta property="og:type" content="website"><meta property="og:site_name" content="trends:IT">\n'
             f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}">\n'
             f'<meta property="og:url" content="{SITE_URL}{esc(path)}"><meta property="og:image" content="{SITE_URL}/og-image.png">\n'
             '<meta name="twitter:card" content="summary_large_image">\n'
             f'<link rel="stylesheet" href="/assets/{C.css_name}">\n</head>')
     if kind is None:
-        return head + f'<body class="adm">{admin_header(active)}{body}<footer class="wrap afoot meta"><p>TrendsIT, {DEFAULT_DESC}</p></footer></body></html>\n'
+        return head + f'<body class="adm">{admin_header(active)}{body}</body></html>\n'
     script = f"<script>{SCRIPT}</script>" if kind in ("h", "d") else ""
     return head + f"<body>{body}{script}</body></html>\n"
 

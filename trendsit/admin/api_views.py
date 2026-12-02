@@ -44,6 +44,11 @@ class ViewsApi:
             raise ApiError(404, "발행된 주가 없음")
         return ctx
 
+    def _cut(self) -> int:
+        """다음 실행의 편집장 입력 수(설정 select.max_candidates). 앞으로를 미리 보는 곳(정렬 미리보기·글 찾기 추천·키워드 미리보기)의
+        "상위 N"은 이 값, 지난주 사실(관리 홈 "상위 20개 검토", 글 행방)은 그 주의 실제 값(ctx.limit)."""
+        return int(overlay._base_raw(self.config_dir, "brief.yaml")["select"]["max_candidates"])
+
     def _when(self) -> dict[str, str]:
         now = datetime.now(KST)
         night = (now + timedelta(days=1 if now.hour >= 2 else 0)).replace(hour=2, minute=0)
@@ -93,8 +98,30 @@ class ViewsApi:
                 continue
             seen.add(r.get("week"))
             out.append({"id": r["id"], "week": week_label(r["week"])[0], "wid": r["week"], "at": r["at"], "topics": t,
-                        "min": round((r.get("duration_sec") or 0) / 60, 1), "usd": r.get("cost_usd") or 0})
+                        "min": round((r.get("duration_sec") or 0) / 60, 1), "usd": r.get("cost_usd") or 0,
+                        "parts": self._run_parts(r, t)})
         return out[:7]
+
+    def _run_parts(self, r: dict[str, Any], topics: int) -> dict[str, float] | None:
+        """주간 실행 한 번을 단계로 나눔: 편집장(후보 수에 비례), 작성·검수(토픽 수에 비례), 나머지(고정). 초·달러.
+        단계 기록이나 그 실행의 후보 수가 없으면 None(그 실행은 토픽당 평균으로만 씀)."""
+        steps = [x for x in r.get("steps") or [] if x.get("name") != "weekly 끝"]
+        ed = [x for x in steps if x.get("name") == "editor_select"]
+        wr = [x for x in steps if str(x.get("name", "")).startswith("writer")]
+        if not ed or not wr:
+            return None
+        n_cand = 0
+        with self._db() as db:
+            if db is not None:
+                row = db.execute("SELECT plan_json FROM briefing_plans WHERE run_id=? ORDER BY id DESC LIMIT 1", (r["id"],)).fetchone()
+                n_cand = len(json.loads(row["plan_json"] or "{}").get("decisions") or []) if row else 0
+        if not n_cand:
+            return None
+        sec = lambda xs: sum(x.get("duration_sec") or 0 for x in xs)  # noqa: E731
+        usd = lambda xs: sum(x.get("cost_usd") or 0 for x in xs)  # noqa: E731
+        rest = [x for x in steps if x not in ed and x not in wr]
+        return {"cands": n_cand, "fixed_sec": sec(rest), "fixed_usd": usd(rest), "cand_sec": sec(ed) / n_cand,
+                "cand_usd": usd(ed) / n_cand, "topic_sec": sec(wr) / topics, "topic_usd": usd(wr) / topics}
 
     # ---------- 홈 ----------
     def week_view(self) -> dict[str, Any]:
@@ -131,7 +158,7 @@ class ViewsApi:
         now = self._statuses(kw, flt, rows, base_ids)
         its = [o | {"ks": now.get(o["id"])} for o in its]  # 지금 기준(저장된 내 기준 + 관련성 판정 v2)의 키워드 단계 결과
         titles = {cid: t for cid, (_, t) in ctx.topics.items()}
-        return {"week": ctx.week, "items": its, "limit": ctx.limit, "has_features": bool(ctx.pos),
+        return {"week": ctx.week, "items": its, "limit": ctx.limit, "cut": self._cut(), "has_features": bool(ctx.pos),
                 "clusters": {str(c): ctx.labels.get(c, "") for c in {o["c"] for o in its if "c" in o}},
                 "topics": {str(c): t for c, t in titles.items()}}
 
@@ -183,11 +210,21 @@ class ViewsApi:
             rows, its = self._bundle(db, ctx)
         _, flt, _ = self._keywords()
         hit = self._hits(rows, tuple(flt.relevance_v2.strip_patterns) if flt.relevance_v2.enabled else ())
+        # 단독 일치 = 이 키워드만 끄면 키워드 단계에서 빠지는 글 수. 미리보기(keyword_batch_preview)와 같은 계산이라
+        # 기준 설정의 "단독 일치 n건"·확인 시트 "이 키워드만 일치 n건 제외"·미리보기 "−n건"이 같은 수가 된다
+        base_ids = [k["id"] for k in overlay._base_raw(self.config_dir, "keywords.yaml").get("keywords") or []]
+        kw0, flt0, _ = self._keywords()
+        tab = self._match_table(kw0, flt0, rows, base_ids)
+        p0 = {i for i, (t, b, w) in tab.items() if (t or b) and not (not t and w)}
         out = []
         for e in effs:
             mine = [o for o in its if e.id in o["k"]]
+            if e.enabled:  # 끄면: 남은 제목 키워드가 없고(제외어가 걸리거나 남은 키워드가 없으면) 빠짐 — _statuses(off=)와 같은 규칙
+                only = sum(1 for i in p0 if not (tab[i][0] - {e.id}) and (tab[i][2] or not (tab[i][1] - {e.id})))
+            else:
+                only = sum(len(o["k"]) == 1 and o["f"] not in ("kw", "ex") for o in mine)
             out.append({"id": e.id, "matched": len(mine),
-                        "only": sum(len(o["k"]) == 1 and o["f"] not in ("kw", "ex") for o in mine),
+                        "only": only,
                         "aliasHits": [[a, len(hit(a)[0] | hit(a)[1])] for a in e.aliases]})
         exc = Counter(o["w"] for o in its if o["f"] == "ex")
         return {"week": ctx.week, "keywords": out, "exclude": dict(exc)}
@@ -218,9 +255,19 @@ class ViewsApi:
                                            remove=[w for w in dict.fromkeys(rem) if w.casefold() not in restored])
         return user
 
-    def _statuses(self, kw: Any, flt: Any, rows: list[Any], base_ids: list[str]) -> dict[int, str]:
+    def _statuses(self, kw: Any, flt: Any, rows: list[Any], base_ids: list[str], off: frozenset[str] = frozenset()) -> dict[int, str]:
         """글마다 키워드 단계 결과(pass / no_keyword / excluded:낱말). 운영 필터와 같은 규칙(relevance_v2.keyword_status →
-        collect.keywords.KeywordMatcher). 낱말마다 걸리는 글 집합을 한 번만 계산해 두고 조합만 바꾼다(미리보기를 빠르게)."""
+        collect.keywords.KeywordMatcher). 낱말마다 걸리는 글 집합을 한 번만 계산해 두고 조합만 바꾼다(미리보기를 빠르게).
+        off: 이 키워드들을 끈 것으로 보고 계산(끈 설정을 다시 만든 것과 같은 결과, 테스트가 확인)."""
+        out = {}
+        for i, (title, body, word) in self._match_table(kw, flt, rows, base_ids).items():
+            t, b = title - off, body - off
+            w = None if t else word
+            out[i] = f"excluded:{w}" if w else ("pass" if t or b else "no_keyword")
+        return out
+
+    def _match_table(self, kw: Any, flt: Any, rows: list[Any], base_ids: list[str]) -> dict[int, tuple[set[str], set[str], str | None]]:
+        """글 id → (제목에 걸린 키워드, 제목 말고 본문에만 걸린 키워드, 걸린 첫 제외어)."""
         v2 = flt.relevance_v2
         pats = tuple(v2.strip_patterns) if v2.enabled else ()
         if v2.enabled:
@@ -231,14 +278,9 @@ class ViewsApi:
         out = {}
         for r in rows:
             i = r["id"]
-            title = body = 0
-            for _kid, hs in rules:
-                if any(i in t for t, _ in hs):
-                    title += 1
-                elif any(i in b for _, b in hs):
-                    body += 1
-            word = None if title else next((w for w, (t, b) in excl if i in t or i in b), None)
-            out[i] = f"excluded:{word}" if word else ("pass" if title + body else "no_keyword")
+            title = {kid for kid, hs in rules if any(i in t for t, _ in hs)}
+            body = {kid for kid, hs in rules if kid not in title and any(i in b for _, b in hs)}
+            out[i] = (title, body, next((w for w, (t, b) in excl if i in t or i in b), None))
         return out
 
     def _hits(self, rows: list[Any], pats: tuple[str, ...]) -> Any:
@@ -290,6 +332,9 @@ class ViewsApi:
         return {"week": ctx.week, "scanned": len(rows), "pass_before": len(p0), "pass_after": len(p1),
                 "gain": len(gain), "lose": len(lose),
                 "lose_reached_editor": sum(its[i]["f"] in ("pub", "cand") for i in lose if i in its),
+                "cut": (cut := self._cut()),
+                "lose_in_cut": sum(1 for i in lose if i in its and its[i]["f"] in ("pub", "cand", "rank")
+                                   and isinstance(its[i].get("n"), int) and its[i]["n"] <= cut),
                 "examples": ex, "definitions_changed": sorted(k for k in set(crit0) | set(crit1)
                                                               if crit0.get(k) != crit1.get(k))}
 
@@ -327,7 +372,7 @@ class ViewsApi:
             clusters.append({"id": f.cluster_id, "now": i, "label": f.label, "topic": pub[1] if pub else None,
                              "pub": pub[0] if pub else None, "f": {k: getattr(f, k) for k in rk.KEYS},
                              "score": f.score, "sim": f.sim, "sites": f.sites, "video": bool(f.channels.get("video"))})
-        return {"week": ctx.week, "limit": ctx.limit, "has_features": bool(ctx.feats), "criteria": CRITERIA,
+        return {"week": ctx.week, "limit": self._cut(), "week_limit": ctx.limit, "has_features": bool(ctx.feats), "criteria": CRITERIA,
                 "mode": ub.rank.mode if ub.rank else "lexicographic",
                 "weights": saved or RankWeightsCfg().model_dump(), "clusters": clusters}
 
@@ -366,7 +411,7 @@ class ViewsApi:
         self._reprio(ctx)
         now = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "lexicographic", None), 1)}
         new = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "weighted", w), 1)}
-        cut = ctx.limit
+        cut = self._cut()
         moved = [{"id": c, "now": now[c], "new": new[c]} for c in now if (now[c] <= cut) != (new[c] <= cut)]
         kept = sum(1 for c in ctx.topics if new.get(c, 10**6) <= cut)
         return {"limit": cut, "into": sum(m["new"] <= cut for m in moved), "out": sum(m["now"] <= cut for m in moved),
@@ -406,6 +451,7 @@ class ViewsApi:
         per_usd = [x["usd"] / x["topics"] for x in wr if x["topics"]]
         return {"max": cur, "base_max": base["topics"]["max"], "min": max(om.TOPICS_MIN, 1),
                 "editor": base["max_candidates"], "hard_max": min(om.TOPICS_HARD_MAX, base["max_candidates"]),
+                "model": [x["parts"] for x in wr if x.get("parts")],
                 "per_topic": {"min": [min(per_min, default=0), max(per_min, default=0)],
                               "usd": [min(per_usd, default=0), max(per_usd, default=0)]},
                 "weekly_runs": wr}

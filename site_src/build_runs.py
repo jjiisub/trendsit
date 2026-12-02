@@ -119,7 +119,7 @@ def topic_title(b, tid):
 
 # ---------------------------------------------------------------- 관리 화면 공용(조작 요소 없음)
 def ops_page(b, title, active, path, meta, inner):
-    return b.page(f"{title} - TrendsIT", f'<main class="wrap ops"><div class="ph"><h1>{b.esc(title)}</h1><p class="meta">{meta}</p></div>{inner}</main>', active, path)
+    return b.page(f"{title} - 브리핑 관리", f'<main class="wrap ops"><div class="ph"><h1>{b.esc(title)}</h1><p class="meta">{meta}</p></div>{inner}</main>', active, path)
 
 
 def table(b, heads, rows, nums=(), cls="stack2"):
@@ -221,7 +221,7 @@ def render_week(b, rw, idx):
     inner = (f'<div class="ph"><p class="meta crumb"><a href="/admin/runs/">실행 기록</a>{b.SEP}{b.esc(rw["label"])}</p><h1>{b.esc(rw["label"])}</h1><p class="meta">{meta}</p></div>'
              f'<div class="rt-wrap"><table class="rt v1">{head}<tbody>{body}</tbody></table></div>'
              + (f'<nav class="wk-nav" aria-label="주 이동">{"".join(nav)}</nav>' if nav else ""))
-    return b.page(f'실행 기록 {rw["label"]} - TrendsIT', f'<main class="wrap ops">{inner}</main>', "runs", f'/admin/runs/{rw["week"]}/')
+    return b.page(f'실행 기록 {rw["label"]} - 브리핑 관리', f'<main class="wrap ops">{inner}</main>', "runs", f'/admin/runs/{rw["week"]}/')
 
 
 # ---------------------------------------------------------------- /admin/runs/<주>/<run>/
@@ -375,7 +375,7 @@ def render_run(b, r):
     inner = (f'<div class="ph rh"><p class="meta crumb">{crumb}</p><h1>{title}</h1><p class="meta">{b.SEP.join(sub)}</p>{note}'
              f'{f"<div class=\"flows\">{flow_html(b, r)}</div>" if r["summary"] else ""}</div>{steps}')
     plain = re.sub(r"<[^>]+>", "", title)
-    return b.page(f"{plain} 실행 기록 - TrendsIT", f'<main class="wrap ops">{inner}</main>', "runs", run_path(r))
+    return b.page(f"{plain} 실행 기록 - 브리핑 관리", f'<main class="wrap ops">{inner}</main>', "runs", run_path(r))
 
 
 def render_all(b):

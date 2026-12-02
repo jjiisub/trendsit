@@ -6,7 +6,7 @@ import hashlib
 import random
 
 LAB = ["흩어진 소식", "내 기준", "묶음", "알림"]
-DESC = "흩어진 기술 소식을 내 기준으로 추려, 월요일 아침 한 묶음으로 가져다 놓습니다."
+DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(build.DEFAULT_DESC와 같은 글)
 LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·바로 목록이 모두 이 주소
 
 
@@ -138,7 +138,7 @@ def render(B):
             '<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f2119">\n'
             '<link rel="manifest" href="/manifest.webmanifest">\n'  # 홈 화면에 더해도 start_url = /(목록)
             f'<meta name="description" content="{esc(DESC)}">\n'
-            '<meta property="og:type" content="website"><meta property="og:site_name" content="TrendsIT">\n'
+            '<meta property="og:type" content="website"><meta property="og:site_name" content="trends:IT">\n'
             f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(DESC)}">\n'
             f'<meta property="og:url" content="{B.SITE_URL}/about/"><meta property="og:image" content="{B.SITE_URL}/og-image.png">\n'
             '<meta name="twitter:card" content="summary_large_image">\n'
