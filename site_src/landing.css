@@ -221,6 +221,8 @@ h1:focus,h2:focus{outline:none}
 /* 되감기(위로): 엇갈림 없이 바로 돌아간다 */
 .js[data-dir="b"] .p{--tl:0s !important}
 .js[data-dir="b"] :is(.nt,.dot){transition-delay:0s}
+/* 4 → 3 되감기: 알림 카드는 제자리에서 옅어지기만(숨쉬기를 떼는 순간 위로 30px 튀던 것, 12/2 fix-about). 다 옅어진 뒤 머무는 자리로 */
+.js[data-dir="b"][data-from="4"] .nt{translate:0 0;scale:1}
 
 /* 장면 글: 가로채는 판에서는 장면 글이 같은 자리에서 바뀐다(나가는 글은 위로, 들어오는 글은 아래에서) */
 .js.step,.js.step body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
@@ -247,7 +249,7 @@ h1:focus,h2:focus{outline:none}
   @keyframes rise{from{translate:0 18px;opacity:0}}
   /* 2: 줄 선 것은 숨 쉬듯 조금씩, 위에서 새 조각이 계속 떨어져 걸러진다 */
   .js[data-s="2"] .p.k>b{animation:bob 2.6s ease-in-out calc(var(--i) * -.26s) infinite alternate}
-  .js:not([data-s="1"]) .p.o>b{animation:none}
+  .js:not([data-s="1"]) .p>b{animation-play-state:paused}   /* 흔들림은 장면 1에서만. 끊지 않고 그 자리에서 멈춘다(끊으면 0 → 1·1 → 2에서 조각이 한 번 튐, 12/2 fix-about) */
   .fl{animation:var(--fa,pass) 3.8s var(--dl) infinite;animation-timing-function:cubic-bezier(.45,0,.6,1)}
   .fl.bl{--fa:bounce;--dir:-1}.fl.br{--fa:bounce;--dir:1}
   .js:not([data-s="2"]) .fl{animation-play-state:paused}
@@ -469,7 +471,7 @@ h1:focus,h2:focus{outline:none}
 /* ═════ H5 고침(v2): 묶음은 장면 2의 더미부터 알림 속으로 사라질 때까지 같은 물건 ═════
    더미·다발·작아지는 묶음 = 같은 종이들이 같은 생김새로, 바뀌는 것은 통째 위치와 비율뿐.
    각 장의 엇갈림(--j, 3px 층)은 묶음 비율(--u)에 따라 함께 줄고 늘어, 묶음 전체가 한 물체처럼 닮은꼴로 움직인다. 끈(.cr)과 같은 곡선·같은 시간 */
-.js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k>b{--pc:var(--pp-1);box-shadow:0 1px 0 rgb(70 62 46 / .35),var(--sh-dark);animation:none}
+.js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k>b{--pc:var(--pp-1);box-shadow:0 1px 0 rgb(70 62 46 / .35),var(--sh-dark);animation:none}  /* 장면 2부터 통과한 종이는 흔들림 없이(멈춘 채 두면 다발에서 3.4배로 커져 흐트러짐). 장면 1의 흔들림을 작게(--dm .25) 해 끊는 순간 튐이 5px 안 */
 .js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{rotate:calc(var(--rj) * .3)}
 [data-v="x"]{--Sg:.07}
 /* 장면 2 더미: 다발을 ks/kb 비율로 줄인 것과 같은 모양 */
@@ -587,19 +589,17 @@ html:not(.js) .stage{top:100vh;top:100lvh}
    조각마다 출발 지연(--tl0)은 스크립트(landing.js scatter)가 로고가 지나는 길(가운데 → 머리 워드마크)과 그 시점에 겹치지 않게 고른다:
    로고 길을 비켜 가는 조각은 바로, 길 위(좌상단 쪽)에 앉는 조각은 로고가 지나간 뒤에 도착. 장면 1 글은 조각이 자리 잡을 즈음(--tx1).
    되감기는 곧게(지연 없음), 움직임 줄임이면 바로 끝 상태. 재기(.meas)는 전환 없이 끝 자리를 읽을 때만 */
-.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:.8s}
+.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:.8s;--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
 .js.meas .p{transition:none !important}
 .js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) var(--tx1,1.2s),translate .7s var(--ease) calc(var(--tx1,1.2s) - .05s)}
-/* 조각 안 흔들림 크기(--dm, 시작 화면 0 → 장면 1 1)가 한 번에 바뀌어 튀지 않게 등록해 전환 */
-@property --dm{syntax:"<number>";inherits:true;initial-value:1}
-.p>b{transition:opacity .6s var(--ease),background-color .6s var(--ease),border-radius .6s var(--ease),--dm .9s var(--ease)}
 /* 고른 톱니(2026-12-02 비교 1~6 중 1): 네모난 이 8개 + 가운데 구멍, 점 지름의 1.6배, 위아래가 반대로, 한 바퀴 20초.
    두 톱니는 떨어져 있다(점 사이가 지름의 2.8배라 맞물리려면 3배 넘게 키워야 해 글자 사이가 벌어짐) */
 .gw{display:block;position:absolute;inset:0}
 :root{--gk:1.6;--gT:20s}
 @media (max-width:899px){:root{--gk:2}}  /* 폰에서는 로고가 작아 2배(1.6배면 이가 뭉개짐, 3초 시험) */
 /* 톱니가 도는 동안 더미는 가만히(움직임 둘이 겹치지 않게) */
-.js[data-s="0"] .p>b{--dm:0}
+.js[data-s="0"] .p>b{animation-play-state:paused}
+.p.k>b{--dm:.25}  /* 통과할 종이는 장면 1에서 작게 흔들린다(장면 2로 갈 때 흔들림을 끊어도 튀지 않게, 12/2 fix-about) */
 /* 장면 1 글 자리(넓은 화면): 머리와 조작 줄 사이 가운데에서 화면 높이 6% 아래(장면 2~4의 가운데와 거의 같은 높이, 아래 여백은 조작 줄까지 넉넉히) */
 @media (min-width:900px){
   .js .s1 .tx{top:var(--hd);bottom:84px;display:flex;flex-direction:column;justify-content:center;padding-top:12svh}

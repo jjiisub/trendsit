@@ -139,6 +139,7 @@ async function edge(wk, base, about) {
 // ② 조각 안 표시 가운데 — 글 조각의 줄 세 개(::before top + 그림자 두 줄)의 가운데가 상자 높이의 50% ± 4%
 // ③ 장면 2 빛의 띠 세로 자리 — 넓은 화면(900 이상)은 화면 높이의 50% ± 12%, 좁은 화면은 머리(72) 아래·조작 줄 위
 // ④ 다발 → 알림(3 → 3b → 4)이 덜컹하지 않음 — 시간축 40ms마다 묶음(통과한 조각들)의 테두리 상자가 한 걸음에 화면 짧은 변의 20% 넘게 옮겨지거나 크기가 1.6배 넘게 바뀌지 않음, 단계 경계에서 2px 안
+// ⑦ 2 → 3(12/2 fix-about): 실제 넘기기로 들어가 40ms마다 묶음 상자 한 걸음 ≤ 짧은 변 10%·크기 1.6배 안
 // ⑥ 시작 화면 → 장면 1(12/2 fix-about): 로고 이동과 흩어짐이 같이 시작 — 시간축 40ms마다 로고 글자 상자와 모든 조각 상자 겹침 0, 전환 전체 2초 이하
 const MSIZES = [[390, 844, true], [834, 1194, true], [1280, 800, false], [2000, 1284, false]];
 const union = (p) => p.evaluate(() => { const rs = [...document.querySelectorAll('.p.k')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
@@ -198,8 +199,19 @@ async function aboutMotion(wk, base, about) {
     const beam = await p.evaluate(() => { const b = document.querySelector('.beam2').getBoundingClientRect(), c = document.querySelector('.ctl').getBoundingClientRect(); return { y: (b.top + b.bottom) / 2, ctl: c.top, h: innerHeight }; });
     r.beamY = +(beam.y / beam.h).toFixed(3);
     if (W >= 900 ? Math.abs(r.beamY - 0.5) > 0.12 : !(beam.y > 72 && beam.y < beam.ctl)) r.bad.push(`빛의 띠 세로 ${Math.round(beam.y)}/${beam.h}`);
+    // ⑦ 2 → 3(12/2 fix-about): 실제 넘기기(__h.show)로 들어가 새로 생긴 전환을 멈추고 40ms씩 — 더미 → 다발 묶음 상자가 한 걸음에 화면 짧은 변의 10% 넘게 옮겨지거나 1.6배 넘게 바뀌지 않음
+    // (상태 값만 바꾸는 ④ 방식으로는 넘기기 함수 안의 순서 문제 — 방향을 먼저 바꾸고 스타일을 읽어 더미가 전환 없이 순간 이동 — 를 못 잡았다)
+    { const seq = [{ t: -40, ...(await union(p)) }];
+      await p.evaluate(() => { const B = new Set(document.getAnimations()); window.__h.show(3); window.__A = document.getAnimations().filter((a) => !B.has(a)); window.__A.forEach((a) => a.pause()); });
+      const end = await p.evaluate(() => Math.max(0, ...window.__A.map((a) => { const e = a.effect.getComputedTiming().endTime; return Number.isFinite(e) ? e : 0; })));
+      for (let t = 0; t <= end; t += 40) { await p.evaluate((t) => window.__A.forEach((a) => { a.currentTime = t; }), t); seq.push({ t, ...(await union(p)) }); }
+      await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }));
+      const vmin = Math.min(W, H); let w23 = 0;
+      for (let i = 1; i < seq.length; i++) { const a = seq[i - 1], b = seq[i], mv = Math.hypot(b.cx - a.cx, b.cy - a.cy) / vmin, sz = Math.max(b.w / a.w, a.w / b.w, b.h / a.h, a.h / b.h); w23 = Math.max(w23, mv);
+        if (mv > 0.1 || sz > 1.6) { r.bad.push(`2→3 ${b.t}ms 더미가 한 걸음에 ${Math.round(mv * 100)}%·${sz.toFixed(2)}배`); break; } }
+      r.s23 = { steps: seq.length, worst: +w23.toFixed(3) }; }
+    await sleep(2400);
     // ④ 3 → 3b → 4
-    await p.evaluate(() => window.__h.show(3)); await sleep(2400);
     const seq = []; await scrubState(p, '3b', seq); await scrubState(p, '4', seq);
     const vmin = Math.min(W, H); let worst = 0;
     for (let i = 1; i < seq.length; i++) {

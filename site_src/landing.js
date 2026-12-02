@@ -45,7 +45,7 @@
     const P = [...document.querySelectorAll('.bits .p')].filter((e) => e.offsetWidth), box = (q) => [q.left, q.top, q.right, q.bottom];
     const a = P.map((e) => box(e.getBoundingClientRect()));
     R.classList.add('meas'); R.dataset.s = 1; const z = P.map((e) => box(e.getBoundingClientRect())); R.dataset.s = 0; void R.offsetHeight; R.classList.remove('meas');
-    const cs = getComputedStyle(R), ms = (v) => parseFloat(v) * (/ms/.test(v) ? 1 : 1000), T = ms(cs.getPropertyValue('--lgT')), LE = bez(cs.getPropertyValue('--arr')), PE = bez(cs.getPropertyValue('--ease'));
+    const cs = getComputedStyle(R), ms = (v) => parseFloat(v) * (/ms/.test(v) ? 1 : 1000), T = ms(cs.getPropertyValue('--lgT')), LE = bez(cs.getPropertyValue('--arr')), PE = bez(cs.getPropertyValue('--swing'));
     const L = [...document.querySelectorAll('.lg span:not(.gw), .lg b, .lg .gr')].map((e) => box(e.getBoundingClientRect())).reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])]);
     const dx = parseFloat(R.style.getPropertyValue('--lgdx')) || 0, dy = parseFloat(R.style.getPropertyValue('--lgdy')) || 0, k = parseFloat(R.style.getPropertyValue('--lgs')) || .25;
     const cx = (L[0] + L[2]) / 2, cy = (L[1] + L[3]) / 2, hw = (L[2] - L[0]) / 2 + 6, hh = (L[3] - L[1]) / 2 + 6, TD = 800, G = 12;   // 여유: 로고 6px, 조각 12px(안의 흔들림)
@@ -66,12 +66,14 @@
     tm.forEach(clearTimeout); tm = [];
     document.getAnimations().forEach((a) => a.animationName === 'land' && a.finish()); R.classList.add('landed');   // 첫 진입 연출은 한 번만(중이면 끝 상태에서 이어 간다)
     if (n >= 3) load();
-    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;   // 시작 화면에서 장면 1로 갈 때만 차례 연출(landing.css)
     // 시작 화면의 톱니: 떠날 때 0.4초 동안 감속해 멈추고, 돌아오면 다시 돈다
     const spins = document.getAnimations().filter((a) => a.animationName === 'spin');
     if (cur === 0 && spins.length) { const s0 = performance.now(), slow = () => { const k = Math.max(0, 1 - (performance.now() - s0) / 400); spins.forEach((a) => a.updatePlaybackRate(k)); if (k > 0 && R.dataset.n !== '0') requestAnimationFrame(slow); }; requestAnimationFrame(slow); }
     if (n === 0) spins.forEach((a) => a.updatePlaybackRate(1));
     if (cur === 0 && n === 1 && !rm.matches) scatter();
+    // 방향·출발 장면은 상태(data-s)와 같은 순간에 바꾼다(2026-12-02 fix-about): 사이에 스타일을 읽으면(톱니 getAnimations·scatter)
+    // 옛 상태 + 새 방향 조합(장면 2 + data-dir=f = 경로 키프레임)이 한 번 계산되어, 2 → 3에서 더미가 전환 없이 다발 자리로 순간 이동했다
+    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;
     if (!back && !rm.matches && VIA[n] && n - cur === 1) { R.dataset.s = VIA[n][0]; later(() => { R.dataset.s = n; }, VIA[n][1]); } else R.dataset.s = n;
     cur = n; R.dataset.n = n;
     secs.forEach((s, i) => { s.classList.toggle('on', i === n); s.inert = i !== n; });

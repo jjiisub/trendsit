@@ -273,7 +273,7 @@ def judge_about(check, out):
           not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))
     mo = out.get("motion") or {}
     bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
-    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음, 시작 화면 로고 → 머리 워드마크 도착 자리 1px 안, 시작 화면 → 장면 1 로고·조각 겹침 0(40ms마다)·2초 이하",
+    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음, 시작 화면 로고 → 머리 워드마크 도착 자리 1px 안, 시작 화면 → 장면 1 로고·조각 겹침 0(40ms마다)·2초 이하, 장면 2 → 3(실제 넘기기) 더미가 한 걸음에 짧은 변 10% 안",
           bool(mo) and not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 튐 {r['pileJump']}·띠 {r['beamY']}·최대 걸음 {r['bundleWorst']}" for k, r in mo.items()))
 
 
