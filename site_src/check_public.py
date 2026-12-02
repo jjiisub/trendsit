@@ -134,6 +134,8 @@ def judge_paper(check, out):
                 bad.append(f"{w}: 종이 스크롤 {b['y']}에서 바깥 배경이 빠짐 {b}")
             if not b["wide"] and (not b["bottomFree"] or (i == 0 and not all(b["scrim"]))):
                 bad.append(f"{w}: 종이 스크롤 {b['y']}에서 위 틈 어둠막 {b['scrim']}·아래 가장자리 비움 {b['bottomFree']}")
+            if not b["wide"] and i == 0 and b.get("rubber", 0) < 150:
+                bad.append(f"{w}: 맨 위 고무줄 자리를 목록·어둠막이 종이 윗변 아래 {b.get('rubber')}px만 덮음(150 이상)")
         bad += [f"{w}: {m}" for ok, m in ((want(r["outside"], home), "바깥 누르기로 안 닫힘"), (want(r["escClose"], home), "Esc로 안 닫힘"),
                                          (r.get("pinJump", 99) <= 2, f"스크롤 400에서 열 때 뒤 목록이 {r.get('pinJump')}px 튐"),
                                          (r.get("pinStuck") is None or abs(r["pinStuck"] - 72) <= 2, f"스크롤 400에서 토픽 판이 붙어 있지 않음({r.get('pinStuck')}) — 튐 검사 조건이 안 만들어짐")) if not ok]

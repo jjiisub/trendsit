@@ -122,7 +122,10 @@
   lvh(); addEventListener("resize", lvh);
   const reach = () => far || (far = Math.max(innerHeight, big) + 48 + scrollY);
   const hide = () => { L.style.visibility = S.style.visibility = rest && scrollY > strip ? "hidden" : ""; };
-  const edge = (r) => { rest = r && !WIDE.matches; strip = parseFloat(getComputedStyle(O).paddingTop) + 24; S.style.height = rest ? strip + "px" : ""; setY(Y); };
+  // 위 틈 아래로 30lvh를 더 남긴다(종이 뒤에 가려 안 보임): 맨 위로 빠르게 올려 종이가 고무줄로 더 내려와도 그 자리에 문서 바탕(종이색)이 아니라
+  // 같은 목록·어둠막이 보이게(12/2 실기 녹화: 위 틈 아래 밝은 띠). 화면 아래 가장자리에는 여전히 닿지 않는다(R05)
+  const OS = "30lvh";
+  const edge = (r) => { rest = r && !WIDE.matches; strip = parseFloat(getComputedStyle(O).paddingTop) + 24; S.style.height = rest ? `calc(${strip}px + ${OS})` : ""; setY(Y); };
   addEventListener("scroll", () => rest && hide(), { passive: true });
   const top = (e) => { let t = 0; for (; e && e !== L; e = e.offsetParent) t += e.offsetTop; return t; };
   // 제자리(top 0px)에서 잰다: 비우면 CSS의 붙는 값(top:72px)이 relative 이동으로 남아 넓은 화면의 토픽 판이 72px 튄다
@@ -135,7 +138,7 @@
   };
   const setY = (y) => {
     Y = y; L.style.top = (lo ? ly : 0) - y + "px"; L.style.transformOrigin = `50% ${y}px`;
-    L.style.height = rest ? `${y + strip}px` : `calc(${y}px + 100lvh + 160px)`;   // 펼 때는 아이폰 아래 막대 뒤(보이는 화면 밖)까지
+    L.style.height = rest ? `calc(${y + strip}px + ${OS})` : `calc(${y}px + 100lvh + 160px)`;   // 펼 때는 아이폰 아래 막대 뒤(보이는 화면 밖)까지
     place(y); hide();
   };
   const freeze = (y) => {

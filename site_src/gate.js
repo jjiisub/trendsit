@@ -388,7 +388,9 @@ async function paperFlow(wk, home, topic, w) {
   const bg = () => pg.evaluate(() => { const Le = document.getElementById('list'), L = Le.getBoundingClientRect(), S = document.querySelector('.ov-s').getBoundingClientRect(), wide = innerWidth >= 600;
     const pts = wide ? [[6, 120], [6, innerHeight - 8], [innerWidth - 6, innerHeight - 8]] : [[6, 20], [innerWidth - 6, 20]];
     return { y: Math.round(scrollY), wide, listTop: Math.round(L.top), pos: getComputedStyle(Le).position, scrim: pts.map(([x, y]) => (document.elementFromPoint(x, y) || {}).className === 'ov-s'),
-      listCovers: L.top <= 0 && L.bottom >= innerHeight - 1, bottomFree: L.bottom < innerHeight - 40 && S.bottom < innerHeight - 40 }; });
+      listCovers: L.top <= 0 && L.bottom >= innerHeight - 1, bottomFree: L.bottom < innerHeight - 40 && S.bottom < innerHeight - 40,
+      // 맨 위 고무줄(종이가 더 내려옴)에 문서 바탕이 드러나지 않게: 얼린 목록·어둠막이 종이 윗변 + 150px까지 덮음(12/2, R26)
+      rubber: Math.round(Math.min(L.bottom, S.bottom) - document.querySelector('.sh-in').getBoundingClientRect().top) }; });
   r.bg = [await bg()]; for (const y of [600, 1e6]) { await pg.evaluate((y) => scrollTo(0, y), y); await sleep(200); r.bg.push(await bg()); } await pg.evaluate(() => scrollTo(0, 0)); await sleep(100);
   await pg.goBack(); await sleep(800); r.back = await state(pg);
   // 2. 스크롤한 뒤 열고 손으로 닫기(터치: 끌어내리기, PC: Esc)
