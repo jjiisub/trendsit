@@ -121,7 +121,10 @@
   const lvh = () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:0;height:100lvh;visibility:hidden"; document.body.append(d); big = d.offsetHeight; d.remove(); };
   lvh(); addEventListener("resize", lvh);
   const reach = () => far || (far = Math.max(innerHeight, big) + 48 + scrollY);
-  const hide = () => { L.style.visibility = S.style.visibility = rest && scrollY > strip ? "hidden" : ""; };
+  // 빠르게 위로 던지면 화면(합성)이 스크립트보다 몇 프레임 앞서 종이가 내려온다 — 숨긴 배경을 그만큼 미리 켠다(올라가는 속도 × 4프레임).
+  // 12/2 아이폰 60fps 녹화: 맨 위에 닿는 3프레임 동안 위 틈 전체가 종이색(배경이 아직 숨은 채)이었다
+  let sy0 = 0;
+  const hide = () => { const v = Math.max(0, sy0 - scrollY); sy0 = scrollY; L.style.visibility = S.style.visibility = rest && scrollY > strip + v * 4 ? "hidden" : ""; };
   // 위 틈 아래로 30lvh를 더 남긴다(종이 뒤에 가려 안 보임): 맨 위로 빠르게 올려 종이가 고무줄로 더 내려와도 그 자리에 문서 바탕(종이색)이 아니라
   // 같은 목록·어둠막이 보이게(12/2 실기 녹화: 위 틈 아래 밝은 띠). 화면 아래 가장자리에는 여전히 닿지 않는다(R05)
   const OS = "30lvh";
