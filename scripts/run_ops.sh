@@ -42,6 +42,13 @@ restart_admin() {
   launchctl print "$svc" >/dev/null 2>&1 || return 0
   if launchctl kickstart -k "$svc" >>"$log" 2>&1; then say "관리 서버 다시 시작"; else say "관리 서버 다시 시작 실패(무시)"; fi
 }
+# 끝나면 site/를 Cloudflare에 올린다(공개 사이트는 집 맥이 아니라 Cloudflare가 냄, PAGES_운영.md). 성공·실패와 무관, 매번 전체를 올리므로
+# 실패하면 다음 실행이 다시 올린다. 결과는 로그에 한 줄, 실패해도 종료 코드는 ops의 것 그대로
+deploy_site() {
+  local res
+  res=$(bash scripts/deploy_pages.sh 2>&1 | tail -1)
+  say "${res:-사이트 올리기: 출력 없음}"
+}
 # exec 대신 기다린 뒤 다시 시작: launchd의 SIGTERM은 ops에 넘긴다(uv run은 신호를 자식에 전달함). 종료 코드와 단계 기록은 ops 로그·runs 행에 남음
 uv run python -m trendsit ops "$job" &
 pid=$!
@@ -49,4 +56,5 @@ trap 'kill -TERM "$pid" 2>/dev/null' TERM INT
 wait "$pid"; code=$?
 if kill -0 "$pid" 2>/dev/null; then wait "$pid"; code=$?; fi  # 신호로 wait가 먼저 끝났으면 ops가 끝날 때까지 한 번 더
 restart_admin
+deploy_site
 exit "$code"

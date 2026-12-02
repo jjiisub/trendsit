@@ -1,0 +1,13 @@
+// 공개 사이트(site/)를 Cloudflare Workers 정적 자산으로 낸다(코드 없는 Worker). 설명: docs/handoff/PAGES_운영.md
+// 라우트는 여기 적지 않는다(배포가 라우트를 되살리지 않게): trendsit.jiseop.com/* → 이 Worker, /admin* → Worker 없음(터널)은 API로 따로
+{
+  "name": "trendsit-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../../site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}
