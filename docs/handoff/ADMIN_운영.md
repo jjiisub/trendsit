@@ -48,7 +48,7 @@ Access 설정이 없고 검증 끄기도 없으면 서버는 **시작을 거부*
    <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
    <key>StandardErrorPath</key><string>/Users/<사용자>/Library/Logs/trendsit-admin.log</string>
    ```
-   `launchctl bootstrap gui/$(id -u) …plist`. 실행 폴더는 밤마다 `reset --hard`되므로 nightly 끝에 `launchctl kickstart -k gui/$(id -u)/com.jiseop.trendsit-admin`(설계 10장 Q7). `data/`는 심볼릭 링크라 같은 `data/admin`을 본다. 시작 뒤 몇 초간 지난주 낱말 표를 미리 만든다(첫 미리보기 약 4초 → 이후 0.3초)
+   `launchctl bootstrap gui/$(id -u) …plist`. 실행 폴더는 ops 실행마다 `reset --hard`되므로 `scripts/run_ops.sh`가 ops(nightly·weekly) 끝에 성공·실패와 무관하게 `launchctl kickstart -k gui/$(id -u)/com.jiseop.trendsit-admin`(설계 10장 Q7, 서비스가 등록돼 있을 때만, 실패해도 ops 종료 코드 불변, 로그 `data/logs/ops/<날짜>-<job>.log`). `data/`는 심볼릭 링크라 같은 `data/admin`을 본다. 시작 뒤 몇 초간 지난주 낱말 표를 미리 만든다(첫 미리보기 약 4초 → 이후 0.3초)
 7. **로컬 확인**: 표 B
 8. **터널 경로 규칙**: `~/.cloudflared/config.yml`의 trendsit 규칙 **위에**
    ```yaml
@@ -66,7 +66,7 @@ Access 설정이 없고 검증 끄기도 없으면 서버는 **시작을 거부*
 1. Safari로 `https://trendsit.jiseop.com/admin/` → Access 로그인 → 관리 홈의 네 단계 흐름이 보이는지
 2. 기준 설정 → 키워드 하나 끄기 → "지난주 기준 미리보기" 수치 → 저장 → 관리 홈 "적용 대기"에 한 줄 → (다음 nightly 뒤) 사라짐. 확인 뒤 되돌리기
 3. 정렬 기준 − / + 연타·길게 누르기: 화면 확대·글자 선택이 없는지(실기 확인 항목)
-4. 알림: Safari 공유 → 홈 화면에 추가 → 홈 화면 앱에서 `/admin/notify` → "이 기기 등록"(알림 허용) → "이 기기: 등록됨" → "시험 알림 보내기" → 잠금 화면에 "TrendsIT 시험 알림". 홈 화면 앱에 Access 쿠키가 없으면 PC 관리 화면에서 "등록 코드 발급" → 앱에서 `/admin/push/claim/`에 코드 입력
+4. 알림: Safari 공유 → 홈 화면에 추가 → 홈 화면 앱에서 `/admin/notify` → "이 기기 등록"(알림 허용) → "이 기기: 등록됨" → "시험 알림 보내기" → 잠금 화면에 "이번 주 브리핑이 도착했습니다 / from trends:IT / 11월 4주차 · 토픽 17개"(가장 최근 발행 주, 실제 알림과 같은 문구. 관리 화면에 "시험 알림 보냄"). 홈 화면 앱에 Access 쿠키가 없으면 PC 관리 화면에서 "등록 코드 발급" → 앱에서 `/admin/push/claim/`에 코드 입력
 5. 알림 항목 "브리핑 도착" 사용 → 저장(기기가 있어야 켤 수 있음). 월요일 발행 뒤 알림이 오는지
 6. "이 기기 해제" → 등록 안 됨, 시험 알림이 오지 않는지
 

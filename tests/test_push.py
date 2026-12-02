@@ -249,7 +249,7 @@ def test_real_encryption_roundtrip_to_local_endpoint(pdir):
     ep = f"http://127.0.0.1:{srv.server_port}/push/abc"
     pdir.joinpath("push_subscriptions.json").write_text(json.dumps({"subscriptions": [{
         "endpoint": ep, "keys": {"p256dh": send._b64url(p256dh), "auth": send._b64url(auth)}, "label": "t"}]}))
-    data = send.payload("TrendsIT 시험 알림", "알림 수신 확인", "/week/2026-w48/", "test")
+    data = send.payload("이번 주 브리핑이 도착했습니다", "11월 4주차 · 토픽 17개", "/week/2026-w48/", "test")
     res = send.send_all(data, subject="https://trendsit.jiseop.com", ttl=60, urgency="high")
     th.join(5)
     srv.server_close()
@@ -306,8 +306,9 @@ def test_publish_success_sends_week_link(db, tmp_path, sent, capsys):
     assert ops.weekly(db, cfg, now=at(2026, 10, 19, 7), runner=Fake(db), data_dir=tmp_path) == 0
     assert len(sent) == 1
     n = sent[0][0]["notification"]
-    assert n["title"] == "trends:IT" and n["navigate"].endswith("/week/2026-w42/") and sent[0][1] == ON.vapid_subject
-    assert n["body"] == "이번 주 브리핑이 도착했습니다 · 10월 3주차"  # 관리 화면 미리보기·소개와 같은 문구(2026-12-02)
+    # 아이폰은 제목 / "from trends:IT"(iOS가 붙임) / 본문으로 보여서 제목에 워드마크를 또 쓰지 않는다(2026-12-02 실기 확인)
+    assert n["title"] == "이번 주 브리핑이 도착했습니다" and n["navigate"].endswith("/week/2026-w42/") and sent[0][1] == ON.vapid_subject
+    assert n["body"].startswith("10월 3주차")
     assert "알림: 알림 발송 1건" in capsys.readouterr().err
 
 
@@ -344,8 +345,8 @@ def test_nightly_failure_sends_runs_link(db, tmp_path, sent):
     assert ops.nightly(db, cfg, now=at(2026, 10, 14), runner=Fake(db, fail={"collect"}), data_dir=tmp_path) == 1
     assert len(sent) == 1
     n = sent[0][0]["notification"]
-    assert n["title"] == "trends:IT" and n["navigate"].endswith("/runs/")
-    assert n["body"] == "밤 실행 실패 · 10/13 수집"  # 짧은 명사형 + 실패 단계(관리 화면 이름, 2026-12-02)
+    assert n["title"] == "밤 실행 실패" and n["navigate"].endswith("/runs/")
+    assert n["body"] == "10/13 수집 · 수집"  # 수집일 + 실패 단계(관리 화면 이름, 2026-12-02)
 
 
 def test_nightly_ok_sends_nothing_and_failure_hook_error_keeps_status(db, tmp_path, monkeypatch, sent):
@@ -389,7 +390,7 @@ def test_web_admin_page_and_subscribe_flow(app):
     (s,) = j["subscriptions"]
     assert s["label"] == "iPhone" and s["host"] == "web.push.apple.com" and "endpoint" not in s and "keys" not in s
     _, _, t = call(app, "POST", "/admin/push/api/test", {})
-    assert t["sent"] == 1 and app.sent[0]["notification"]["title"] == "TrendsIT 시험 알림"
+    assert t["sent"] == 1 and app.sent[0]["notification"]["title"] == "이번 주 브리핑이 도착했습니다"  # 붙인 서버가 주차를 못 주면 제목만
     assert call(app, "POST", "/admin/push/api/unsubscribe", {"id": s["id"]})[0] == 200
     assert Store().list() == []
 
@@ -462,3 +463,55 @@ def test_site_build_includes_pwa_files(tmp_path):
     texts = {p: p.read_text(encoding="utf-8") for p in pages}
     assert not any("<script src" in t or "serviceWorker" in t or t.count("<script") > 1 for t in texts.values())
     assert not any("<script" in t for p, t in texts.items() if p.relative_to(out).parts[0] in ("runs", "sources", "keywords"))
+
+
+# ---------- 알림 문구: 실제 = 시험(2026-12-02 실기 확인) ----------
+def _brief_db(db, week="2026-W48", shown=3, hidden=1, failed=1, no_page=1):
+    """발행된 주 하나 + 현재판 토픽(보이는 것 shown개, 숨김·작성 실패·페이지 없음은 세지 않음)."""
+    c = db.conn
+    c.execute("INSERT INTO runs(id, kind, started_at, status) VALUES ('r1','weekly','2026-11-30T07:00','ok')")
+    c.execute("INSERT INTO weeks(week, start_day, end_day, status, current_run_id) VALUES (?, '2026-11-23', '2026-11-29', 'published', 'r1')", (week,))
+    rows = [("ok", 0, True)] * shown + [("ok", 1, True)] * hidden + [("failed", 0, True)] * failed + [("ok", 0, False)] * no_page
+    for i, (st, hid, page) in enumerate(rows):
+        c.execute("INSERT INTO topics(run_id, topic_id, week, cluster_ids_json, rank, lead, status, hidden) VALUES ('r1', ?, ?, '[]', ?, 0, ?, ?)",
+                  (f"t{i}", week, i, "failed" if st == "failed" else "checked", hid))
+        if page:
+            c.execute("INSERT INTO topic_pages(run_id, topic_id, round, page_json) VALUES ('r1', ?, 1, '{}')", (f"t{i}",))
+    c.commit()
+
+
+def test_brief_payload_counts_visible_topics(db):
+    _brief_db(db)
+    n = hooks.brief_payload("2026-W48", db.conn)["notification"]
+    assert n["title"] == "이번 주 브리핑이 도착했습니다" and n["body"] == "11월 4주차 · 토픽 3개"
+    assert n["navigate"].endswith("/week/2026-w48/") and "trends:IT" not in n["title"]  # 앱 이름 줄은 iOS가 붙임
+    assert hooks.brief_payload("2026-W48")["notification"]["body"] == "11월 4주차"  # 수를 못 구하면 주차만
+
+
+def test_test_send_matches_real_publish_notification(db, pdir):
+    """시험 알림 = 가장 최근 발행 주의 실제 알림(제목·본문·여는 주소). 시험 표시는 관리 화면 쪽(응답의 title·body)."""
+    _brief_db(db)
+    real = hooks.brief_payload("2026-W48", db.conn)["notification"]
+    pdir.mkdir(parents=True, exist_ok=True)
+    (pdir / send.PUBLIC_FILE).write_text("BPUBKEY\n")
+    Store().add(sub(1))
+    got = []
+    a = web.PushApp(sender=lambda d: (got.append(d), send.Result(sent=1))[1], test_payload=lambda: hooks.latest_brief_payload(db.conn))
+    _, _, j = call(a, "POST", "/admin/push/api/test", {})
+    n = got[0]["notification"]
+    assert (n["title"], n["body"], n["navigate"]) == (real["title"], real["body"], real["navigate"])
+    assert (j["title"], j["body"]) == (real["title"], real["body"]) and j["sent"] == 1
+    a.test_payload = lambda: 1 / 0  # DB를 못 읽어도 시험 발송은 한다(주차 없는 브리핑 알림)
+    call(a, "POST", "/admin/push/api/test", {})
+    assert got[1]["notification"]["title"] == "이번 주 브리핑이 도착했습니다"
+
+
+def test_run_ops_restarts_admin_at_end():
+    """ops 끝에 관리 서버 다시 시작(ADMIN_운영.md): 등록돼 있을 때만, 실패해도 ops 종료 코드 그대로, exec 없이 기다린 뒤."""
+    s = (Path(__file__).resolve().parent.parent / "scripts" / "run_ops.sh").read_text()
+    assert "exec uv run" not in s  # exec면 그 뒤 줄이 돌지 않음
+    assert 'launchctl print "$svc" >/dev/null 2>&1 || return 0' in s
+    assert "launchctl kickstart -k \"$svc\"" in s and "gui/$(id -u)/com.jiseop.trendsit-admin" in s
+    assert "trap 'kill -TERM \"$pid\"" in s  # launchd의 SIGTERM은 ops로
+    tail = s[s.index('uv run python -m trendsit ops "$job" &'):]
+    assert tail.index("restart_admin") < tail.index('exit "$code"')

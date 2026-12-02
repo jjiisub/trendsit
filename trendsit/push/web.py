@@ -8,7 +8,7 @@
   GET  {p}/api/subscriptions 기기 목록(endpoint는 id와 호스트만)
   POST {p}/api/subscribe    {"subscription": PushSubscription.toJSON(), "label": "..."}
   POST {p}/api/unsubscribe  {"id": "..."}
-  POST {p}/api/test         저장된 모든 기기에 시험 알림
+  POST {p}/api/test         저장된 모든 기기에 시험 알림(가장 최근 발행 주의 실제 알림과 같은 제목·본문·주소)
   POST {p}/api/code         일회용 등록 코드 발급(이전 코드 무효)
 - 코드 등록(홈 화면 앱용. Access에서 이 경로만 Bypass해야 쓸 수 있음, 설계 문서 4장)
   GET  {p}/claim/                    코드 입력 화면(홈 화면 앱의 시작 주소)
@@ -195,15 +195,18 @@ def claim_manifest(prefix: str = "/admin/push") -> dict[str, Any]:
 class PushApp:
     def __init__(self, store: Store | None = None, *, key_dir: Path | None = None, prefix: str = "/admin/push",
                  authorize: Callable[[Mapping[str, str]], bool] | None = None, sender: Sender | None = None,
-                 claim_enabled: bool = True, subject: str = send_mod.DEFAULT_SUBJECT):
+                 claim_enabled: bool = True, subject: str = send_mod.DEFAULT_SUBJECT,
+                 test_payload: Callable[[], dict[str, Any] | None] | None = None):
         """authorize: 관리 경로 요청 헤더(소문자 키)를 받아 허용 여부. 붙이는 서버가 Access JWT 검증을 넣는 자리(기본: 모두 허용).
-        sender: 시험 발송 함수(기본 send.send_all). claim_enabled=False면 코드 경로 전부 404."""
+        sender: 시험 발송 함수(기본 send.send_all). claim_enabled=False면 코드 경로 전부 404.
+        test_payload: 시험 알림 내용(붙이는 서버가 DB에서 가장 최근 발행 주의 브리핑 알림을 만듦). 없거나 None이면 주차 없는 브리핑 알림."""
         self.key_dir = Path(key_dir) if key_dir else push_dir()
         self.store = store or Store(self.key_dir)
         self.prefix = prefix.rstrip("/")
         self.authorize = authorize or (lambda h: True)
         self.sender = sender or (lambda data: send_mod.send_all(data, store=self.store, directory=self.key_dir, subject=subject))
         self.claim_enabled = claim_enabled
+        self.test_payload = test_payload
 
     # ---------- 응답 ----------
     @staticmethod
@@ -271,8 +274,19 @@ class PushApp:
             target = next((s["endpoint"] for s in self.store.list() if _sub_id(s["endpoint"]) == data.get("id")), None)
             return self._json(200 if target and self.store.remove(target) else 404, {"ok": bool(target)})
         if rel == "/api/test":
-            res = self.sender(send_mod.payload("TrendsIT 시험 알림", "알림 수신 확인", "/", "test"))
-            return self._json(200, {"sent": res.sent, "removed": res.removed, "failed": res.failed, "line": res.line()})
+            # 시험임은 알림 문구가 아니라 관리 화면에 표시한다(실기에서 실제 알림과 같은 모양을 보려고)
+            try:
+                data = self.test_payload() if self.test_payload else None
+            except Exception:  # noqa: BLE001 - DB를 못 읽어도 시험 발송은 한다
+                data = None
+            if data is None:
+                from .hooks import BRIEF_TITLE
+
+                data = send_mod.payload(BRIEF_TITLE, "", "/", "test")
+            res = self.sender(data)
+            n = data["notification"]
+            return self._json(200, {"sent": res.sent, "removed": res.removed, "failed": res.failed, "line": res.line(),
+                                    "title": n["title"], "body": n["body"]})
         if rel == "/api/code":
             code, exp = self.store.issue_code()
             return self._json(200, {"code": code, "expires": int(exp)})

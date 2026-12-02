@@ -512,7 +512,15 @@ class ViewsApi:
             key = push_send.public_key(self.push_dir)
         except Exception:  # noqa: BLE001 - 키가 없으면 등록 단추만 막힌다
             key = None
-        return self._notify_state() | {"when": self._when(), "vapid_key": key}
+        from ..push import hooks as push_hooks
+
+        try:  # 미리보기 = 시험 알림 = 가장 최근 발행 주의 실제 알림
+            with self._db() as conn:
+                pl = push_hooks.latest_brief_payload(conn) if conn is not None else None
+        except Exception:  # noqa: BLE001 - 미리보기는 기본 문구로
+            pl = None
+        preview = {k: pl["notification"][k] for k in ("title", "body")} if pl else None
+        return self._notify_state() | {"when": self._when(), "vapid_key": key, "preview": preview}
 
     def notify_put(self, body: Any) -> dict[str, Any]:
         b = _obj(body, {"on_publish", "on_nightly_failure"})

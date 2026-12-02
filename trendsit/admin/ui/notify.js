@@ -4,7 +4,8 @@ const { api, esc, $, dot, saveFlow, toast, loadWhen, failed, keepFocus, failMsg 
 const P = '/admin/push';
 let N, subs = [], removed = [], mine = null;   // mine = 이 기기 구독의 id(서버와 같은 sha256 앞 12자)
 try { [N] = await Promise.all([api('notify'), loadWhen()]); } catch (e) { failed(e); return; }
-$('#nt-b').textContent = `${N.when.weeklyLabel} 브리핑`;
+// 미리보기 = 시험 알림 = 실제 발행 알림(가장 최근 발행 주). 아이폰 모양: 제목 / from 앱 이름 / 본문
+if (N.preview) { $('#nt-t').textContent = N.preview.title; $('#nt-b').textContent = N.preview.body; }
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const ios = /iPhone|iPad/.test(navigator.userAgent);
@@ -75,7 +76,8 @@ $('#code').addEventListener('click', async (e) => {
 $('#test').addEventListener('click', async (e) => {
   const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
   try { const j = await api(`${P}/api/test`, { method: 'POST', body: {} });
-    toast(j.sent ? `시험 알림 ${j.sent}대 발송${j.removed ? ` · 만료 ${j.removed}대 정리` : ''}` : `발송 실패${j.removed ? ` · 만료 ${j.removed}대 정리` : ''}`); load(); }
+    toast(j.sent ? `시험 알림 ${j.sent}대 발송${j.removed ? ` · 만료 ${j.removed}대 정리` : ''}` : `발송 실패${j.removed ? ` · 만료 ${j.removed}대 정리` : ''}`);
+    await load(); if (j.sent) $('#test-n').textContent = `시험 알림 보냄 · ${j.sent}대`; }
   catch (err) { toast('발송 실패'); }
   finally { b.disabled = !subs.length; }
 });
