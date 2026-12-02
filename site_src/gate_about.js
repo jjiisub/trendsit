@@ -1,6 +1,6 @@
 // 소개(/about/) 관문(A-1·A-2, 2026-12-01 랜딩 이식). gate.js가 aboutAll(pw.webkit, base, list)로 부르고, 판정은 check_public.judge_about.
 // 재는 것: 시작 화면(장면 0, 큰 로고) → 장면 1 → 5를 입력(밀기·휠·키·다음 화살표)으로 넘기기, ↑로 되돌아가기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
-// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 장면 1~4의 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44), 스크립트 끔, 움직임 줄임.
+// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 단추 = 시작 화면에만 보이는 스크롤 안내 하나(하단 가운데, 누름 영역 44)·장면 1~4는 보이는 단추 0(포커스 때만 보이는 다음 장면), 스크립트 끔, 움직임 줄임.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const phone = (h, o = {}) => ({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true, ...o });
 const desk = (w, h, o = {}) => ({ viewport: { width: w, height: h }, ...o });
@@ -63,13 +63,19 @@ async function deskFlow(wk, base, about) {
   await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면(시작 화면 → 1)
   await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(2300);   // 장면 2 연출 2.1초
   await p.keyboard.press('ArrowDown'); r.key = (await st(p)).cur; await sleep(1600);
-  await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);   // 다음 화살표(하단 가운데)
+  // 장면 1~4의 다음 장면 단추: 평소엔 안 보이고(누를 수도 없음) 키보드 포커스가 가면 보인다 → Enter = 다음 장면
+  r.btnHidden = await p.evaluate(() => { const b = document.querySelector('.nx'), c = getComputedStyle(b); return c.clipPath !== 'none' && c.pointerEvents === 'none'; });
+  await p.focus('.nx'); await sleep(400); r.btnFocus = await p.evaluate(() => { const b = document.querySelector('.nx'), c = getComputedStyle(b), q = b.getBoundingClientRect();
+    return b.matches(':focus-visible') && c.clipPath === 'none' && +c.opacity > .5 && q.width >= 44 && q.height >= 44; });
+  await p.keyboard.press('Enter'); r.btn = (await st(p)).cur; await sleep(1600);
   await p.keyboard.press('Home'); await sleep(1200); r.home = (await st(p)).cur;   // Home = 시작 화면
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowDown');
   await sleep(150); r.keys3Now = (await st(p)).cur; await sleep(3500); r.keys3After = (await st(p)).cur;   // 키는 하나만 줄 세운다: 셋 = 두 장면
   await p.keyboard.press('ArrowUp'); await sleep(900); r.keyUp = (await st(p)).cur;   // 이전 장면 단추가 없으니 ↑가 되돌아가는 길
   await p.keyboard.press('End'); await sleep(2000); await p.mouse.click(640, 400); await p.waitForURL((u) => !u.pathname.endsWith('/about/'), { timeout: 5000 }).catch(() => {}); await sleep(800);
   r.screenClick = await st(p);   // 장면 5의 액자를 누르면 바깥 문서가 목록으로
+  // 시작 화면의 스크롤 안내(보이는 단추)를 마우스로 누르면 장면 1
+  const q = await ctx.newPage(); await q.goto(base + about); await sleep(1200); await q.click('.nx'); r.cue0 = (await st(q)).cur;
   await ctx.close();
   return r;
 }
@@ -86,12 +92,12 @@ async function layout(wk, base, about, list) {
         let els = n === 0 ? [...document.querySelectorAll('.bits .p, .lg')].filter(vis) : n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
         if (n === 2) els.push(...[...document.querySelectorAll('.fx>*')].filter(vis));
         const rs = els.map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.bottom > 0 && q.top < innerHeight);
-        const btns = [...document.querySelectorAll('button')].filter(vis).map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
+        const btns = [...document.querySelectorAll('button')].filter((e) => vis(e) && getComputedStyle(e).clipPath === 'none').map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
         const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = n === 0 ? [] : [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
         const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(0, ...kids.map((q) => q.bottom));
         const big = [...document.querySelectorAll('.sc.on .big')].map((e) => parseFloat(getComputedStyle(e).fontSize)), sub = [...document.querySelectorAll('.sc.on .sub')].map((e) => parseFloat(getComputedStyle(e).fontSize));
         return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top), btns,
-          overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2), big: big[0] || null, sub: sub[0] || null };
+          nbtn: document.querySelectorAll('button').length, overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2), big: big[0] || null, sub: sub[0] || null };
       }, n));
     }
     // 끝 상태(액자가 걷힌 그림)와 목록 첫 화면
@@ -202,12 +208,11 @@ const measureCtl = (p) => p.evaluate(() => {
   const op = (e) => { let o = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };
   const box = (q) => ({ l: q.left, t: q.top, r: q.right, b: q.bottom });
   const inView = (q) => q.r - q.l > 0.5 && q.b - q.t > 0.5 && q.b > 0 && q.t < innerHeight && q.r > 0 && q.l < innerWidth;
-  // 조작: 점 상자, 화살표의 보이는 꺾쇠(11px를 45도 돌린 것 + 까딱 3px), 장면 5는 끝 안내 글자
+  // 조작: 점 상자, 시작 화면은 스크롤 안내의 꺾쇠 셋(돌린 상자 그대로), 장면 5는 끝 안내 글자
   const ctl = [];
   if (n < 5) {
     const d = document.querySelector('.dots'); if (op(d) > .15) ctl.push({ k: '점', ...box(d.getBoundingClientRect()) });
-    const nx = document.querySelector('.nx').getBoundingClientRect(), cx = (nx.left + nx.right) / 2, cy = (nx.top + nx.bottom) / 2 - 3;
-    ctl.push({ k: '화살표', l: cx - 8, r: cx + 8, t: cy - 8, b: cy + 9 });
+    for (const i of document.querySelectorAll('.nx .chv i')) if (op(i) > .1 && getComputedStyle(document.querySelector('.nx')).clipPath === 'none') ctl.push({ k: '스크롤 안내', ...box(i.getBoundingClientRect()) });
   } else { const g = document.querySelector('.go5'), rg = document.createRange(); rg.selectNodeContents(g); for (const q of rg.getClientRects()) ctl.push({ k: '끝 안내', ...box(q) }); }
   // 글: 지금 장면의 글자 줄(Range의 줄 상자)
   const txt = [];

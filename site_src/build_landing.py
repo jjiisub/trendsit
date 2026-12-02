@@ -190,7 +190,7 @@ def body_html(date="12월 7일 월요일"):
             '<span class="nt-t"><b>trends:IT</b><span>이번 주 브리핑이 도착했습니다</span></span></div></div></div>\n'
             f'<main class="doc">\n{secs}</main>\n'
             '<nav class="ctl" aria-label="소개 장면"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
-            '<button class="nx" type="button"><span class="vh">다음 장면</span></button></nav>\n'
+            '<button class="nx" type="button"><span class="vh">다음 장면</span><span class="chv" aria-hidden="true"><i></i><i></i><i></i></span></button></nav>\n'
             f'<a class="go5" href="{LIST}">한 번 더 올리면 이 목록으로 들어갑니다</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
 
 

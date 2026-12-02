@@ -18,8 +18,8 @@
   --pad:20px; --hd:56px; --m:1;
   /* 반경 단계: tokens.css와 같은 값(2026-12-02). 누를 것은 --r-1, 점은 원, 선·포커스는 4px 이하. 기기 그림(폰·알림)·종이 조각은 그림 그대로 */
   --r-0:6px; --r-1:10px; --r-2:14px; --r-3:20px;
-  /* 조작 줄(진행 점 + 다음 화살표) 윗변과 무대 아래 한계: 무대 그림은 이 한계 위에서 끝난다(2026-12-02) */
-  --ct:calc(100svh - 62px - env(safe-area-inset-bottom)); --sb:calc(var(--ct) - 16px);
+  /* 진행 점 줄 윗변과 무대 아래 한계: 무대 그림은 이 한계 위에서 끝난다(2026-12-02). 장면 1~4는 점만 있어 화살표 자리만큼 아래로(12/2 fix-about) */
+  --ct:calc(100svh - 36px - env(safe-area-inset-bottom)); --sb:calc(var(--ct) - 16px);
   /* 무대 좌표(좁은 화면). 막대 높이, 틈 가운데, 묶음 위·아래 끝, 묶음 폭 */
   --bar-y:56svh; --gx:50vw; --kw:84px; --kh:30px;
   --bt:max(272px,38svh); --bb:calc(100svh - 92px); --pitch:calc((var(--bb) - var(--bt)) / 10); --cx:19vw; --cw:62vw;
@@ -116,20 +116,27 @@ h1:focus,h2:focus{outline:none}
 .scr-in iframe{pointer-events:none}
 .js .s5{color:var(--on-dark)}
 
-/* 조작줄: 하단 가운데에 진행 점 넷(글자 없음) + 다음 장면 아래 화살표 하나. 모든 폭에서 같은 자리·같은 뜻.
+/* 조작(2026-12-02 fix-about): 시작 화면에만 "스크롤 안내"(아래 꺾쇠 셋이 세로로 쌓여 위에서 아래로 차례로 밝아짐, 누르면 다음 장면),
+   장면 1~4는 하단 가운데 진행 점 넷만(표시일 뿐 누르는 것 아님). 장면 1~4의 다음 장면 단추는 화면에 보이지 않고 키보드 포커스가 가면 보인다(스크린리더·스위치용).
    이전 = 위로 밀기·휠·↑·PageUp, 처음 = 워드마크. 장면 이름·번호는 화면에 쓰지 않고 #live로 읽어 준다 */
-.js .ctl{display:flex;flex-direction:column;align-items:center;position:fixed;left:50%;translate:-50% 0;z-index:7;top:var(--ct);height:56px;
-  padding-top:2px;transition:opacity .35s var(--ease),visibility 0s}
-.dots{display:flex;gap:7px;height:5px}
+.js .ctl{display:flex;justify-content:center;position:fixed;left:0;right:0;z-index:7;top:var(--ct);pointer-events:none;transition:opacity .35s var(--ease),visibility 0s}  /* 변형 없음: 안의 단추가 화면 기준 fixed */
+.dots{display:flex;gap:7px;height:5px;padding-top:2px;box-sizing:content-box}
 .dots i{width:5px;height:5px;border-radius:50%;background:rgb(238 232 218 / .24);transition:background-color .4s}
 .js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l)}
-/* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨고 다음 화살표만 남는다(뜻은 같음: 아래로 = 다음) */
+/* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨는다(넘기기는 밀기·휠·키 그대로) */
 @media (max-height:459px){.js .dots{visibility:hidden}}
-/* 누를 영역 44, 보이는 것은 작은 꺾쇠 */
-.nx{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-top:3px;border-radius:50%;color:var(--on-dark);opacity:.8;transition:opacity .2s}
-.nx::before{content:"";width:11px;height:11px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -3px}
+/* 스크롤 안내: 누를 영역 44, 보이는 것은 꺾쇠 셋(세로 7px 간격). 자리는 옛 다음 화살표의 가운데와 같은 높이 */
+.nx{position:fixed;left:50%;translate:-50% 0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-1);color:var(--on-dark);
+  pointer-events:auto;transition:opacity .3s var(--ease)}
+.chv{display:flex;flex-direction:column;align-items:center;gap:0}
+.chv i{display:block;width:10px;height:10px;margin-top:-2px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;opacity:.55}
+.chv i:first-child{margin-top:-6px}
 .nx:active{opacity:.5}
-@media (hover:hover){.nx:hover{opacity:1}.skip:hover{color:var(--on-dark)}}
+/* 장면 1~4(와 5): 보이지 않음(누를 수도 없음), 포커스가 가면 시작 화면과 같은 자리에 어두운 바탕으로 보인다(점을 잠깐 덮음 — 글과 겹치지 않게) */
+.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:none}
+.js:not([data-n="0"]) .nx:focus-visible{background:rgb(31 33 25 / .94)}
+@media (hover:hover){.skip:hover{color:var(--on-dark)}}
+@media (min-width:900px){.nx{bottom:30px}}
 
 /* 마지막: 폰 화면이 가득 찬 뒤 — 한 번 더 올리면 목록 문서로 */
 .js .go5{display:flex;align-items:center;gap:8px;position:fixed;left:50%;translate:-50% 0;z-index:9;top:calc(100svh - 64px - env(safe-area-inset-bottom));min-height:44px;padding:0 20px;
@@ -265,9 +272,11 @@ h1:focus,h2:focus{outline:none}
   .js:is([data-s="4"],[data-s="4p"]) .nt{animation:breathe 4.2s ease-in-out 1.6s infinite}
   @keyframes pulse{0%{opacity:.55;scale:1}70%,100%{opacity:0;scale:3}}
   @keyframes breathe{0%,100%{translate:0 0}50%{translate:0 -1.5%}}
-  /* 0(시작 화면): 다음 화살표가 처음에 두 번만 아주 느리게 까딱(그 뒤 멈춤) */
-  .js[data-n="0"] .nx::before{animation:dip 3.2s ease-in-out 2.2s 2}
-  @keyframes dip{0%,100%{translate:0 -3px}50%{translate:0 0}}
+  /* 0(시작 화면): 꺾쇠 셋이 위에서 아래로 차례로 밝아진다(흘러내림, 한 주기 1.8초). 움직임 줄임이면 가만히 */
+  .js[data-n="0"] .chv i{animation:chv 1.8s ease-in-out infinite}
+  .js[data-n="0"] .chv i:nth-child(2){animation-delay:.2s}
+  .js[data-n="0"] .chv i:nth-child(3){animation-delay:.4s}
+  @keyframes chv{0%,60%,100%{opacity:.25}25%{opacity:.95}}
   /* 5: 올리라는 표시가 살짝 */
   .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
   @keyframes nudge{0%,60%,100%{translate:0 2px}30%{translate:0 -2px}}
@@ -294,7 +303,7 @@ h1:focus,h2:focus{outline:none}
   .bar.l{left:46vw;width:calc(var(--gx) - 46vw - 6vw)}
   .bar.r{left:calc(var(--gx) + 6vw);width:calc(100vw - var(--gx) - 6vw)}
   .bar-k{left:46vw;font-size:16px}
-  :root{--ct:calc(100svh - 84px)}
+  :root{--ct:calc(100svh - 52px)}
   .js .go5{top:calc(100svh - 84px)}
 }
 
