@@ -461,7 +461,7 @@ def test_a4_weeks_table_and_week_list(fx_site):
     d = page_dom(fx_site, "runs")
     assert not (fx_site / "runs/weeks").exists()
     heads = [e["text"] for e in d.find("th") if e["chain"] and e["chain"][-1][0] == "tr"][:5]
-    assert heads[:5] == ["주차", "기간", "매일 분석", "주간 브리핑", "발행"]  # B1 표시 이름
+    assert heads[:5] == ["주차", "기간", "밤 실행", "주간 발행", "발행"]  # B1 표시 이름(2026-12-02 관리 화면 낱말로: 매일 분석→밤 실행, 주간 브리핑→주간 발행)
     rows = d.find("tr")
     assert len(rows) - 1 == len(data["run_weeks"]) and "10.12 07:10" in (fx_site / "runs/index.html").read_text(encoding="utf-8")
     assert [e["href"] for e in d.find("a") if e["href"] and e["href"].startswith("/admin/runs/") and e["href"] != "/admin/runs/"] == [f'/admin/runs/{w["week"]}/' for w in data["run_weeks"]]
@@ -475,7 +475,7 @@ def test_a4_weeks_table_and_week_list(fx_site):
     assert len(wk.find("tr", "tr-sub")) == sum(r["sub"] for r in runs) == 2
     assert len(wk.find("span", "cur")) == 1
     text = (fx_site / "runs/2026-w41/index.html").read_text(encoding="utf-8")
-    assert "수동 단계</span></td>" in text and 'href="/admin/runs/2026-w41/steps' not in text
+    assert "수동 실행</span></td>" in text and 'href="/admin/runs/2026-w41/steps' not in text
     assert 'href="/admin/runs/2026-w40/"' in text and 'href="/admin/runs/2026-w42/"' in text  # 이전·다음 주
     # 결과 열은 이름 붙은 글(A25, 범례 없음)
     assert "묶음 143 <span class=\"sep\">→</span> 후보 20" in text and "토픽 1 / 단계 6" in text and "/ 실패 단계 1" in text and "rt-legend" not in text

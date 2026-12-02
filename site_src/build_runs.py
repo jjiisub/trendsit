@@ -8,10 +8,10 @@ WEEKDAY = "월화수목금토일"
 ARR = ' <span class="sep">→</span> '
 
 # ---------------------------------------------------------------- 표시 이름(B1): 내부 이름 → 화면 이름. 사전에 없으면 원래 이름
-KIND = {"weekly": "주간 브리핑", "nightly": "매일 분석", "steps": "수동 단계", "publish": "발행"}
+KIND = {"weekly": "주간 발행", "nightly": "밤 실행", "steps": "수동 실행", "publish": "발행"}   # 관리 화면 낱말(DESIGN 4.6, runs.js)과 같게(2026-12-02)
 STAGE = {"cluster": "묶기", "select": "선별", "write": "작성", "review": "검수"}
 STEP = {"evidence": "근거 모으기", "normalize": "표기 통일", "cluster + decide": "묶기 + 같은 사건 판정", "editor_select": "편집장 선별",
-        "writer ⇄ critic": "작성 ⇄ 검수", "weekly 끝": "주간 브리핑 끝", "collect": "수집", "filter": "관련성 거르기", "summarize": "요약 카드",
+        "writer ⇄ critic": "작성 ⇄ 검수", "weekly 끝": "주간 발행 끝", "collect": "수집", "filter": "관련성 거르기", "summarize": "요약 카드",
         "plan": "분석 계획", "deep_text": "글 깊이 읽기", "video": "영상 분석", "repo_analyze": "레포 분석", "export + build": "사이트 다시 만들기"}
 ROLE = {"decide": "같은 사건 판정", "editor_select": "편집장 선별", "writer": "작성", "critic": "검수", "writer_revise": "고쳐 쓰기", "code": "코드 검사",
         "item_card": "요약 카드", "editor_plan": "분석 계획", "text_analyst": "글 분석", "video_analyst": "영상 분석", "repo_analyst": "레포 분석"}
@@ -22,7 +22,7 @@ KEYS = {"clusters": "묶음", "multi_channel": "두 채널 이상", "decide_call
         "filter_status": "거르기 결과", "filter_reason": "거른 이유", "attention": "확인 필요", "cost_usd": "비용", "tokens_in": "입력 토큰",
         "tokens_out": "출력 토큰", "log": "기록"}
 STEP_KEYS = {"cluster + decide": {"candidates": "토픽이 될 수 있는 묶음"}, "normalize": {"candidates": "별칭 후보"}}
-SECONDS = ("evidence", "cluster", "select", "write_review", "total")  # 주간 브리핑 끝의 단계별 걸린 초
+SECONDS = ("evidence", "cluster", "select", "write_review", "total")  # 주간 발행 끝의 단계별 걸린 초
 CELL = {"select": "선정", "drop": "제외", "thin": "근거 부족", "low_relevance": "관련성 낮음", "duplicate": "중복", "other": "기타",
         "checked": "확인 필요 표시", "passed": "통과", "failed": "실패", "stopped": "중단"}
 HEADS = {"a": "글 A", "b": "글 B"}
@@ -30,7 +30,7 @@ ORIGIN = {"code": "코드 검사", "critic": "검수자", "critic_fail": "검수
           "scrub": "근거 id 정리", "term": "표기 확인", "legacy": "사유 기록 없음(옛 형식)"}
 STATUS_EXTRA = {"published": "발행됨", "stale": "끝 기록 없음"}
 ALERT = ("partial", "failed", "stopped", "stale")
-WORDS = ((r"\d{4}-W\d{2} weekly 끝", "주간 브리핑 끝"), (r"\battention (\d+)", r"확인 필요 \1"), (r"exit≠0 (\d+)", r"실패 단계 \1"),
+WORDS = ((r"\d{4}-W\d{2} weekly 끝", "주간 발행 끝"), (r"\battention (\d+)", r"확인 필요 \1"), (r"exit≠0 (\d+)", r"실패 단계 \1"),
          (r"\bexit 0\b", "종료 코드 0"), (r"\bexit (\d+)", r"종료 코드 \1 (실패)"), (r"\bitem_card\b", "요약 카드"), (r"\btext_queue\b", "글"),
          (r"\bvideo_queue\b", "영상"), (r"\brepo_queue\b", "레포"), (r"\bnew (\d+)", r"새 글 \1"), (r"\bsources (\d+)", r"소스 \1"),
          (r"\bfailed (\d+)", r"실패 \1"), (r"\bkeep (\d+)", r"통과 \1"), (r"\bdrop (\d+)", r"제외 \1"), (r"\btopics (\d+)", r"토픽 \1"),
@@ -140,8 +140,8 @@ def render_weeks(b):
         weekly = str(w["total"]) + (f' <span class="dim">({extra})</span>' if extra else "")
         rows.append([f'<a href="/admin/runs/{rw["week"]}/">{b.esc(rw["label"])}</a>', f'<span class="nb">{b.esc(rw["range"])}</span>', f'{rw["nightly_days"]}/7', weekly,
                      f'<span class="nb">{b.mdhm(rw["published_at"])}</span>' if rw["published_at"] else "-"])
-    return ops_page(b, "실행 기록", "runs", "/admin/runs/", "매일 02:00 매일 분석, 월요일 07:00 주간 브리핑. 주차마다 날짜별 실행",
-                    table(b, ["주차", "기간", "매일 분석", "주간 브리핑", "발행"], rows, nums=(2,)))
+    return ops_page(b, "실행 기록", "runs", "/admin/runs/", "매일 02:00 밤 실행, 월요일 07:00 주간 발행. 주차마다 날짜별 실행",
+                    table(b, ["주차", "기간", KIND["nightly"], KIND["weekly"], "발행"], rows, nums=(2,)))
 
 
 # ---------------------------------------------------------------- /admin/runs/<주>/
@@ -217,7 +217,7 @@ def render_week(b, rw, idx):
     if idx:
         nav.append(f'<a href="/admin/runs/{rws[idx - 1]["week"]}/">{b.esc(rws[idx - 1]["label"])} →</a>')
     total = sum(r["cost_usd"] or 0 for r in runs)
-    meta = b.SEP.join([f'<span class="nb">{b.esc(rw["range"])}</span>', f'매일 분석 {rw["nightly_days"]}/7', f"이 주 비용 합계 {cost_text(total)}"])
+    meta = b.SEP.join([f'<span class="nb">{b.esc(rw["range"])}</span>', f'{KIND["nightly"]} {rw["nightly_days"]}/7', f"이 주 비용 합계 {cost_text(total)}"])
     inner = (f'<div class="ph"><p class="meta crumb"><a href="/admin/runs/">실행 기록</a>{b.SEP}{b.esc(rw["label"])}</p><h1>{b.esc(rw["label"])}</h1><p class="meta">{meta}</p></div>'
              f'<div class="rt-wrap"><table class="rt v1">{head}<tbody>{body}</tbody></table></div>'
              + (f'<nav class="wk-nav" aria-label="주 이동">{"".join(nav)}</nav>' if nav else ""))
@@ -347,7 +347,7 @@ def step_html(b, s):
 
 
 def run_title(b, r, rw):
-    """h1(U3-F-12): 매일 분석 11.29분 / 주간 브리핑 11월 4주차 / 토픽 다시 쓰기: 제목. 주차 표기는 '11월 4주차' 하나로."""
+    """h1(U3-F-12): 밤 실행 11.29분 / 주간 발행 11월 4주차 / 토픽 다시 쓰기: 제목. 주차 표기는 '11월 4주차' 하나로."""
     if r["kind"] == "nightly":
         return f'{KIND["nightly"]} {b.esc(r["label"].removeprefix("nightly "))}분'
     if r["topic_id"]:
