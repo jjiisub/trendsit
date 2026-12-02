@@ -74,7 +74,7 @@ h1:focus,h2:focus{outline:none}
 .stage{position:absolute;left:0;top:0;width:100%;height:100vh;height:100svh;overflow:hidden;z-index:1;pointer-events:none}
 .bits{position:absolute;inset:0}
 .p{position:absolute;left:0;top:0;width:calc(var(--w) * var(--m));height:calc(var(--h) * var(--m));
-  translate:calc(var(--x) * 1vw) calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5);rotate:var(--r);
+  translate:calc(var(--x) * 1vw) calc(60px + (var(--y) - 8.5) * (100svh - 430px) / 47.5);rotate:var(--r);
   transition-property:translate,rotate,scale,opacity,width,height;transition-duration:var(--td,.9s);transition-delay:var(--tl,0s);transition-timing-function:var(--te,var(--ease))}
 .p>b{display:block;width:100%;height:100%;border-radius:5px;background:var(--pc,var(--pp-1));box-shadow:var(--sh-dark);position:relative;overflow:hidden;
   transition:opacity .6s var(--ease),background-color .6s var(--ease),border-radius .6s var(--ease)}
@@ -443,10 +443,10 @@ h1:focus,h2:focus{outline:none}
   --F0:max(300px,42svh);--F1:calc(var(--py) - 92px);--fo1:24vw;--fo2:9vw;
   --B:max(330px,45svh);--L:calc(var(--py) - 104px);--bl0:4vw;--bl1:96vw}
 .p.k{width:64px !important;height:42px !important;--s1:var(--s1n);
-  --p1x:calc(var(--x) * 1vw + var(--w0) / 2 - 32px);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5 + var(--h0) / 2 - 21px);
+  --p1x:calc(var(--x) * 1vw + var(--w0) / 2 - 32px);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 430px) / 47.5 + var(--h0) / 2 - 21px);
   --pkx:calc(var(--gx) - 32px + var(--j) * .25);--pky:calc(var(--py) - 21px - var(--i) * 3px);
   translate:var(--p1x) var(--p1y);scale:var(--s1)}
-.p.o{--p1x:calc(var(--x) * 1vw);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5)}
+.p.o{--p1x:calc(var(--x) * 1vw);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 430px) / 47.5)}
 /* 안의 표시: 상자가 고정이니 기본 규칙 그대로(H4의 장면 3용 덮어쓰기를 되돌림) */
 .js.js[data-v="x"] .p.k:not(.v)>b::before{left:12%;right:16%;top:22%;height:9%;min-height:3px;width:auto;border:0;border-radius:2px;opacity:1;background:rgb(70 62 46 / .32);
   box-shadow:0 calc(var(--h) * .2) 0 rgb(70 62 46 / .22),0 calc(var(--h) * .4) 0 rgb(70 62 46 / .18)}
@@ -631,6 +631,14 @@ html:not(.js) .stage{top:100vh;top:100lvh}
 .js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:var(--td0,.8s);--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
 .js.meas .p{transition:none !important}
 .js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) var(--tx1,1.2s),translate .7s var(--ease) calc(var(--tx1,1.2s) - .05s)}
+/* 좁은 화면 1 → 2(12/2 fix-about2, "'내 기준으로' 글과 조각이 겹침"): 장면 1 조각이 화면 위쪽(= 장면 2 글 자리)에서 출발해 0.8초쯤에야 글 자리를 비운다 → 장면 2 글은 그 뒤에 올라온다.
+   나가는 글은 빨리(0.14초) 지워 지나가는 조각과 겹치지 않게, 2 → 1 되감기는 장면 2 글을 바로 지우고, 돌아오는 조각이 지나간 뒤(0.66초) 장면 1 글 */
+@media (max-width:899px){
+  .js.step[data-from="1"][data-n="2"][data-dir] .s2.on .tx{transition:opacity .5s var(--ease) .88s,translate .7s var(--ease) .84s}
+  .js.step[data-from="2"][data-n="1"][data-dir] .s1.on .tx{transition:opacity .5s var(--ease) .66s,translate .7s var(--ease) .62s}
+  .js.step[data-from="2"][data-n="1"] .s2 .tx,.js.step[data-from="1"][data-n="2"] .s1 .tx{transition:opacity .03s,translate .5s var(--ease)}
+}
+.js.step .sc:not(.on) .tx{transition:opacity .14s,translate .5s var(--ease)}
 /* 고른 톱니(2026-12-02 비교 1~6 중 1): 네모난 이 8개 + 가운데 구멍, 점 지름의 1.6배, 위아래가 반대로, 한 바퀴 20초.
    두 톱니는 떨어져 있다(점 사이가 지름의 2.8배라 맞물리려면 3배 넘게 키워야 해 글자 사이가 벌어짐) */
 .gw{display:block;position:absolute;inset:0}

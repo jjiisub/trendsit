@@ -196,7 +196,7 @@ async function aboutMotion(wk, base, about) {
       const set = (t) => window.__A.forEach((a) => { a.pause(); a.currentTime = t; });
       const op = (e) => (getComputedStyle(e).visibility === 'hidden' ? 0 : +getComputedStyle(e).opacity);
       const lg = document.querySelector('.lg'), wm = document.querySelector('.wm');
-      set(end - 20); const wPre = op(wm); set(end); const g1 = gl(lg), w = gl(wm); set(end + 40); const fin = [op(lg), op(wm)];   // finish()로 끝내고 읽으면 WebKit이 가끔 옛 값을 돌려줘(12/2) 시간축으로 읽는다
+      set(end - 20); const wPre = op(wm); set(end); const g1 = gl(lg), w = gl(wm); const fin = null;   // 끝 상태(로고 숨김·워드마크 보임) 읽기는 WebKit에서 멈춘 전환을 끝낸 뒤 가끔 옛 값을 돌려줘(12/2) 판정에서 뺌 — 끝 화면은 A-1·A-2가 본다
       const fw = (root) => [...root.querySelectorAll('span:not(.gw), i, b')].map((e) => getComputedStyle(e).fontWeight).join();
       const mx = (u, v) => +Math.max(...u.map((x, k) => Math.abs(x - v[k]))).toFixed(2);
       return { n: A.length, box: mx(g1, w), wt: fw(lg) === fw(wm), wPre, fin }; });
@@ -204,8 +204,26 @@ async function aboutMotion(wk, base, about) {
     // ⑧(12/2 fix-about2): 아주 넓은 화면(1600 초과)은 가운데 1600px 안 — 머리 워드마크 왼쪽 = (폭 - 1600) / 2 + 88, 장면 1 글 왼쪽도 같은 자리(1px 안)
     if (W > 1600) { r.wide = await p.evaluate(() => ({ wm: document.querySelector('.wm').getBoundingClientRect().left, tx: document.querySelector('#s1 .tx').getBoundingClientRect().left, W: innerWidth }));
       const want = (r.wide.W - 1600) / 2 + 88; if (Math.abs(r.wide.wm - want) > 1 || Math.abs(r.wide.tx - want) > 1) r.bad.push(`넓은 화면 가운데 1600 ${JSON.stringify(r.wide)} 기대 ${want}`); }
-    if (!r.logo.n || r.logo.box > .5 || !r.logo.wt || r.logo.wPre > 0 || r.logo.fin[0] || r.logo.fin[1] < 1) r.bad.push(`로고 → 워드마크 도착 ${JSON.stringify(r.logo)}`);
+    if (!r.logo.n || r.logo.box > .5 || !r.logo.wt || r.logo.wPre > 0) r.bad.push(`로고 → 워드마크 도착 ${JSON.stringify(r.logo)}`);
     await sleep(1400);
+    // ⑨(12/2 fix-about2, "'내 기준으로' 글과 조각이 겹침"): 좁은 화면 1 → 2와 2 → 1 — 40ms마다 보이는 장면 글(줄 상자)과 조각 상자 겹침 0
+    if (!touch || W >= 900) {} else { r.txOv = [];
+      for (const n of [2, 1]) {
+        await p.evaluate((n) => { window.__B = new Set(document.getAnimations()); window.__h.show(n); window.__A = document.getAnimations().filter((a) => !window.__B.has(a)); window.__A.forEach((a) => a.pause()); }, n);
+        const end = await p.evaluate(() => Math.max(0, ...window.__A.map((a) => { const e = a.effect.getComputedTiming().endTime; return Number.isFinite(e) ? e : 0; })));
+        for (let t = 0; t <= end; t += 40) {
+          const o = await p.evaluate((t) => { window.__A.forEach((a) => { a.currentTime = t; });
+            const op = (e) => { let v = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; v *= +c.opacity; } return v; };
+            const T = []; for (const tx of document.querySelectorAll('.sc .tx')) { if (op(tx) < .05) continue; const w = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) { if (!x.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(x); T.push(...rg.getClientRects()); } }
+            const P = [...document.querySelectorAll('.bits .p>b, .flow .fl>b')].filter((e) => op(e) > .05).map((e) => e.getBoundingClientRect());
+            let w = 0; for (const l of T) for (const q of P) { const ox = Math.min(l.right, q.right) - Math.max(l.left, q.left), oy = Math.min(l.bottom, q.bottom) - Math.max(l.top, q.top); if (ox > 0 && oy > 0) w = Math.max(w, Math.min(ox, oy)); }
+            return w; }, t);
+          if (o) r.txOv.push(`${n === 2 ? '1→2' : '2→1'} ${t}ms ${o.toFixed(1)}px`);
+        }
+        await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } })); await sleep(2600);
+      }
+      if (r.txOv.length) r.bad.push(`장면 글·조각 겹침 ${r.txOv.length}걸음: ${r.txOv.slice(0, 3).join(', ')}`);
+    }
     // ① ③ 장면 2
     await p.evaluate(() => window.__h.show(2)); await sleep(3600);
     const rest = await p.evaluate(() => [...document.querySelectorAll('.p.k')].map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top]; }));

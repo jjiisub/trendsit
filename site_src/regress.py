@@ -59,6 +59,7 @@ ITEMS = [
     ("R25", "시작 화면 → 장면 1: 로고가 마지막 조각보다 늦게 도착(조각 길이를 로고에 맞추지 않음)", [("landing.js", "const td = Math.min(1300, Math.max(700, T - Math.max(...D)));", "const td = 800;")], "aboutmotion", ("A-3",), []),
     ("R26", "시작 화면 로고가 워드마크와 0.8px 어긋난 자리에 도착해 바꿔 낄 때 덜컥(모의 회귀)", [("landing.js", "lgdx: wq.left + wq.width / 2 - lg.offsetWidth / 2,", "lgdx: wq.left + wq.width / 2 - lg.offsetWidth / 2 + .8,")], "aboutmotion", ("A-3",), []),
     ("R28", "아주 넓은 화면에서 글은 왼쪽 끝·그림은 오른쪽으로 벌어짐(가운데 1600 상한을 뺌)", [("landing.css", ":root{--v:min(1vw,16px);--o:max(0px,calc(50vw - 800px))}", ":root{--v:1vw;--o:0px}")], "aboutmotion", ("A-3",), []),
+    ("R29", "좁은 화면 1 → 2에서 올라오는 장면 2 글('내 기준으로')이 아직 위쪽에 있는 조각과 겹침(글을 조각이 비운 뒤로 미룸을 뺌)", [("landing.css", ".s2.on .tx{transition:opacity .5s var(--ease) .88s,translate .7s var(--ease) .84s}", ".s2.on .tx{transition:opacity .5s var(--ease) .34s,translate .7s var(--ease) .3s}")], "aboutmotion", ("A-3",), []),
     ("R22", "장면 1~4에도 아래 화살표가 계속 보임(숨김 규칙 뺌)", [("landing.css", '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:none}', "")], "about", ("A-1", "A-2"), []),
 ]
 
