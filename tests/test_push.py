@@ -306,7 +306,8 @@ def test_publish_success_sends_week_link(db, tmp_path, sent, capsys):
     assert ops.weekly(db, cfg, now=at(2026, 10, 19, 7), runner=Fake(db), data_dir=tmp_path) == 0
     assert len(sent) == 1
     n = sent[0][0]["notification"]
-    assert n["title"] == "TrendsIT 2026-W42" and n["navigate"].endswith("/week/2026-w42/") and sent[0][1] == ON.vapid_subject
+    assert n["title"] == "trends:IT" and n["navigate"].endswith("/week/2026-w42/") and sent[0][1] == ON.vapid_subject
+    assert n["body"] == "이번 주 브리핑이 도착했습니다 · 10월 3주차"  # 관리 화면 미리보기·소개와 같은 문구(2026-12-02)
     assert "알림: 알림 발송 1건" in capsys.readouterr().err
 
 
@@ -343,8 +344,8 @@ def test_nightly_failure_sends_runs_link(db, tmp_path, sent):
     assert ops.nightly(db, cfg, now=at(2026, 10, 14), runner=Fake(db, fail={"collect"}), data_dir=tmp_path) == 1
     assert len(sent) == 1
     n = sent[0][0]["notification"]
-    assert n["title"] == "TrendsIT 밤 실행 실패" and n["navigate"].endswith("/runs/") and "collect" in n["body"]
-    assert "2026-10-13" in n["body"]
+    assert n["title"] == "trends:IT" and n["navigate"].endswith("/runs/")
+    assert n["body"] == "밤 실행 실패 · 10/13 수집"  # 짧은 명사형 + 실패 단계(관리 화면 이름, 2026-12-02)
 
 
 def test_nightly_ok_sends_nothing_and_failure_hook_error_keeps_status(db, tmp_path, monkeypatch, sent):

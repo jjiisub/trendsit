@@ -162,7 +162,7 @@ def register_html(mode: str, public_key: str, prefix: str = "/admin/push") -> st
         head_extra = ""
         body = (
             "<h1>알림 기기 관리</h1>"
-            '<p class="muted">새 주간 브리핑 발행, 밤 실행 실패 때 알림</p>'
+            '<p class="muted">브리핑 도착, 밤 실행 실패 때 알림</p>'
             '<p><input id="label" placeholder="기기 이름(예: Mac Safari)" maxlength="40"></p>'
             '<p><button id="sub" class="primary">이 기기 등록</button> <button id="test">시험 발송</button></p>'
             '<p id="msg" role="status"></p>'

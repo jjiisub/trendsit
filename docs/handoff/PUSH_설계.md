@@ -36,14 +36,14 @@
 페이로드는 Declarative Web Push 형식이다. iOS 18.4 이상에서는 서비스워커가 실패해도 이 JSON만으로 알림이 뜨고, `sw.js`도 같은 JSON을 읽는다. 평평한 `{title, body, url}`도 받는다.
 
 ```json
-{"web_push": 8030, "notification": {"title": "TrendsIT 2026-W48", "body": "새 주간 브리핑 발행",
+{"web_push": 8030, "notification": {"title": "trends:IT", "body": "이번 주 브리핑이 도착했습니다 · 11월 4주차",
  "navigate": "https://trendsit.jiseop.com/week/2026-w48/", "tag": "week-2026-W48"}}
 ```
 
 | 때 | 제목 | 본문 | 누르면 |
 |---|---|---|---|
-| weekly publish 성공 | `TrendsIT <주>` | 새 주간 브리핑 발행 | `/week/<주 소문자>/` |
-| nightly partial·failed | TrendsIT 밤 실행 실패 | `<날> 실패 단계 n개: collect, …` | `/runs/` |
+| weekly publish 성공 | trends:IT | 이번 주 브리핑이 도착했습니다 · `<주차 이름>`(예: 11월 4주차) | `/week/<주 소문자>/` |
+| nightly partial·failed | trends:IT | 밤 실행 실패 · `<월/일> <실패 단계 이름>`(예: 12/2 수집, 요약) | `/admin/runs/` |
 | 시험 | TrendsIT 시험 알림 | 알림 수신 확인 | `/` |
 
 헤더는 TTL 86400, Urgency normal, aes128gcm이다. 페이로드가 3000바이트를 넘으면 보내지 않는다(애플 상한 4KB).

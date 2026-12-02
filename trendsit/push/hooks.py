@@ -26,11 +26,19 @@ def _fire(enabled: bool, subject: str, data: dict[str, Any]) -> None:
         print(f"알림 실패(무시): {type(e).__name__}: {e}"[:300].replace("\n", " "), file=sys.stderr)
 
 
+# 알림 문구(2026-12-02): 관리 화면 알림 미리보기·소개 장면과 같게. 제목은 워드마크, 본문은 짧은 명사형
+TITLE = "trends:IT"
+STEP = {"collect": "수집", "filter": "필터", "summarize": "요약", "plan": "계획", "deep_text": "본문 분석", "video": "영상",
+        "repo_analyze": "레포 분석", "weekly": "주간 발행"}  # 관리 화면 실행 기록(runs.js NAME)과 같은 이름
+
+
 def published(cfg: Any, week: str) -> None:
     """weekly publish 성공 직후. 알림을 누르면 그 주차 페이지."""
     try:
+        from ..brief.evidence import week_label  # 사이트와 같은 주차 이름('11월 4주차')
+
         p = cfg.push
-        data = _send_mod.payload(f"TrendsIT {week}", "새 주간 브리핑 발행", f"/week/{week.lower()}/", f"week-{week}")  # 주차 경로는 export.week_id(소문자)
+        data = _send_mod.payload(TITLE, f"이번 주 브리핑이 도착했습니다 · {week_label(week)[0]}", f"/week/{week.lower()}/", f"week-{week}")  # 주차 경로는 export.week_id(소문자)
     except Exception as e:  # noqa: BLE001
         print(f"알림 실패(무시): {type(e).__name__}"[:300], file=sys.stderr)
         return
@@ -41,8 +49,9 @@ def nightly_failed(cfg: Any, status: str, bad: list[dict[str, Any]], day: str) -
     """nightly가 ok가 아닐 때(partial·failed). 알림을 누르면 실행 기록."""
     try:
         p = cfg.push
-        names = ", ".join(dict.fromkeys(str(s.get("name")) for s in bad)) or status
-        data = _send_mod.payload("TrendsIT 밤 실행 실패", f"{day} 실패 단계 {len(bad)}개: {names}", "/admin/runs/", f"nightly-{day}")
+        names = ", ".join(dict.fromkeys(STEP.get(str(s.get("name")), str(s.get("name"))) for s in bad)) or status
+        md = f"{int(day[5:7])}/{int(day[8:10])}" if len(day) >= 10 else day
+        data = _send_mod.payload(TITLE, f"밤 실행 실패 · {md} {names}", "/admin/runs/", f"nightly-{day}")
     except Exception as e:  # noqa: BLE001
         print(f"알림 실패(무시): {type(e).__name__}"[:300], file=sys.stderr)
         return
