@@ -1,6 +1,6 @@
 // 소개(/about/) 관문(A-1·A-2, 2026-12-01 랜딩 이식). gate.js가 aboutAll(pw.webkit, base, list)로 부르고, 판정은 check_public.judge_about.
-// 재는 것: 장면 1 → 5를 입력(밀기·휠·키·단추)으로 넘기기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
-// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 스크립트 끔, 움직임 줄임.
+// 재는 것: 시작 화면(장면 0, 큰 로고) → 장면 1 → 5를 입력(밀기·휠·키·다음 화살표)으로 넘기기, ↑로 되돌아가기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
+// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 장면 1~4의 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44), 스크립트 끔, 움직임 줄임.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const phone = (h, o = {}) => ({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true, ...o });
 const desk = (w, h, o = {}) => ({ viewport: { width: w, height: h }, ...o });
@@ -34,8 +34,9 @@ async function touchFlow(wk, base, about) {
   await ctx.addInitScript(() => addEventListener('pagereveal', (e) => { window.__vt = !!e.viewTransition; }));
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(base + about); await sleep(1500);
-  r.prevented = await swipe(p, 120); await sleep(2300); r.seq = [(await st(p)).cur];   // 1 → 2
-  for (let i = 0; i < 3; i++) { await swipe(p, 120); await sleep(2300); r.seq.push((await st(p)).cur); }   // → 3 → 4 → 5
+  r.start = await st(p);   // 시작 화면 = 장면 0
+  r.prevented = await swipe(p, 120); await sleep(1500); r.seq = [(await st(p)).cur];   // 0 → 1
+  for (let i = 0; i < 4; i++) { await swipe(p, 120); await sleep(2300); r.seq.push((await st(p)).cur); }   // → 2 → 3 → 4 → 5
   r.frame = await p.evaluate(() => { const f = document.querySelector('.screen iframe'); let d = null; try { d = f.contentDocument; } catch (e) { /* 다른 출처면 못 읽음 */ }
     return { src: f.getAttribute('src'), path: d && d.location.pathname, list: !!(d && d.querySelector('.home-desk')), pe: getComputedStyle(f).pointerEvents }; });
   await p.evaluate(() => window.__h.show(1)); await sleep(900);
@@ -59,13 +60,14 @@ async function deskFlow(wk, base, about) {
   const ctx = await wk.newContext(desk(1280, 800)), p = await ctx.newPage(), errs = [], r = { errs };
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(base + about); await sleep(1500);
-  await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면
-  await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(1600);
+  await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면(시작 화면 → 1)
+  await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(2300);   // 장면 2 연출 2.1초
   await p.keyboard.press('ArrowDown'); r.key = (await st(p)).cur; await sleep(1600);
-  await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);
-  await p.keyboard.press('Home'); await sleep(900); r.home = (await st(p)).cur;
+  await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);   // 다음 화살표(하단 가운데)
+  await p.keyboard.press('Home'); await sleep(1200); r.home = (await st(p)).cur;   // Home = 시작 화면
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowDown');
   await sleep(150); r.keys3Now = (await st(p)).cur; await sleep(3500); r.keys3After = (await st(p)).cur;   // 키는 하나만 줄 세운다: 셋 = 두 장면
+  await p.keyboard.press('ArrowUp'); await sleep(900); r.keyUp = (await st(p)).cur;   // 이전 장면 단추가 없으니 ↑가 되돌아가는 길
   await p.keyboard.press('End'); await sleep(2000); await p.mouse.click(640, 400); await p.waitForURL((u) => !u.pathname.endsWith('/about/'), { timeout: 5000 }).catch(() => {}); await sleep(800);
   r.screenClick = await st(p);   // 장면 5의 액자를 누르면 바깥 문서가 목록으로
   await ctx.close();
@@ -77,17 +79,19 @@ async function layout(wk, base, about, list) {
   for (const [W, H] of SIZES) {
     const ctx = await wk.newContext(dev(W, H)), p = await ctx.newPage(), r = out[`${W}x${H}`] = { scenes: [] };
     await p.goto(base + about); await sleep(2400);
-    for (const n of [1, 2, 3, 4, 5]) {
-      if (n > 1) { await p.evaluate((n) => window.__h.show(n), n); await sleep(n === 2 ? 3000 : 2500); }
+    for (const n of [0, 1, 2, 3, 4, 5]) {
+      if (n > 0) { await p.evaluate((n) => window.__h.show(n), n); await sleep(n === 2 ? 3000 : 2500); }
       r.scenes.push(await p.evaluate((n) => {
         const vis = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > .15; };
-        let els = n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
+        let els = n === 0 ? [...document.querySelectorAll('.bits .p, .lg')].filter(vis) : n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
         if (n === 2) els.push(...[...document.querySelectorAll('.fx>*')].filter(vis));
         const rs = els.map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.bottom > 0 && q.top < innerHeight);
-        const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
-        const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(...kids.map((q) => q.bottom));
-        return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top),
-          overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2) };
+        const btns = [...document.querySelectorAll('button')].filter(vis).map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
+        const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = n === 0 ? [] : [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
+        const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(0, ...kids.map((q) => q.bottom));
+        const big = [...document.querySelectorAll('.sc.on .big')].map((e) => parseFloat(getComputedStyle(e).fontSize)), sub = [...document.querySelectorAll('.sc.on .sub')].map((e) => parseFloat(getComputedStyle(e).fontSize));
+        return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top), btns,
+          overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2), big: big[0] || null, sub: sub[0] || null };
       }, n));
     }
     // 끝 상태(액자가 걷힌 그림)와 목록 첫 화면
@@ -113,7 +117,8 @@ async function edge(wk, base, about) {
   const ctx = await wk.newContext(phone(844, { reducedMotion: 'reduce' })), p = await ctx.newPage();
   await p.goto(base + about); await sleep(800);
   r.rm = {};
-  for (const n of [2, 3, 4, 5]) {
+  { const a = await p.screenshot(); await sleep(1200); r.rm[0] = { still: a.equals(await p.screenshot()), cur: (await st(p)).cur }; }   // 시작 화면도 멈춘 그림
+  for (const n of [1, 2, 3, 4, 5]) {
     await p.evaluate((n) => window.__h.show(n), n); await sleep(120);
     const a = await p.screenshot(); await sleep(1200); const b = await p.screenshot();
     r.rm[n] = { still: a.equals(b), cur: (await st(p)).cur };
@@ -152,6 +157,14 @@ async function aboutMotion(wk, base, about) {
       return q.height > 4 && H > 4 && offs.length ? +(((top + top + Math.max(...offs) + lh) / 2) / H).toFixed(3) : null; }).filter((v) => v !== null));
     const off = r.inner.filter((v) => Math.abs(v - 0.5) > 0.04);   // 지금 0.489~0.504, 옛 식(원래 높이 기준)은 약 0.42
     if (!r.inner.length || off.length) r.bad.push(`조각 안 줄 가운데 ${off.slice(0, 3)}(조각 ${r.inner.length})`);
+    // ⑤ 시작 화면 → 장면 1: 큰 로고가 도착하는 순간(바꿔 끼우기 직전) 머리 워드마크와 글자 자리가 같다(왼쪽·세로 가운데·오른쪽 끝 1px 안)
+    await p.evaluate(() => window.__h.show(1)); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    r.logo = await p.evaluate(() => { const A = document.getAnimations().filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
+      const end = Math.max(...A.map((a) => a.effect.getComputedTiming().endTime)); A.forEach((a) => { a.pause(); a.currentTime = end - 1; });
+      const q = (s) => document.querySelector(s).getBoundingClientRect(), l = q('.lg span'), w = q('.wm span'), lb = q('.lg b'), wb = q('.wm b');
+      const out = { n: A.length, dx: +(l.left - w.left).toFixed(1), dy: +((l.top + l.bottom) / 2 - (w.top + w.bottom) / 2).toFixed(1), dr: +(lb.right - wb.right).toFixed(1) }; A.forEach((a) => a.finish()); return out; });
+    if (!r.logo.n || Math.max(Math.abs(r.logo.dx), Math.abs(r.logo.dy), Math.abs(r.logo.dr)) > 1) r.bad.push(`로고 → 워드마크 자리 ${JSON.stringify(r.logo)}`);
+    await sleep(1400);
     // ① ③ 장면 2
     await p.evaluate(() => window.__h.show(2)); await sleep(3600);
     const rest = await p.evaluate(() => [...document.querySelectorAll('.p.k')].map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top]; }));
@@ -180,9 +193,76 @@ async function aboutMotion(wk, base, about) {
   return out;
 }
 
+// A-4 조작 줄 간격(2026-12-02): 여러 폭·높이에서 장면 0~5마다, 진행 점·다음 화살표(장면 5는 끝 안내 글)와
+// (가) 글(실제 글자 줄) (나) 무대 그림(조각·빛의 띠·더미·다발·끈·밤길(사다리꼴 모양 그대로)·등불·흐르는 조각·폰·알림·액자)의 최소 간격.
+// 움직이는 것(등불·흐르는 조각·조각 흔들림)은 애니메이션을 멈추고 한 주기를 8번 옮겨 가며 모두 잰다. 겹침 = 음수
+const GRID = [[320, 568], [360, 640], [390, 844], [390, 664], [430, 932], [844, 500], [667, 560], [768, 1024], [834, 1194], [1194, 834], [1024, 600], [1280, 560], [1280, 800], [1440, 900], [1920, 1080], [2560, 1400]];
+const measureCtl = (p) => p.evaluate(() => {
+  const R = document.documentElement, n = +R.dataset.n;
+  const op = (e) => { let o = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };
+  const box = (q) => ({ l: q.left, t: q.top, r: q.right, b: q.bottom });
+  const inView = (q) => q.r - q.l > 0.5 && q.b - q.t > 0.5 && q.b > 0 && q.t < innerHeight && q.r > 0 && q.l < innerWidth;
+  // 조작: 점 상자, 화살표의 보이는 꺾쇠(11px를 45도 돌린 것 + 까딱 3px), 장면 5는 끝 안내 글자
+  const ctl = [];
+  if (n < 5) {
+    const d = document.querySelector('.dots'); if (op(d) > .15) ctl.push({ k: '점', ...box(d.getBoundingClientRect()) });
+    const nx = document.querySelector('.nx').getBoundingClientRect(), cx = (nx.left + nx.right) / 2, cy = (nx.top + nx.bottom) / 2 - 3;
+    ctl.push({ k: '화살표', l: cx - 8, r: cx + 8, t: cy - 8, b: cy + 9 });
+  } else { const g = document.querySelector('.go5'), rg = document.createRange(); rg.selectNodeContents(g); for (const q of rg.getClientRects()) ctl.push({ k: '끝 안내', ...box(q) }); }
+  // 글: 지금 장면의 글자 줄(Range의 줄 상자)
+  const txt = [];
+  const tx = document.querySelector('.sc.on .tx');
+  if (tx && n > 0 && n < 5 && op(tx) > .15) { const w = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (!t.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(t); for (const q of rg.getClientRects()) txt.push({ k: '글', ...box(q) }); } }
+  // 그림
+  const sel = n === 0 ? '.bits .p>b, .lg span, .lg i, .lg b' : n === 1 ? '.bits .p>b' : n === 2 ? '.p.k>b, .p.o>b, .beam2, .fl>b' : n === 3 ? '.p.k>b, .str, .lamp' : n === 4 ? '.ph, .nt, .lock' : '.frm, .ph';
+  const fig = [...document.querySelectorAll(sel)].filter((e) => op(e) > .1).map((e) => ({ k: e.className || e.parentElement.className, ...box(e.getBoundingClientRect()) })).filter(inView);
+  const poly = [];
+  if (n === 3) { const r = document.querySelector('.road'); if (op(r) > .1) { const q = r.getBoundingClientRect(), w = q.width; poly.push([[q.left + .44 * w, q.top], [q.left + .56 * w, q.top], [q.right, q.bottom], [q.left, q.bottom]]); } }
+  return { n, ctl, txt, fig, poly };
+});
+function gapRR(a, b) { const dx = Math.max(0, a.l - b.r, b.l - a.r), dy = Math.max(0, a.t - b.b, b.t - a.b); return dx === 0 && dy === 0 ? -1 : Math.hypot(dx, dy); }
+function gapRP(a, P) {   // 사각형과 볼록 다각형: 겹치면 -1, 아니면 가장 가까운 거리
+  const pts = [[a.l, a.t], [a.r, a.t], [a.r, a.b], [a.l, a.b]];
+  const inside = (x, y, Q) => { let s = 0; for (let i = 0; i < Q.length; i++) { const [x1, y1] = Q[i], [x2, y2] = Q[(i + 1) % Q.length], c = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1); if (c !== 0) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; };
+  if (pts.some(([x, y]) => inside(x, y, P)) || P.some(([x, y]) => x >= a.l && x <= a.r && y >= a.t && y <= a.b)) return -1;
+  const seg = (px, py, [x1, y1], [x2, y2]) => { const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - x1 - t * dx, py - y1 - t * dy); };
+  let m = Infinity;
+  for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; for (const [x, y] of pts) m = Math.min(m, seg(x, y, A, B)); for (const [x, y] of [A]) m = Math.min(m, gapRR({ l: x, r: x, t: y, b: y }, a)); }
+  for (let i = 0; i < 4; i++) for (const Q of P) m = Math.min(m, seg(Q[0], Q[1], pts[i], pts[(i + 1) % 4]));
+  return m;
+}
+async function ctlGrid(wk, base, about, sizes = GRID) {
+  const out = {};
+  for (const [W, H] of sizes) {
+    const touch = W < 900 && H > W * .9 || W < 600;
+    const ctx = await wk.newContext({ viewport: { width: W, height: H }, isMobile: touch, hasTouch: touch }), p = await ctx.newPage(), r = out[`${W}x${H}`] = { worst: [] };
+    await p.goto(base + about); await p.evaluate(() => document.fonts.ready); await sleep(700);
+    for (const n of [0, 1, 2, 3, 4, 5]) {
+      if (n) await p.evaluate((n) => window.__h.show(n), n);
+      await sleep(n === 4 || n === 5 ? 520 : 80);   // 경유 상태(3b·4p)가 끝나 data-s = n이 되게
+      // 전환·한 번짜리 경로는 끝으로, 계속 도는 것은 멈춰 두고 한 주기를 8번 옮겨 가며 잰다
+      const loops = await p.evaluate(() => { const L = []; for (const a of document.getAnimations()) { const t = a.effect.getComputedTiming(); if (t.iterations === Infinity || t.iterations > 1) { a.pause(); L.push(a); } else { try { a.finish(); } catch (e) { /* 무시 */ } } } window.__L = L; return L.length; });
+      let best = { d: Infinity };
+      for (let k = 0; k < (loops ? 8 : 1); k++) {
+        await p.evaluate((k) => { for (const a of window.__L) { const t = a.effect.getComputedTiming(); a.currentTime = (t.delay || 0) + t.duration * k / 8 + (a.currentTime < 0 ? 0 : 0); } }, k);
+        const m = await measureCtl(p);
+        for (const c of m.ctl) {
+          for (const f of [...m.txt, ...m.fig]) { const d = gapRR(c, f); if (d < best.d) best = { d, ctl: c.k, what: f.k, k }; }
+          for (const P of m.poly) { const d = gapRP(c, P); if (d < best.d) best = { d, ctl: c.k, what: '밤길', k }; }
+        }
+      }
+      await p.evaluate(() => { for (const a of window.__L) a.play(); });
+      r[n] = Math.round(best.d === Infinity ? 999 : best.d);
+      if (best.d < 12) r.worst.push(`장면 ${n} ${best.ctl}↔${best.what} ${Math.round(best.d)}px`);
+    }
+    await ctx.close();
+  }
+  return out;
+}
+
 async function aboutAll(wk, base, list) {
   const about = list + 'about/', b = await wk.launch(), out = { list };
-  const only = (process.env.GATE_ONLY || '').split(',').includes('aboutmotion');   // 되돌림 시험(regress.py)에서 움직임만
+  const only = (process.env.GATE_ONLY || '').split(',').some((k) => k === 'aboutmotion' || k === 'aboutctl');   // 되돌림 시험(regress.py)에서 움직임만
   try {
     if (!only) {
       out.touch = await touchFlow(b, base, about);
@@ -191,7 +271,8 @@ async function aboutAll(wk, base, list) {
       out.edge = await edge(b, base, about);
     }
     out.motion = await aboutMotion(b, base, about);
+    if (!only || (process.env.GATE_ONLY || '').split(',').includes('aboutctl')) out.ctl = await ctlGrid(b, base, about);
   } finally { await b.close(); }
   return out;
 }
-module.exports = { aboutAll };
+module.exports = { aboutAll, ctlGrid };

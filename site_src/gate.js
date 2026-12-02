@@ -682,7 +682,7 @@ const ONLY = (process.env.GATE_ONLY || '').split(',').filter(Boolean), want = (k
   if (want('band')) out.paper.band = await paperBands(pw);
   if (want('close')) out.paper.close = await paperCloses(pw);
   if (want('srcflash')) { out.paper.srcFlash = []; for (const n of ['webkit', 'chromium']) { const b = await pw[n].launch(); try { out.paper.srcFlash.push(...await srcFlash(b, pages[0].path, pages.find((p) => p.topic).path)); } finally { await b.close(); } } }
-  if (want('about') || ONLY.includes('aboutmotion')) out.about = await require('./gate_about.js').aboutAll(pw.webkit, base, pages[0].path);
+  if (want('about') || ONLY.includes('aboutmotion') || ONLY.includes('aboutctl')) out.about = await require('./gate_about.js').aboutAll(pw.webkit, base, pages[0].path);
   await webkit.close();
   out.tokens = TOKENS;
   process.stdout.write(JSON.stringify(out));

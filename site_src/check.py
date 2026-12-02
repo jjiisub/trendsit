@@ -216,7 +216,8 @@ def _check_fonts_css_ops(site, data, pages, files):
     # 관리 화면: 조작 요소 0. 공개 화면: button은 popover(주차 시트) 여닫기뿐, 폼 요소 0
     banned = [f"{page_url(site, f)} <{t}>" for f, p in pages.items() for t in OPS_BANNED if p.tags.get(t)
               and (t != "button" or cp.is_admin(site, f) or (None in p.buttons and not cp.is_about(site, f)))]
-    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)와 소개의 장면 넘김(이전·다음)뿐, 관리 화면 button 0", not banned, "; ".join(banned[:3]))
+    banned += [f"{page_url(site, f)} 소개 button {len(p.buttons)}개(다음 화살표 하나)" for f, p in pages.items() if cp.is_about(site, f) and len(p.buttons) != 1]
+    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)와 소개의 다음 장면 화살표 하나뿐, 관리 화면 button 0", not banned, "; ".join(banned[:3]))
     own = [s for s in data_strings(data) if any(w in s for w in FORBIDDEN_TEXT)]
     hits = []
     for f, p in pages.items():
@@ -271,7 +272,7 @@ def static_checks(site, data, pages):
     cp.check_about(check, site, pages, page_url)
     cp.check_detail_figs(check, site, data, page_url)
     cp.check_head_lines(check, site, data, page_url)
-    cp.check_radius(check, [SRC / "trendsit.css", SRC / "tokens.css", SRC.parent / "trendsit" / "admin" / "ui" / "admin.css"])
+    cp.check_radius(check, [SRC / "trendsit.css", SRC / "tokens.css", SRC / "landing.css", SRC.parent / "trendsit" / "admin" / "ui" / "admin.css"])
     _check_s7a_runs(site, data, pages)
     admin = site.parent / "site_admin"
     if admin.is_dir():  # 실행 기록 쪽(관리 영역): 같은 S7a 검사를 그 폴더에
@@ -412,6 +413,7 @@ def browser_checks(site, data):
     cp.judge_close(check, out["paper"].get("close"))
     cp.judge_srcflash(check, out["paper"].get("srcFlash"))
     cp.judge_about(check, out["about"])
+    cp.judge_about_ctl(check, out["about"].get("ctl"))
 
 
 def _check_mobile_tab_scroll(tm):

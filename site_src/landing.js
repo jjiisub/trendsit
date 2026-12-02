@@ -1,15 +1,15 @@
 /* 소개(/about/)의 유일한 스크립트. 빌드가 소개 문서에만 인라인으로 넣는다(원본 landing/protos/H5 v3 h.js, 2026-12-01 확정).
-   꺼져 있으면 장면 다섯이 세로 문서로 놓이고 스냅만 걸린다(모든 길은 링크). 외부 요청 없음.
-   밀기·휠·키·단추 한 번 = 한 장면, 연출은 시간으로 재생. 마지막 장면은 폰 테두리 액자 안의 실제 최신 목록(iframe), 한 번 더 = 액자가 걷히며 목록 문서로. */
+   꺼져 있으면 시작 화면과 장면 다섯이 세로 문서로 놓이고 스냅만 걸린다(모든 길은 링크). 외부 요청 없음.
+   시작 화면(장면 0) = 큰 로고와 로고 아래 한 더미. 한 번 밀면 로고는 머리 워드마크 자리로 줄어 들어가고 더미는 장면 1의 흩어진 조각이 된다.
+   밀기·휠·키·화살표 한 번 = 한 장면, 연출은 시간으로 재생. 마지막 장면은 폰 테두리 액자 안의 실제 최신 목록(iframe), 한 번 더 = 액자가 걷히며 목록 문서로. */
 (() => {
   const R = document.documentElement, $ = (s) => document.querySelector(s), LIST = $('.go5').href;   // 이어질 목록 = 최신 주차 목록(기본 주소)
-  const secs = [...document.querySelectorAll('.sc')], N = secs.length, rm = matchMedia('(prefers-reduced-motion: reduce)');
-  const LAB = ['흩어진 소식', '내 기준', '묶음', '알림', '미리 보기'], NX = ['어떻게 오나', '다음', '다음', '열어 보기', '열기'];
+  const secs = [...document.querySelectorAll('.sc')], N = secs.length - 1, rm = matchMedia('(prefers-reduced-motion: reduce)');
   // 장면별 연출 시간. 4·5는 경유 상태를 먼저 거친다: 더미가 다발 가운데로 모인 뒤(3b) 알림으로, 알림이 눌린 뒤(4p, 0.2초) 잠금 화면이 위로 걷힌다
-  const T = { 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
+  const T = { 1: 1750, 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
   const fr = $('.screen iframe'), nx = $('.nx');
-  let cur = 1, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
-  R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 1;
+  let cur = 0, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
+  R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
   addEventListener('load', () => setTimeout(load, 1500));
@@ -18,28 +18,39 @@
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
     if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * .49; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
-    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 16 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
+    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 24 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
     const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .1, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
     Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
+    // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
+    if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = $('.ctl').offsetTop;
+      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 150); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
+    else { R.style.removeProperty('--L'); R.style.removeProperty('--oy'); }
+    // 큰 로고 → 머리 워드마크: 큰 로고의 놓인 자리(변형 전)에서 워드마크 자리·비율까지
+    const wm = $('.wm'), lg = $('.lg'), lc = getComputedStyle(lg), wc = getComputedStyle(wm);
+    if (lc.display !== 'none') { const ly = parseFloat(lc.top); Object.assign(v, { lgdx: wm.offsetLeft + wm.offsetWidth / 2 - W / 2, lgdy: wm.offsetTop + wm.offsetHeight / 2 - ly });
+      R.style.setProperty('--lgs', (parseFloat(wc.fontSize) / parseFloat(lc.fontSize)).toFixed(4)); }
     for (const k in v) R.style.setProperty('--' + k, v[k].toFixed(1) + 'px');
     R.style.setProperty('--ss', s.toFixed(4)); R.style.setProperty('--fs', ((W - 2 * m) / W).toFixed(4));
   }
   requestAnimationFrame(fit); addEventListener('resize', fit);   // 첫 그림 뒤에 잰다(배치 강제가 글꼴 기다림을 앞당기지 않게)
   function show(n, how) {
-    if (n === cur || n < 1 || n > N) return;
+    if (n === cur || n < 0 || n > N) return;
     const back = n < cur;
     tm.forEach(clearTimeout); tm = [];
     document.getAnimations().forEach((a) => a.animationName === 'land' && a.finish()); R.classList.add('landed');   // 첫 진입 연출은 한 번만(중이면 끝 상태에서 이어 간다)
     if (n >= 3) load();
-    R.dataset.dir = back ? 'b' : 'f';
+    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;   // 시작 화면에서 장면 1로 갈 때만 차례 연출(landing.css)
+    // 시작 화면의 톱니: 떠날 때 0.4초 동안 감속해 멈추고, 돌아오면 다시 돈다
+    const spins = document.getAnimations().filter((a) => a.animationName === 'spin');
+    if (cur === 0 && spins.length) { const s0 = performance.now(), slow = () => { const k = Math.max(0, 1 - (performance.now() - s0) / 400); spins.forEach((a) => a.updatePlaybackRate(k)); if (k > 0 && R.dataset.n !== '0') requestAnimationFrame(slow); }; requestAnimationFrame(slow); }
+    if (n === 0) spins.forEach((a) => a.updatePlaybackRate(1));
     if (!back && !rm.matches && VIA[n] && n - cur === 1) { R.dataset.s = VIA[n][0]; later(() => { R.dataset.s = n; }, VIA[n][1]); } else R.dataset.s = n;
     cur = n; R.dataset.n = n;
-    secs.forEach((s, i) => { s.classList.toggle('on', i + 1 === n); s.inert = i + 1 !== n; });
-    $('.pg-n').textContent = Math.min(n, 4); $('.pg-t').textContent = LAB[n - 1]; nx.firstChild.textContent = NX[n - 1];
-    $('#live').textContent = `소개 ${n}/${N}: ${secs[n - 1].querySelector('h1,h2').textContent}`;
-    if (how === 'kbd') secs[n - 1].querySelector('h1,h2').focus({ preventScroll: true });
+    secs.forEach((s, i) => { s.classList.toggle('on', i === n); s.inert = i !== n; });
+    $('#live').textContent = n ? `소개 ${n}/${N}: ${secs[n].querySelector('h2').textContent}` : 'trends:IT 소개';
+    if (how === 'kbd') secs[n].querySelector('h1,h2').focus({ preventScroll: true });
     busy = 1; t0 = performance.now(); dur = rm.matches ? 60 : back ? 700 : T[n] || 1000;
     const id = ++seq, done = () => { if (id !== seq) return; busy = 0; if (R.dataset.dir === 'f') R.dataset.dir = 'd';   // 경로 키프레임을 떼어 다음 전환이 끝 자리에서 출발하게
       if (queued) { const q = queued; queued = 0; step(q); } };
@@ -58,11 +69,10 @@
     if (cur + d > N) leave(); else show(cur + d, how);
   }
   nx.addEventListener('click', () => step(1, 'btn'));
-  $('.pv').addEventListener('click', () => step(-1, 'btn'));
   $('.screen').addEventListener('click', () => { if (cur === N) leave(); });
   // 장면 5의 알약도 같은 길(틀이 걷힌 뒤 목록). 새 탭·수정 키는 링크 그대로
   $('.go5').addEventListener('click', (e) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(); });
-  $('.wm').addEventListener('click', (e) => { e.preventDefault(); show(1); });
+  $('.wm').addEventListener('click', (e) => { e.preventDefault(); show(0); });
   // 목록에서 뒤로 왔으면(기록 캐시가 없어 새로 읽혀도) 미리 보기 장면에서 다시 시작한다: 위로 밀면 되감긴다
   const instant = (n) => { R.classList.add('inst'); show(n); setTimeout(() => R.classList.remove('inst'), 80); };
   addEventListener('pageshow', (e) => {
@@ -89,7 +99,7 @@
   addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || (e.key === ' ' && e.target.closest('a,button'))) return;
     const k = e.key, d = ['ArrowDown', 'PageDown'].includes(k) || (k === ' ' && !e.shiftKey) ? 1 : ['ArrowUp', 'PageUp'].includes(k) || k === ' ' ? -1 : 0;
-    if (k === 'Home' || k === 'End') { e.preventDefault(); show(k === 'Home' ? 1 : N, 'kbd'); return; }
+    if (k === 'Home' || k === 'End') { e.preventDefault(); show(k === 'Home' ? 0 : N, 'kbd'); return; }
     if (d) { e.preventDefault(); step(d, 'kbd'); }
   });
   window.__h = { show, step, fit, leave, get cur() { return cur; }, get busy() { return busy; } };   // 관문(gate_about.js) 실측용

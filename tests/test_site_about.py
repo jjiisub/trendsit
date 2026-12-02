@@ -70,13 +70,22 @@ def test_about_copy_principles(site):
     assert set(re.findall(r'<a [^>]*href="([^"#][^"]*)"', about)) == {"/"} and re.search(r"<iframe(?![^>]*src=)", about)
 
 
+def test_about_one_next_arrow(site):
+    """조작 줄 = 진행 점 넷(글자 없음) + 다음 장면 아래 화살표 하나(이름은 숨은 글자). 이전 단추·장면 이름 글자 없음(이전은 위로 밀기·↑·워드마크)."""
+    about = read(site, "about/index.html")
+    nav = re.search(r'<nav class="ctl".*?</nav>', about, re.S)[0]
+    assert re.findall(r"<button[^>]*>(.*?)</button>", about, re.S) == ['<span class="vh">다음 장면</span>']
+    assert nav.count("<i></i>") == 4 and not re.sub(r"<[^>]+>|다음 장면", "", nav).strip()
+    assert "이전 장면" not in about and 'class="pv"' not in about
+
+
 def test_about_glyphs_in_core_font():
     import build_landing as bl  # noqa: PLC0415
 
     core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
-    js = (SRC / "landing.js").read_text(encoding="utf-8")
-    words = "".join(h + s + c for h, s, c in bl.SCENES) + "".join(bl.LAB) + "".join(re.findall(r"'([^']*)'", re.search(r"const LAB = .*", js)[0]))
+    words = "".join(h + s + c for h, s, c in bl.SCENES)
     words += "열면 바로 이번 주 목록 보기 바로 목록 월요일 아침 이번 주 브리핑이 도착했습니다 한 번 더 올리면 이 목록으로 들어갑니다 소개"
+    words += bl.lock_date(None) + "12월 7일 월요일" + bl.LOCK_TIME  # 잠금 화면 날짜·시각(숫자·콜론은 라틴 범위로 core에 있음)
     assert {c for c in words if "가" <= c <= "힣"} <= core
 
 
@@ -117,8 +126,44 @@ def test_checker_about_rules(site, tmp_path):
     p.write_text(p.read_text(encoding="utf-8").replace("<script>", "<script>fetch('/x');"), encoding="utf-8")
     (bad / "index.html").write_text(read(bad, "index.html").replace('<a class="intro" href="/about/">소개</a>', ""), encoding="utf-8")
     assert failed(bad) == {"C-4 공개", "A-0 소개(/about/)"}
+    bad3 = tmp_path / "s3"
+    shutil.copytree(site, bad3)
+    p = bad3 / "about" / "index.html"
+    p.write_text(p.read_text(encoding="utf-8").replace('<button class="nx"', '<button class="pv" type="button"></button><button class="nx"'), encoding="utf-8")
+    assert failed(bad3) == {"C-5 form·input·select·textarea"}
     bad2 = tmp_path / "s2"
     shutil.copytree(site, bad2)
     shutil.rmtree(bad2 / "about")
     (bad2 / "index.html").write_text(read(bad2, "index.html").replace('href="/about/"', 'href="/week/"'), encoding="utf-8")
     assert {"A7 페이지", "A-0 소개(/about/)", "C-4 공개"} <= failed(bad2)
+
+
+def test_about_start_screen(site):
+    """시작 화면(장면 0, 2026-12-02): 맨 앞 섹션 = 큰 로고(h1 하나, 워드마크와 같은 글자), 큰 로고 무대 사본은 aria-hidden,
+    워드마크·Home = 시작 화면, 진행 점은 장면 1~4의 넷 그대로. 그림·글꼴 추가 전송 없음(img·새 링크 없음)."""
+    about = read(site, "about/index.html")
+    body = about.split("<body>")[1]
+    secs = re.findall(r'<section class="sc (s\d)', body)
+    assert secs == ["s0", "s1", "s2", "s3", "s4", "s5"]
+    assert re.findall(r"<h1[^>]*>(.*?)</h1>", body, re.S) == ["<span>trends</span><i>:</i><b>IT</b>"]
+    lg = re.search(r'<div class="lg" aria-hidden="true">(.*?)</div>', body, re.S)[1]
+    assert re.sub(r"<span class=\"gw\">.*?</span>", "", lg) == "<span>trends</span><i>:</i><b>IT</b>"  # 큰 로고 = 워드마크 + ":" 자리의 톱니 둘(그림)
+    assert lg.count('<svg class="gr"') == 2 and not re.sub(r"<[^>]+>", "", re.search(r'<span class="gw">(.*?)</span>', lg, re.S)[1]).strip()
+    assert 'class="wm" href="#s0"' in body
+    assert "<img" not in body and body.count("<svg") == 2  # 그림은 인라인 톱니 둘뿐(추가 전송 없음)
+    pre = re.findall(r'<link rel="preload" href="([^"]+)"', about)
+    assert len(pre) == 2 and all(h.endswith(".core.woff2") for h in pre)  # 큰 로고도 목록과 같은 글꼴 조각(추가 전송 없음)
+
+
+def test_icons_paper_theme():
+    """파비콘·앱 아이콘(2026-12-02): 올리브 타일 + "t:"(소개 장면 4 알림 아이콘과 같음). 옛 테마 색(흰 바탕·살구색·검정 T) 없음, ICO = 16·32·48 PNG 셋."""
+    st = SRC / "static"
+    for f in ("favicon.svg", "favicon-16.svg", "apple-touch-icon.svg"):
+        t = (st / f).read_text(encoding="utf-8")
+        assert "#4d5c2c" in t and not re.search(r"#ffd5c0|#1a1c20|#ffffff", t, re.I), f
+    ico = (st / "favicon.ico").read_bytes()
+    assert ico[:4] == b"\0\0\1\0" and int.from_bytes(ico[4:6], "little") == 3
+    assert [ico[6 + 16 * i] for i in range(3)] == [16, 32, 48]
+    for f, size in (("favicon-16.png", 16), ("favicon-32.png", 32), ("favicon-48.png", 48), ("apple-touch-icon.png", 180), ("icon-192.png", 192), ("icon-512.png", 512), ("og-image.png", 1200)):
+        b = (st / f).read_bytes()
+        assert b[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(b[16:20], "big") == size, f

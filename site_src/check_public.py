@@ -223,7 +223,7 @@ def check_about(check, site, pages, page_url):
     if about in pages:
         p, text = pages[about], about.read_text(encoding="utf-8")
         hrefs = {h for t, _r, k, h in p.links if t == "a"}
-        bad += [f"소개 링크 {sorted(hrefs)}"] if hrefs - {"/", *(f"#s{i}" for i in range(1, 6))} or "/" not in hrefs else []
+        bad += [f"소개 링크 {sorted(hrefs)}"] if hrefs - {"/", *(f"#s{i}" for i in range(0, 6))} or "/" not in hrefs else []
         bad += ["소개 iframe에 src(스크립트가 채워야 함) 또는 iframe 수 ≠ 1"] if len(re.findall(r"<iframe(?![^>]*\bsrc=)", text)) != 1 or "<iframe" in text.replace("<iframe", "", 1) else []
     bad += ["/가 주차 목록이 아님"] if home not in pages or "home-desk" not in home.read_text(encoding="utf-8") else []
     man = (site / "manifest.webmanifest").read_text(encoding="utf-8") if (site / "manifest.webmanifest").is_file() else ""
@@ -237,34 +237,50 @@ def judge_about(check, out):
     t, d, e, lst = out["touch"], out["desk"], out["edge"], out["list"]
     is_list = lambda s: s["path"] == lst and s["list"] and not s["about"]  # noqa: E731
     bad = [m for ok, m in (
-        (t["prevented"] and t["seq"] == [2, 3, 4, 5], f"밀기로 1 → 5 {t['seq']}"),
+        (t["start"]["cur"] == 0 and t["start"]["s"] == "0", f"시작 화면 = 장면 0 {t['start']}"), (t["prevented"] and t["seq"] == [1, 2, 3, 4, 5], f"밀기로 0 → 5 {t['seq']}"),
         (t["frame"]["path"] == lst and t["frame"]["list"] and t["frame"]["pe"] == "none", f"액자 = 같은 출처 실제 목록(누를 수 없음) {t['frame']}"),
         (t["fastNow"] == 2 and t["fastAfter"] == 2, f"빠른 네 번 밀기 = 한 장면 {t['fastNow']}→{t['fastAfter']}"),
         (t["at70After"] == 4, f"70%에서 다시 밀기 = 다음 장면 줄 세움 {t['at70After']}"), (t["up"] == 3 and t["tiny"] == 3, f"위로 밀기 {t['up']}, 14px {t['tiny']}"),
         (is_list(t["end"]) and t["vt"], f"끝에서 목록 문서(전환 {t['vt']}) {t['end']}"), (is_list(t["listTop"]), f"목록에서 위로 {t['listTop']}"),
-        (t["back"]["cur"] == 5 and t["back"]["s"] == "5", f"뒤로 = 장면 5 {t['back']}"), (t["intro"]["about"] and t["intro"]["cur"] == 1, f"목록의 소개 링크 {t['intro']}"),
-        (d["inertia"] == 2 and d["notch"] == 3 and d["key"] == 4 and d["btn"] == 5, f"휠 관성·한 칸·키·단추 {d['inertia']},{d['notch']},{d['key']},{d['btn']}"),
-        (d["home"] == 1 and d["keys3Now"] == 2 and d["keys3After"] == 3, f"Home·키 셋 연타(하나만 줄 세움) {d['home']},{d['keys3Now']}→{d['keys3After']}"),
+        (t["back"]["cur"] == 5 and t["back"]["s"] == "5", f"뒤로 = 장면 5 {t['back']}"), (t["intro"]["about"] and t["intro"]["cur"] == 0, f"목록의 소개 링크 = 시작 화면 {t['intro']}"),
+        (d["inertia"] == 1 and d["notch"] == 2 and d["key"] == 3 and d["btn"] == 4, f"휠 관성·한 칸·키·다음 화살표 {d['inertia']},{d['notch']},{d['key']},{d['btn']}"),
+        (d["keyUp"] == d["keys3After"] - 1, f"↑ = 이전 장면 {d['keys3After']}→{d['keyUp']}"),
+        (d["home"] == 0 and d["keys3Now"] == 1 and d["keys3After"] == 2, f"Home·키 셋 연타(하나만 줄 세움) {d['home']},{d['keys3Now']}→{d['keys3After']}"),
         (is_list(d["screenClick"]), f"장면 5 액자 누르기 → 목록 {d['screenClick']}"), (not t["errs"] and not d["errs"], f"스크립트 오류 {(t['errs'] + d['errs'])[:2]}")) if not ok]
-    check("A-1 소개(WebKit 390 터치·1280 휠/키/단추): 1 → 5 한 장면씩, 연타 = 한 장면(키·단추는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
+    check("A-1 소개(WebKit 390 터치·1280 휠/키/다음 화살표): 시작 화면(0) → 1 → 5 한 장면씩, Home = 시작 화면, ↑ = 이전 장면, 연타 = 한 장면(키·화살표는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
           not bad, "; ".join(bad[:4]))
     bad = []
     for k, r in out["layout"].items():
         bad += [f"{k} 장면 {s['n']} 넘침 {s['over']}" for s in r["scenes"] if s["over"] > 0]
         bad += [f"{k} 장면 {s['n']} 조작 줄 겹침(그림 {s['figBot']}·글 {s['txtBot']} > {s['ctlTop']})" for s in r["scenes"] if s["overlap"]]
+        # 장면 1~4: 보이는 단추 = 다음 화살표 하나, 누름 영역 44 이상, 하단 가운데(±1px). 장면 5는 단추 없이 끝 안내(.go5)
+        bad += [f"{k} 장면 {s['n']} 단추 {s['btns']}" for s in r["scenes"] if s["n"] < 5 and not (len(s["btns"]) == 1 and min(s["btns"][0]["w"], s["btns"][0]["h"]) >= 44 and abs(s["btns"][0]["cx"]) <= 1)]
+        bad += [f"{k} 장면 5 단추 {s['btns']}" for s in r["scenes"] if s["n"] == 5 and s["btns"]]
         bad += [f"{k} 끝 상태 ≠ 목록 첫 화면 {r['endDiff']}"] if r["endDiff"]["n"] or not r["endDiff"]["same"] else []
+        # 글씨 크기 규칙(2026-12-02): 장면 2~4 제목 한 가지, 장면 1 제목 = 그 1.15배, 덧붙임은 장면 1~4 한 가지
+        sc = {s["n"]: s for s in r["scenes"]}
+        if not (sc[2]["big"] == sc[3]["big"] == sc[4]["big"] and abs(sc[1]["big"] / sc[2]["big"] - 1.15) < 0.01 and sc[1]["sub"] == sc[2]["sub"] == sc[3]["sub"] == sc[4]["sub"]):
+            bad.append(f"{k} 글씨 크기 제목 {[sc[n]['big'] for n in (1, 2, 3, 4)]}·덧붙임 {[sc[n]['sub'] for n in (1, 2, 3, 4)]}")
     for w, n in e["nojs"].items():
         steps = [b - a for a, b in zip(n["secs"], n["secs"][1:])]
-        if not (n["snap"].startswith("y") and len(n["secs"]) == 5 and all(s >= n["vh"] - 1 for s in steps) and n["over"] <= 0 and "/" in n["links"] and not n["frame"]):
+        if not (n["snap"].startswith("y") and len(n["secs"]) == 6 and all(s >= n["vh"] - 1 for s in steps) and n["over"] <= 0 and "/" in n["links"] and not n["frame"]):
             bad.append(f"스크립트 끔 {w}: {n}")
     bad += [f"움직임 줄임 장면 {n}: {v}" for n, v in e["rm"].items() if not v["still"] or v["cur"] != int(n)]
     bad += [] if is_list(e["rmLeave"]) else [f"움직임 줄임 끝 → 목록 {e['rmLeave']}"]
-    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0, 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림",
+    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0(시작 화면 포함), 글씨 크기 규칙(제목 한 가지 + 장면 1 ×1.15, 덧붙임 한 가지), 장면 0~4 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44)·장면 5 단추 0, 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 시작 화면 + 다섯 장면 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림(시작 화면 포함)",
           not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))
     mo = out.get("motion") or {}
     bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
-    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음",
+    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음, 시작 화면 로고 → 머리 워드마크 도착 자리 1px 안",
           bool(mo) and not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 튐 {r['pileJump']}·띠 {r['beamY']}·최대 걸음 {r['bundleWorst']}" for k, r in mo.items()))
+
+
+def judge_about_ctl(check, ctl):
+    """A-4(2026-12-02): 여러 폭·높이(폰 가로·낮은 노트북 창·세로 긴 폰·아이패드 가로/세로 포함 16개)에서 장면 0~5마다
+    진행 점·다음 화살표(장면 5는 끝 안내)와 글·무대 그림(밤길은 사다리꼴 모양, 움직이는 것은 한 주기 전체)의 최소 간격 12px 이상"""
+    bad = [f"{k}: {m}" for k, r in (ctl or {}).items() for m in r["worst"]]
+    check("A-4 소개 조작 줄 간격(WebKit 16개 크기 × 장면 0~5): 진행 점·다음 화살표와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
+          bool(ctl) and not bad, "; ".join(bad[:4]) or f"{len(ctl)}개 크기, 가장 가까운 {min(min(v for n, v in r.items() if n != 'worst') for r in ctl.values())}px")
 
 
 def check_detail_figs(check, site, data, page_url):
@@ -309,9 +325,15 @@ def check_head_lines(check, site, data, page_url):
     check("A9 '한눈에'는 핵심 수치 뒤쪽 줄로(블록·라벨 0, 겹치는 값 제외, 5줄까지, 2026-12-02)", not bad, "; ".join(bad[:3]))
 
 
+# 소개 CSS에서 반경 검사를 건너뛰는 그림 요소(누를 것이 아님): 종이 조각·다발(.p>b .p.k>b .fl>b), 잠금 화면·폰 테두리·액자(.lock .ph .frm),
+# 알림 카드·아이콘(.nt .nt-i), 빛의 띠 막대(.bar)
+LANDING_FIG = r"\.p(?:\.k)?>b|\.fl>b|\.lock\b|\.ph\b|\.frm\b|\.nt\b|\.nt-i\b|\.bar\b"
+
+
 def check_radius(check, css_files):
-    """반경 단계(2026-12-02): 공개·관리 CSS의 border-radius는 토큰(--r-0~3)·0·50%(점)·4px 이하(선·막대 끝·포커스)만. 999px 같은 알약 값과 그 밖의 px 값 금지.
-    예외는 스위치(.sw, 관례상 알약)와 슬라이더 손잡이(.trk .hd, 원) 두 곳."""
+    """반경 단계(2026-12-02): 공개·관리·소개 CSS의 border-radius는 토큰(--r-0~3)·0·50%(점)·4px 이하(선·막대 끝·포커스)만. 999px 같은 알약 값과 그 밖의 px 값 금지.
+    예외는 스위치(.sw, 관례상 알약)와 슬라이더 손잡이(.trk .hd, 원) 두 곳, 소개(landing.css)는 그림 요소(LANDING_FIG: 종이 조각·다발,
+    폰 화면·액자·알림 카드, 빛의 띠 막대)."""
     bad = []
     for f in css_files:
         txt = re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S)
@@ -322,6 +344,8 @@ def check_radius(check, css_files):
                         continue
                     if re.search(r"\.sw\b|\.trk \.hd", sel):
                         continue
+                    if f.name == "landing.css" and re.search(LANDING_FIG, sel):
+                        continue
                     bad.append(f"{f.name} {sel.strip()[-40:]}: {part}")
-    check("A9 반경은 단계 토큰(--r-0~3)·점(50%)·4px 이하만, 단추·칩 알약 0(공개·관리 CSS, 2026-12-02)", not bad, "; ".join(bad[:4]) or f"{len(css_files)}파일")
+    check("A9 반경은 단계 토큰(--r-0~3)·점(50%)·4px 이하만, 단추·칩 알약 0(공개·관리·소개 CSS, 2026-12-02)", not bad, "; ".join(bad[:4]) or f"{len(css_files)}파일")
 

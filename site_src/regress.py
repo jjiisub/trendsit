@@ -50,6 +50,8 @@ ITEMS = [
     ("R17b", "도착한 출처가 칠한 채 그대로(움직임 뺌)", [("trendsit.css", "animation:src-hl 1.8s var(--ease-p)", "animation:none")], "srcflash", ("P-6",), []),
     ("R18", "'한눈에' 줄이 핵심 수치에 안 붙음(모의 회귀: glance 줄 버림)", [("build_figs.py", "    return out[:5]", "    return tile_order(t)")], "static", ("A9 '한눈에'",), []),
     ("R19", "단추가 판보다 둥긂(모의 회귀: 단추 알약)", [("../trendsit/admin/ui/admin.css", "padding:0 18px;border:0;border-radius:var(--r-1);cursor:pointer;", "padding:0 18px;border:0;border-radius:999px;cursor:pointer;")], "static", ("A9 반경",), []),
+    ("R20", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 비율 대신 고정)", [("landing.css", "scale:var(--lgs,.25);opacity:0", "scale:.25;opacity:0")], "aboutmotion", ("A-3",), []),
+    ("R21", "진행 점이 밤길 모서리에 걸침(넓은 화면, 길 아래 끝을 옛 8svh로)", [("landing.css", "top:14svh;bottom:calc(100svh - var(--sb))}", "top:14svh;bottom:8svh}")], "aboutctl", ("A-4",), []),
 ]
 
 
@@ -75,6 +77,8 @@ def judge(out, only, data):
         cp.judge_close(cp_check, out["paper"].get("close"))
     if only == "srcflash":
         cp.judge_srcflash(cp_check, out["paper"].get("srcFlash"))
+    if only == "aboutctl":
+        cp.judge_about_ctl(cp_check, out["about"].get("ctl"))
     if only == "aboutmotion":
         mo = out["about"]["motion"]
         bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
@@ -109,7 +113,7 @@ def run_item(item, data_path, base_only):
             res = []
             collect = lambda n, ok, d="": res.append((n, bool(ok), d))  # noqa: E731
             cp.check_head_lines(collect, site, data, check.page_url)
-            cp.check_radius(collect, [src / "trendsit.css", src / "tokens.css", tmp / "trendsit" / "admin" / "ui" / "admin.css"])
+            cp.check_radius(collect, [src / "trendsit.css", src / "tokens.css", src / "landing.css", tmp / "trendsit" / "admin" / "ui" / "admin.css"])
             res = [x for x in res if x[0].startswith(prefixes)]
             return iid, name, "잡음" if any(not ok for _, ok, _ in res) else "놓침", res
         node, pw = check.find_playwright()
