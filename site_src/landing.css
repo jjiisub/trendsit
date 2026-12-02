@@ -123,6 +123,18 @@ h1:focus,h2:focus{outline:none}
 .dots{display:flex;gap:7px;height:5px;padding-top:2px;box-sizing:content-box}
 .dots i{width:5px;height:5px;border-radius:50%;background:rgb(238 232 218 / .24);transition:background-color .4s}
 .js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l)}
+/* 진행 표시 비교(12/2 fix-about2, "아래로 넘어가는데 가로 점이라 이상함"): data-nav = 1 오른쪽 가장자리 세로 점 / 2 하단 가운데 세로 눈금 + 꺾쇠 / 3 가로 점 + 지금 점 아래 꺾쇠.
+   기본은 빌드가 정하고, 주소에 ?nav=1|2|3을 붙이면 바꿔 볼 수 있다(비교용) */
+.js[data-nav="1"] .dots{position:fixed;right:max(14px,env(safe-area-inset-right));top:50%;translate:0 -50%;flex-direction:column;height:auto;padding:0}
+@media (min-width:900px){.js[data-nav="1"] .dots{right:max(24px,env(safe-area-inset-right))}}
+.js[data-nav="2"] .dots{flex-direction:column;align-items:center;gap:2px;height:auto;padding:0;translate:0 0}
+.js[data-nav="2"] .dots i{width:2px;height:3px;border-radius:1px}
+.js[data-nav="2"][data-n="2"] .dots i:nth-child(1),.js[data-nav="2"][data-n="3"] .dots i:is(:nth-child(1),:nth-child(2)),.js[data-nav="2"][data-n="4"] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3)){background:rgb(238 232 218 / .5)}
+.js[data-nav="2"] .dots::after,.js[data-nav="3"] .dots::after{content:"";width:7px;height:7px;border-right:1.5px solid rgb(238 232 218 / .55);border-bottom:1.5px solid rgb(238 232 218 / .55);rotate:45deg}
+.js[data-nav="2"] .dots::after{margin-top:1px}
+.js[data-nav="3"] .dots{position:relative}
+.js[data-nav="3"] .dots::after{position:absolute;left:calc((var(--k,1) - 1) * 12px);top:12px;width:5px;height:5px;transition:left .4s var(--ease)}
+.js[data-nav="3"][data-n="2"]{--k:2}.js[data-nav="3"][data-n="3"]{--k:3}.js[data-nav="3"][data-n="4"]{--k:4}
 /* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨는다(넘기기는 밀기·휠·키 그대로) */
 @media (max-height:459px){.js .dots{visibility:hidden}}
 /* 스크롤 안내: 누를 영역 44, 보이는 것은 꺾쇠 셋(세로 7px 간격). 자리는 옛 다음 화살표의 가운데와 같은 높이 */
@@ -142,7 +154,8 @@ h1:focus,h2:focus{outline:none}
 .js .go5{display:flex;align-items:center;gap:8px;position:fixed;left:50%;translate:-50% 0;z-index:9;top:calc(100svh - 64px - env(safe-area-inset-bottom));min-height:44px;padding:0 20px;
   border-radius:var(--r-1);background:rgb(36 33 28 / .88);color:var(--floor);text-decoration:none;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px -8px rgb(36 33 28 / .5);
   opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
-.go5::before{content:"";width:8px;height:8px;border-left:1.6px solid currentColor;border-top:1.6px solid currentColor;rotate:45deg;translate:0 2px}
+/* 12/2 fix-about2: 시작 화면 스크롤 안내와 같은 방향·모양(아래 꺾쇠). 전에는 위 꺾쇠라 같은 동작을 반대 그림으로 말했다 */
+.go5::before{content:"";width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -2px}
 .js[data-n="5"] .go5{opacity:1;visibility:visible;transition:opacity .45s .95s}
 .js[data-n="5"] .hd,.js[data-n="5"] .ctl{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 .js.out .go5{opacity:0;translate:-50% -10px;transition:opacity .16s,translate .16s}
@@ -279,9 +292,9 @@ h1:focus,h2:focus{outline:none}
   .js .chv i:nth-child(2){animation-delay:.2s}
   .js .chv i:nth-child(3){animation-delay:.4s}
   @keyframes chv{0%,60%,100%{opacity:.25}25%{opacity:.95}}
-  /* 5: 올리라는 표시가 살짝 */
+  /* 5: 다음 표시가 아래로 살짝 */
   .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
-  @keyframes nudge{0%,60%,100%{translate:0 2px}30%{translate:0 -2px}}
+  @keyframes nudge{0%,60%,100%{translate:0 -2px}30%{translate:0 2px}}   /* 아래로 살짝(시작 화면 꺾쇠가 흘러내리는 방향) */
 }
 /* 움직임 줄임: 연출 없이 상태만 바로 바뀐다 */
 @media (prefers-reduced-motion:reduce){

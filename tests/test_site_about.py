@@ -101,6 +101,14 @@ def test_lock_date_has_month_day():
     assert bl.lock_date(b) == "11월 30일 월요일"
 
 
+def test_next_arrows_point_down():
+    """다음으로 가는 표시는 모두 아래 꺾쇠(12/2 fix-about2): 시작 화면 스크롤 안내·장면 5 안내·진행 표시가 같은 방향"""
+    css = (SRC / "landing.css").read_text(encoding="utf-8")
+    go5 = re.search(r"\.go5::before\{[^}]*\}", css).group(0)
+    assert "border-right" in go5 and "border-bottom" in go5 and "border-top" not in go5
+    assert "border-right" in re.search(r"\.chv i\{[^}]*\}", css).group(0)
+
+
 sys.path.insert(0, str(SRC))
 
 
