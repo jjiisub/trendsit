@@ -357,7 +357,8 @@ const fire = (pg, type, x, y, sel) => pg.evaluate(([type, x, y, sel]) => {
 }, [type, x, y, sel]);
 const dragDown = async (pg, sel, step = 25) => { await fire(pg, 'touchstart', 200, 300, sel); for (let i = 1; i <= 8; i++) { await sleep(16); await fire(pg, 'touchmove', 200, 300 + step * i, sel); } await fire(pg, 'touchend', 200, 300 + step * 8, sel); await sleep(700); };
 const state = (pg) => pg.evaluate(() => ({ path: location.pathname, y: Math.round(scrollY), ov: !!document.querySelector('.ov'), fly: !!document.querySelector('.ov.fly'),
-  title: (document.querySelector('.ov .t-t') || {}).textContent || null, sk: !!document.querySelector('.ov .paper.sk'), up: document.documentElement.classList.contains('up'),
+  // 제목 끝의 공개 표시("원문과 다를 수 있음", .chk 링크)는 목록 행 제목에 없으므로 빼고 비교한다(2026-12-02 실제 데이터 390에서 이것만으로 실패)
+  title: (() => { const t = document.querySelector('.ov .t-t'); if (!t) return null; const c = t.cloneNode(true); c.querySelectorAll('.chk').forEach((e) => e.remove()); return c.textContent.trimEnd(); })(), sk: !!document.querySelector('.ov .paper.sk'), up: document.documentElement.classList.contains('up'),
   overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
 // 화면 안에 다 보이는 행 중 마지막(머리에 가리지 않은 것)을 좌표로 누른다
 const pressRow = async (pg, w, first = false) => {
