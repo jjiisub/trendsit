@@ -1,6 +1,7 @@
 # 파비콘·앱 아이콘 SVG 원본(2026-12-02, 종이·올리브 테마). 실행: python3 site_src/icons_src/make_icons.py [--all 비교폴더]
-# 기본: 고른 안(PICK)의 SVG를 site_src/static/에 쓴다(favicon.svg·favicon-16.svg·apple-touch-icon.svg, 192·512용 icon-maskable.svg는 이 폴더).
+# 기본: 고른 안(PICK)의 SVG를 site_src/static/에 쓴다(--og: 공유 이미지 톱니만)(favicon.svg·favicon-16.svg·apple-touch-icon.svg, 192·512용 icon-maskable.svg는 이 폴더).
 # PNG·ICO·og-image는 render.js가 이 SVG에서 만든다(node render.js <playwright-core>). 의존성 없음: 글자 모양은 Pretendard 500의 "t"·":" 윤곽을 그대로 옮겨 둠.
+# 공유 이미지의 ":" 톱니(og-gear.svg·og-gear2.svg, 이 폴더)도 여기서 쓴다: 소개 시작 화면 큰 로고와 같은 톱니(build_landing의 _gear_path·RC·구멍 11).
 import math
 import pathlib
 import sys
@@ -111,6 +112,17 @@ def maskable(fn):
     return svg(bg + f'<g transform="translate(6.4 6.4) scale(.8)">{inner}</g>')
 
 
+def write_og_gears():
+    """공유 이미지용 톱니 둘(viewBox 100, 밝은 올리브, 구멍 = 밤 바탕). 둘째는 반 이만큼 돌려 이가 엇갈리게"""
+    sys.path.insert(0, str(HERE.parent))
+    from build_landing import GEAR, RC, _gear_path
+    d = _gear_path(GEAR[0], GEAR[1])
+    for name, rot in (("og-gear.svg", 0), ("og-gear2.svg", 180 / GEAR[0])):
+        body = (f'<g fill="{OLI_L}" transform="rotate({rot} 50 50)"><path d="{d}"/><circle cx="50" cy="50" r="{RC}"/>'
+                f'<circle fill="{NIGHT}" cx="50" cy="50" r="11"/></g>')
+        (HERE / name).write_text(svg(body, 100), encoding="utf-8")
+
+
 def write_pick():
     fn = CANDS[PICK][1]
     (STATIC / "favicon.svg").write_text(svg(fn()), encoding="utf-8")
@@ -132,5 +144,8 @@ def write_all(out):
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--all":
         write_all(sys.argv[2])
+    elif len(sys.argv) > 1 and sys.argv[1] == "--og":
+        write_og_gears()
     else:
         write_pick()
+        write_og_gears()
