@@ -44,6 +44,7 @@ ITEMS = [
     ("R13", "소개 조각 안 표시 가운데(넓은 화면)", [("landing.css", ".p{--hh:calc(var(--h) * var(--m))}", ".p{--hh:var(--h)}")], "aboutmotion", ("A-3",), []),
     ("R14", "소개 장면 2 세로 자리(PC, 모의 회귀: 고정 px)", [("landing.css", '[data-r="beam2"]{--L:calc(50svh - 6px);', '[data-r="beam2"]{--L:330px;')], "aboutmotion", ("A-3",), []),
     ("R15", "다발 → 알림 덜컹(모의 회귀: 다발이 알림으로 작아지는 전환을 즉시)", [("landing.css", "--td:.62s;--tl:calc(var(--i) * .028s);", "--td:0s;--tl:0s;")], "aboutmotion", ("A-3",), []),
+    ("R16", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 비율 대신 고정)", [("landing.css", "scale:var(--lgs,.25);opacity:0", "scale:.25;opacity:0")], "aboutmotion", ("A-3",), []),
 ]
 
 

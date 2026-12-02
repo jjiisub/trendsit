@@ -101,18 +101,23 @@ SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 문구는 확정 �
 ]
 
 
+WM = '<span>trends</span><i>:</i><b>IT</b>'  # 워드마크 글자(머리·시작 화면의 큰 로고가 같은 글자)
+
+
 def body_html():
-    secs = ""
+    # 장면 0 = 시작 화면(큰 로고). 스크립트가 켜지면 큰 로고(.lg)가 한 번 밀 때 머리 워드마크 자리로 줄어 들어간다
+    secs = (f'<section class="sc s0 on" id="s0" aria-labelledby="h0"><div class="in">\n<div class="tx"><h1 class="big lgt" id="h0" tabindex="-1">{WM}</h1></div>\n'
+            '<a class="cue" href="#s1">다음</a></div></section>\n')
     for i, (h, sub, cue) in enumerate(SCENES, 1):
-        tag = "h1" if i == 1 else "h2"
-        secs += (f'<section class="sc s{i}{" on" if i == 1 else ""}" id="s{i}" aria-labelledby="h{i}"><div class="in">\n'
-                 f'<div class="tx"><{tag} class="big" id="h{i}" tabindex="-1">{h}</{tag}>\n<p class="sub">{sub}</p></div>\n'
+        secs += (f'<section class="sc s{i}" id="s{i}" aria-labelledby="h{i}"><div class="in">\n'
+                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1">{h}</h2>\n<p class="sub">{sub}</p></div>\n'
                  f'<a class="cue" href="#s{i + 1}">{cue}</a></div></section>\n')
     secs += ('<section class="sc s5" id="s5" aria-labelledby="h5"><div class="in">\n'
              f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">열면 바로<br>이번 주 목록</h2>\n<a class="go" href="{LIST}">이번 주 목록 보기</a></div></div></section>\n')
-    return ('<header class="hd"><a class="wm" href="#s1" aria-label="trends:IT 소개 처음으로"><span>trends</span><i>:</i><b>IT</b></a>'
+    return (f'<header class="hd"><a class="wm" href="#s0" aria-label="trends:IT 소개 처음으로">{WM}</a>'
             f'<a class="skip" href="{LIST}">바로 목록</a></header>\n<div class="sky" aria-hidden="true"><i class="glow"></i></div>\n'
             + stage_html()
+            + f'<div class="lg" aria-hidden="true">{WM}</div>\n'
             + '<div class="screen" aria-hidden="true"><div class="scr-in"><iframe tabindex="-1" loading="eager"></iframe></div><i class="frm"></i>\n'
             '<div class="lock"><p class="lk-d">월요일 아침</p><div class="nt"><span class="nt-i"><b>t:</b><i class="dot"></i></span>'
             '<span class="nt-t"><b>trends:IT</b><span>이번 주 브리핑이 도착했습니다</span></span></div></div></div>\n'

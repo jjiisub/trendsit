@@ -1,5 +1,5 @@
 // 소개(/about/) 관문(A-1·A-2, 2026-12-01 랜딩 이식). gate.js가 aboutAll(pw.webkit, base, list)로 부르고, 판정은 check_public.judge_about.
-// 재는 것: 장면 1 → 5를 입력(밀기·휠·키·다음 화살표)으로 넘기기, ↑로 되돌아가기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
+// 재는 것: 시작 화면(장면 0, 큰 로고) → 장면 1 → 5를 입력(밀기·휠·키·다음 화살표)으로 넘기기, ↑로 되돌아가기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
 // 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 장면 1~4의 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44), 스크립트 끔, 움직임 줄임.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const phone = (h, o = {}) => ({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true, ...o });
@@ -34,8 +34,9 @@ async function touchFlow(wk, base, about) {
   await ctx.addInitScript(() => addEventListener('pagereveal', (e) => { window.__vt = !!e.viewTransition; }));
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(base + about); await sleep(1500);
-  r.prevented = await swipe(p, 120); await sleep(2300); r.seq = [(await st(p)).cur];   // 1 → 2
-  for (let i = 0; i < 3; i++) { await swipe(p, 120); await sleep(2300); r.seq.push((await st(p)).cur); }   // → 3 → 4 → 5
+  r.start = await st(p);   // 시작 화면 = 장면 0
+  r.prevented = await swipe(p, 120); await sleep(1500); r.seq = [(await st(p)).cur];   // 0 → 1
+  for (let i = 0; i < 4; i++) { await swipe(p, 120); await sleep(2300); r.seq.push((await st(p)).cur); }   // → 2 → 3 → 4 → 5
   r.frame = await p.evaluate(() => { const f = document.querySelector('.screen iframe'); let d = null; try { d = f.contentDocument; } catch (e) { /* 다른 출처면 못 읽음 */ }
     return { src: f.getAttribute('src'), path: d && d.location.pathname, list: !!(d && d.querySelector('.home-desk')), pe: getComputedStyle(f).pointerEvents }; });
   await p.evaluate(() => window.__h.show(1)); await sleep(900);
@@ -59,11 +60,11 @@ async function deskFlow(wk, base, about) {
   const ctx = await wk.newContext(desk(1280, 800)), p = await ctx.newPage(), errs = [], r = { errs };
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(base + about); await sleep(1500);
-  await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면
-  await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(1600);
+  await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면(시작 화면 → 1)
+  await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(2300);   // 장면 2 연출 2.1초
   await p.keyboard.press('ArrowDown'); r.key = (await st(p)).cur; await sleep(1600);
   await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);   // 다음 화살표(하단 가운데)
-  await p.keyboard.press('Home'); await sleep(900); r.home = (await st(p)).cur;
+  await p.keyboard.press('Home'); await sleep(1200); r.home = (await st(p)).cur;   // Home = 시작 화면
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowDown');
   await sleep(150); r.keys3Now = (await st(p)).cur; await sleep(3500); r.keys3After = (await st(p)).cur;   // 키는 하나만 줄 세운다: 셋 = 두 장면
   await p.keyboard.press('ArrowUp'); await sleep(900); r.keyUp = (await st(p)).cur;   // 이전 장면 단추가 없으니 ↑가 되돌아가는 길
@@ -78,18 +79,19 @@ async function layout(wk, base, about, list) {
   for (const [W, H] of SIZES) {
     const ctx = await wk.newContext(dev(W, H)), p = await ctx.newPage(), r = out[`${W}x${H}`] = { scenes: [] };
     await p.goto(base + about); await sleep(2400);
-    for (const n of [1, 2, 3, 4, 5]) {
-      if (n > 1) { await p.evaluate((n) => window.__h.show(n), n); await sleep(n === 2 ? 3000 : 2500); }
+    for (const n of [0, 1, 2, 3, 4, 5]) {
+      if (n > 0) { await p.evaluate((n) => window.__h.show(n), n); await sleep(n === 2 ? 3000 : 2500); }
       r.scenes.push(await p.evaluate((n) => {
         const vis = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > .15; };
-        let els = n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
+        let els = n === 0 ? [...document.querySelectorAll('.bits .p, .lg')].filter(vis) : n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
         if (n === 2) els.push(...[...document.querySelectorAll('.fx>*')].filter(vis));
         const rs = els.map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.bottom > 0 && q.top < innerHeight);
         const btns = [...document.querySelectorAll('button')].filter(vis).map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
-        const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
-        const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(...kids.map((q) => q.bottom));
+        const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = n === 0 ? [] : [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
+        const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(0, ...kids.map((q) => q.bottom));
+        const big = [...document.querySelectorAll('.sc.on .big')].map((e) => parseFloat(getComputedStyle(e).fontSize)), sub = [...document.querySelectorAll('.sc.on .sub')].map((e) => parseFloat(getComputedStyle(e).fontSize));
         return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top), btns,
-          overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2) };
+          overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2), big: big[0] || null, sub: sub[0] || null };
       }, n));
     }
     // 끝 상태(액자가 걷힌 그림)와 목록 첫 화면
@@ -115,7 +117,8 @@ async function edge(wk, base, about) {
   const ctx = await wk.newContext(phone(844, { reducedMotion: 'reduce' })), p = await ctx.newPage();
   await p.goto(base + about); await sleep(800);
   r.rm = {};
-  for (const n of [2, 3, 4, 5]) {
+  { const a = await p.screenshot(); await sleep(1200); r.rm[0] = { still: a.equals(await p.screenshot()), cur: (await st(p)).cur }; }   // 시작 화면도 멈춘 그림
+  for (const n of [1, 2, 3, 4, 5]) {
     await p.evaluate((n) => window.__h.show(n), n); await sleep(120);
     const a = await p.screenshot(); await sleep(1200); const b = await p.screenshot();
     r.rm[n] = { still: a.equals(b), cur: (await st(p)).cur };
@@ -154,6 +157,14 @@ async function aboutMotion(wk, base, about) {
       return q.height > 4 && H > 4 && offs.length ? +(((top + top + Math.max(...offs) + lh) / 2) / H).toFixed(3) : null; }).filter((v) => v !== null));
     const off = r.inner.filter((v) => Math.abs(v - 0.5) > 0.04);   // 지금 0.489~0.504, 옛 식(원래 높이 기준)은 약 0.42
     if (!r.inner.length || off.length) r.bad.push(`조각 안 줄 가운데 ${off.slice(0, 3)}(조각 ${r.inner.length})`);
+    // ⑤ 시작 화면 → 장면 1: 큰 로고가 도착하는 순간(바꿔 끼우기 직전) 머리 워드마크와 글자 자리가 같다(왼쪽·세로 가운데·오른쪽 끝 1px 안)
+    await p.evaluate(() => window.__h.show(1)); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    r.logo = await p.evaluate(() => { const A = document.getAnimations().filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
+      const end = Math.max(...A.map((a) => a.effect.getComputedTiming().endTime)); A.forEach((a) => { a.pause(); a.currentTime = end - 1; });
+      const q = (s) => document.querySelector(s).getBoundingClientRect(), l = q('.lg span'), w = q('.wm span'), lb = q('.lg b'), wb = q('.wm b');
+      const out = { n: A.length, dx: +(l.left - w.left).toFixed(1), dy: +((l.top + l.bottom) / 2 - (w.top + w.bottom) / 2).toFixed(1), dr: +(lb.right - wb.right).toFixed(1) }; A.forEach((a) => a.finish()); return out; });
+    if (!r.logo.n || Math.max(Math.abs(r.logo.dx), Math.abs(r.logo.dy), Math.abs(r.logo.dr)) > 1) r.bad.push(`로고 → 워드마크 자리 ${JSON.stringify(r.logo)}`);
+    await sleep(1400);
     // ① ③ 장면 2
     await p.evaluate(() => window.__h.show(2)); await sleep(3600);
     const rest = await p.evaluate(() => [...document.querySelectorAll('.p.k')].map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top]; }));

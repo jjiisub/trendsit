@@ -135,3 +135,18 @@ def test_checker_about_rules(site, tmp_path):
     shutil.rmtree(bad2 / "about")
     (bad2 / "index.html").write_text(read(bad2, "index.html").replace('href="/about/"', 'href="/week/"'), encoding="utf-8")
     assert {"A7 페이지", "A-0 소개(/about/)", "C-4 공개"} <= failed(bad2)
+
+
+def test_about_start_screen(site):
+    """시작 화면(장면 0, 2026-12-02): 맨 앞 섹션 = 큰 로고(h1 하나, 워드마크와 같은 글자), 큰 로고 무대 사본은 aria-hidden,
+    워드마크·Home = 시작 화면, 진행 점은 장면 1~4의 넷 그대로. 그림·글꼴 추가 전송 없음(img·새 링크 없음)."""
+    about = read(site, "about/index.html")
+    body = about.split("<body>")[1]
+    secs = re.findall(r'<section class="sc (s\d)', body)
+    assert secs == ["s0", "s1", "s2", "s3", "s4", "s5"]
+    assert re.findall(r"<h1[^>]*>(.*?)</h1>", body, re.S) == ["<span>trends</span><i>:</i><b>IT</b>"]
+    assert '<div class="lg" aria-hidden="true"><span>trends</span><i>:</i><b>IT</b></div>' in body
+    assert 'class="wm" href="#s0"' in body
+    assert "<img" not in body and "<svg" not in body
+    pre = re.findall(r'<link rel="preload" href="([^"]+)"', about)
+    assert len(pre) == 2 and all(h.endswith(".core.woff2") for h in pre)  # 큰 로고도 목록과 같은 글꼴 조각(추가 전송 없음)
