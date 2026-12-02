@@ -19,7 +19,7 @@ def test_b7_weeks_published_keeps_rows(tmp_path):
         db.conn.execute("UPDATE weeks SET status='published' WHERE week='2026-W40'")
     db.conn.rollback()
 
-    assert db.migrate() == [40]
+    assert [n for n in db.migrate() if n <= 40] == [40]  # 41 이후(12/2 topics.hidden 등)도 함께 적용됨
     rows = {r["week"]: dict(r) for r in db.conn.execute("SELECT * FROM weeks")}
     assert rows["2026-W40"] == {"week": "2026-W40", "start_day": "2026-09-28", "end_day": "2026-10-04",
                                 "status": "done", "current_run_id": "run-a", "published_at": None}

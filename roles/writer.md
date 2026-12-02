@@ -6,7 +6,7 @@ output: TopicPage
 tools: []
 max_steps: 1
 max_depth: null
-max_tokens: 6000
+max_tokens: 4500
 temperature: 0.3
 includes: [skills/style_ko.md, skills/diagrams.md]
 task: "위 원문만으로 이 토픽을 절 구조의 토픽 페이지로 쓴다."
