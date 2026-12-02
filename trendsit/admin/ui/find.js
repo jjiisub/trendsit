@@ -63,7 +63,7 @@ function why() {
       else {
         const s = box._cache?.[o.c] ?? (box._pending = o.c, null); if (s === null && box._pending === o.c) { sugLater(o); }
         box._s = s;
-        sug = s === null ? '<div class="sug"><span class="k">조정 제안</span><p class="calc">계산 중</p></div>' : s ? `<div class="sug${on ? ' on' : ''}"><span class="k">조정 제안${dot}정렬 기준</span><p>${RK.KEYS.filter((k) => s.w[k] !== w[k]).map((k) => `${NAME[k]} <b>${w[k]} → ${s.w[k]}</b>`).join(', ')}<br>정렬 ${now}위 → <b>${s.at}위</b>${dot}상위 ${RK.CUT} 안${dot}지난주 토픽 ${RK.C.filter((c) => c.pub).length}개 중 ${s.kept}개 유지</p>
+        sug = s === null ? '<div class="sug"><span class="k">조정 제안</span><p class="calc">계산 중</p></div>' : s ? `<div class="sug${on ? ' on' : ''}"><span class="k">조정 제안${dot}정렬 기준</span><p>${RK.KEYS.filter((k) => s.w[k] !== w[k]).map((k) => `${NAME[k]} <b>${w[k]} → ${s.w[k]}</b>`).join(', ')}<br>정렬 ${now}위 → <b>${s.at}위</b>(상위 ${RK.CUT} 안)${dot}지난주 토픽 ${RK.C.filter((c) => c.pub).length}개 중 ${s.kept}개 유지</p>
           <div class="acts"><button class="btn${on ? '' : ' pri'}" type="button" id="w-add">${on ? '빼기' : '변경에 추가'}</button><a class="btn quiet" href="/admin/rules?w=${RK.KEYS.map((k) => s.w[k]).join(',')}&hl=${o.c}#r-h">정렬 보기</a></div></div>`
           : '<div class="sug"><span class="k">조정 제안 없음</span></div>';
       }
