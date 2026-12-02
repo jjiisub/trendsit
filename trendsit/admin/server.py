@@ -360,6 +360,14 @@ def build_settings(port: int, env: dict[str, str] | None = None) -> Settings:
     return Settings(verifier, {origin}, runs_dir=runs_dir)
 
 
+def _latest_brief(app: Any) -> dict[str, Any] | None:
+    """시험 알림 내용: 가장 최근 발행 주의 실제 브리핑 알림(push.hooks와 같은 제목·본문·주소)."""
+    from ..push import hooks as push_hooks
+
+    with app._db() as conn:
+        return push_hooks.latest_brief_payload(conn) if conn is not None else None
+
+
 def serve(port: int = DEFAULT_PORT, admin_dir: Path | None = None, db_path: Path | None = None,
           site_json: Path | None = None) -> None:
     import threading
@@ -370,7 +378,7 @@ def serve(port: int = DEFAULT_PORT, admin_dir: Path | None = None, db_path: Path
     settings = build_settings(port)
     app = AdminApp(admin_dir or overlay.admin_dir(), db_path=db_path, site_json=site_json)
     # 알림 등록·시험 발송(trendsit/push). Access 검증은 이 서버가 먼저 하므로 push 쪽 authorize는 모두 허용
-    app.push_app = PushApp(key_dir=app.push_dir, prefix=PUSH_PREFIX)  # type: ignore[attr-defined]
+    app.push_app = PushApp(key_dir=app.push_dir, prefix=PUSH_PREFIX, test_payload=lambda: _latest_brief(app))  # type: ignore[attr-defined]
     threading.Thread(target=_warm, args=(app,), daemon=True).start()
     httpd = ThreadingHTTPServer((HOST, port), make_handler(app, settings))
     httpd.daemon_threads = True

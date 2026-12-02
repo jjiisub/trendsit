@@ -381,7 +381,7 @@ def weekly(db: DB, cfg: OpsConfig, *, week: str | None = None, now: datetime | N
                     log.add("publish", None, pub, round(time.monotonic() - t0, 1), err="빌드 실패 또는 발행 불가(로그 참고)")
                     status, code = ("ok", 0) if pub == 0 else ("failed", 1)
                     if pub == 0:
-                        push_hooks.published(cfg, week)  # 켜져 있을 때만, 예외 없음(발행 결과 불변)
+                        push_hooks.published(cfg, week, db.conn)  # 켜져 있을 때만, 예외 없음(발행 결과 불변)
         finally:
             _close_run(db, tr, status, {"week": week, "steps": log.steps} | _pull_summary())
     return code
