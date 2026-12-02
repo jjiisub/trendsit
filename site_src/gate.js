@@ -527,18 +527,21 @@ async function paperBands(pw) {
 // ① 화면 아래 40px 안에 닿는 fixed 요소 0(보이는 것만) ② 닫기 시작 때 뒤 목록 행이 보이던 자리 그대로(≤ 1px) ③ 끝 시점에 종이가 화면 밖·어둠막 0이고 닫힌 직후 행 자리가 같음(≤ 1px)
 //    (읽던 자리에서 닫아도 종이가 화면 아래에 남았다가 걷히며 사라지지 않음)
 // ④ 닫힌 직후 fixed 요소 0, 바탕(html.up)·theme-color가 목록 쪽
-const fixedBottom = (pg) => pg.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const c = getComputedStyle(e); if (c.position !== 'fixed' || c.display === 'none' || c.visibility === 'hidden') return false;
-  const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.bottom > innerHeight - 40 && q.top < innerHeight; }).map((e) => (e.id ? '#' + e.id : '') + '.' + String(e.className).split(' ')[0]));
+// ⑤ (2026-12-02 실기 녹화 "끝에 조금 남았다가 덜컥") 정리 직전 종이 윗변이 큰 뷰포트 + 40px 아래. 아이폰 사파리는 innerHeight가 큰 뷰포트(아래 막대 뒤까지)보다 작아
+//    'short'는 innerHeight를 120px 작게 속여 그 상황을 만든다. 그리고 마지막 40ms에도 평균 속도의 절반 넘게 움직임(끝에서 느려져 화면 아래에 머무르지 않음)
+const fixedBottom = (pg) => pg.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const c = getComputedStyle(e), ih = window.__ih || innerHeight; if (c.position !== 'fixed' || c.display === 'none' || c.visibility === 'hidden') return false;
+  const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.bottom > ih - 40 && q.top < ih; }).map((e) => (e.id ? '#' + e.id : '') + '.' + String(e.className).split(' ')[0]));
 const rowTops = (pg) => pg.evaluate(() => [...document.querySelectorAll('#topics .row')].map((a) => a.getBoundingClientRect().top));
 const maxDiff = (a, b, h) => Math.round(Math.max(0, ...a.map((y, i) => (y > -100 && y < h + 100 ? Math.abs(b[i] - y) : 0))) * 10) / 10;
-async function paperClose(br, home, w, how, where) {
-  const h = innerHeightOf(w), ctx = await br.newContext({ ...DEV[w], deviceScaleFactor: 1 }), pg = await ctx.newPage(), r = { w, how, where, bad: [], frames: 0 };
+async function paperClose(br, home, w, how, where, short = false) {
+  const h = innerHeightOf(w), ctx = await br.newContext({ ...DEV[w], deviceScaleFactor: 1 }), pg = await ctx.newPage(), r = { w, how: how + (short ? '(작은 innerHeight)' : ''), where, bad: [], frames: 0 };
   await pg.goto(base + home, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready);
   await pg.evaluate(() => scrollTo(0, 140)); await sleep(150);
   const tc0 = await pg.evaluate(() => document.querySelector('meta[name="theme-color"]').content);
   await pressRow(pg, w, true);
   if (!(await pg.$('.ov'))) { r.bad.push('종이가 안 뜸'); await ctx.close(); return r; }
   await pg.evaluate((y) => scrollTo(0, y), where); await sleep(250);
+  if (short) await pg.evaluate(() => { window.__ih = innerHeight; Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => window.__ih - 120 }); });
   // 닫기 0.3초 끝의 교체 타이머(wait(300))만 붙잡아 둔다: 시간축을 긁는 동안 종이를 걷지 않게. 다른 타이머는 그대로
   await pg.evaluate(() => { const st = window.setTimeout; window.__rel = []; window.setTimeout = (f, ms, ...a) => (ms === 300 ? (window.__rel.push(() => f(...a)), 0) : st(f, ms, ...a)); });
   const before = await rowTops(pg);
@@ -560,10 +563,12 @@ async function paperClose(br, home, w, how, where) {
     r.frames++;
   }
   // 끝 시점(전환 끝 0.5ms 앞: WebKit은 멈춘 전환을 끝 시각에 맞추면 문서를 굴리는 일이 있어 측정이 틀어진다)
-  r.end = await pg.evaluate(() => { for (const a of window.__A) a.currentTime = a.effect.getComputedTiming().endTime - 0.5;
-    const P = document.querySelector('.ov .sh-in').getBoundingClientRect(), S = getComputedStyle(document.querySelector('.ov-s'));
-    return { paperTop: Math.round(P.top), scrim: +(+S.opacity).toFixed(3), y: Math.round(scrollY) }; });
-  if (r.end.paperTop < innerHeightOf(w) || r.end.scrim > 0.01) r.bad.push(`끝 시점에 종이가 화면에 남음(윗변 ${r.end.paperTop}, 어둠막 ${r.end.scrim})`);
+  r.end = await pg.evaluate(() => { const at = (t) => { for (const a of window.__A) a.currentTime = Math.max(0, Math.min(t, a.effect.getComputedTiming().endTime)); return document.querySelector('.ov .sh-in').getBoundingClientRect().top; };
+    const e = Math.max(0, ...window.__A.filter((a) => a.transitionProperty).map((a) => a.effect.getComputedTiming().endTime)), t0 = at(0), t1 = at(e - 40.5), t2 = at(e - 0.5);
+    const S = getComputedStyle(document.querySelector('.ov-s'));
+    return { paperTop: Math.round(t2), scrim: +(+S.opacity).toFixed(3), y: Math.round(scrollY), lastRatio: +((t2 - t1) / (((t2 - t0) / e) * 40 || 1)).toFixed(2) }; });
+  if (r.end.paperTop < h + 40 || r.end.scrim > 0.01) r.bad.push(`끝 시점에 종이가 화면에 남음(윗변 ${r.end.paperTop}, 큰 뷰포트 ${h} + 40, 어둠막 ${r.end.scrim})`);
+  if (r.end.lastRatio < 0.5) r.bad.push(`끝에서 느려짐(마지막 40ms 이동 = 평균의 ${r.end.lastRatio}배)`);
   r.tcDuring = await pg.evaluate(() => document.querySelector('meta[name="theme-color"]').content);
   const rowsEnd = await rowTops(pg);
   await pg.evaluate(() => { for (const a of window.__A) a.finish(); for (const f of window.__rel.splice(0)) f(); }); await sleep(250);
@@ -586,8 +591,9 @@ async function paperCloses(pw) {
         const cases = [['esc', 0], ['esc', 400], ['back', 0], ['back', 400], ['outside', 0]];
         if (w !== 390) cases.push(['outside', 400]);
         if (w === 1280) cases.push(['x', 0], ['x', 400]); else if (name === 'webkit') cases.unshift(['drag', 0]);   // 끌기는 터치(WebKit 에뮬레이션)에서
-        for (const [how, where] of cases) {
-          const r = await Promise.race([paperClose(br, pages[0].path, w, how, where), sleep(90000).then(() => ({ w, how, where, bad: ['90초 넘게 멈춤'], frames: 0 }))]);
+        if (w === 390) { cases.push(['esc', 400, true], ['back', 0, true]); if (name === 'webkit') cases.push(['drag', 0, true]); }   // 아이폰처럼 innerHeight < 큰 뷰포트
+        for (const [how, where, short] of cases) {
+          const r = await Promise.race([paperClose(br, pages[0].path, w, how, where, short), sleep(90000).then(() => ({ w, how, where, bad: ['90초 넘게 멈춤'], frames: 0 }))]);
           out.push({ browser: name, ...r });
           if (process.env.GATE_LOG) process.stderr.write(`close ${name} ${w} ${how} ${where}: ${r.frames} frames ${JSON.stringify(r.bad.slice(0, 2))}\n`);
         }
@@ -614,7 +620,9 @@ async function srcFlash(br, home, topic) {
       const [x, y] = await pg.evaluate((h) => { const q = [...document.querySelectorAll(`a.ref[href="${h}"]`)].find((a) => a.getClientRects().length).firstElementChild.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, href);
       if (w === 1280) await pg.mouse.click(x, y); else await pg.touchscreen.tap(x, y); await sleep(150); };
     await tapRef(); r.first = await probe(pg); r.hash = await pg.evaluate(() => location.hash); r.want = href;
-    if (mode !== 'nojs') { await sleep(2200); r.settled = await pg.evaluate(() => { const x = document.querySelector('.src:target'); return x && getComputedStyle(x).backgroundColor; }); await tapRef(); r.again = await probe(pg); }
+    if (mode !== 'nojs') { await sleep(2200); r.settled = await pg.evaluate(() => { const x = document.querySelector('.src:target'); return x && getComputedStyle(x).backgroundColor; }); r.len1 = await pg.evaluate(() => history.length); await tapRef(); r.again = await probe(pg);
+      // 같은 번호 두 번째 누름(2026-12-02 "다시 누르면 이동 안 됨"): 출처 항목이 화면 안, 기록은 그대로
+      r.againView = await pg.evaluate((h) => { const q = document.getElementById(h.slice(1)).getBoundingClientRect(); return { top: Math.round(q.top), in: q.top >= 0 && q.top < innerHeight - 20, len: history.length, hash: location.hash }; }, href); }
     out.push(r); await ctx.close();
   }
   return out;

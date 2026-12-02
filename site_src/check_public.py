@@ -184,9 +184,9 @@ def judge_band(check, band):
 def judge_close(check, close):
     """gate.js paperCloses 결과(WebKit 390·834·1280 끌기·Esc·뒤로·바깥(·×), Chromium 같은 폭 끌기 제외 × 종이 스크롤 0·400, 시간축 40ms):
     닫는 동안 화면 아래 40px에 닿는 fixed 요소 0(아이폰 사파리가 그 바탕색으로 아래 막대 띠를 칠하는 조건, 2026-12-02 실기 녹화), 닫기 시작 때 뒤 목록 그대로,
-    끝 시점에 종이가 화면 밖·어둠막 0, 닫힌 직후 행 자리 그대로·fixed 0·바탕/theme-color 목록 쪽, 닫는 동안 theme-color 목록 쪽, scrollY 그대로."""
+    끝 시점에 종이 윗변이 큰 뷰포트 + 40 아래(innerHeight를 작게 속인 아이폰 경우 포함)·마지막 40ms도 평균 속도의 절반 넘게·어둠막 0, 닫힌 직후 행 자리 그대로·fixed 0·바탕/theme-color 목록 쪽, 닫는 동안 theme-color 목록 쪽, scrollY 그대로."""
     bad = [f"{r['browser']} {r['w']} {r['how']} 스크롤 {r['where']}: {m}" for r in close or [] for m in r["bad"]]
-    check("P-5 닫을 때 화면 아래(WebKit·Chromium 390·834·1280 × 끌기·Esc·뒤로·바깥·× × 종이 스크롤 0·400, 시간축 40ms): 아래 가장자리에 닿는 fixed 0, 뒤 목록 튐 0, 끝에 종이 화면 밖, 닫힌 직후 그대로·theme-color 목록",
+    check("P-5 닫을 때 화면 아래(WebKit·Chromium 390·834·1280 × 끌기·Esc·뒤로·바깥·× × 종이 스크롤 0·400, 시간축 40ms): 아래 가장자리에 닿는 fixed 0, 뒤 목록 튐 0, 끝에 종이 큰 뷰포트+40 밖·끝까지 같은 흐름, 닫힌 직후 그대로·theme-color 목록",
           bool(close) and not bad, "; ".join(bad[:4]) or f"{len(close)}경우 × 시점 {sum(r['frames'] for r in close)}")
 
 
@@ -209,7 +209,10 @@ def judge_srcflash(check, rs):
             a = r.get("again") or {}
             if r.get("settled") not in ("rgba(0, 0, 0, 0)", "transparent") or not (a.get("anim") and a.get("t0", 1e9) < 600):
                 bad.append(f"{k}: 다시 누름 {a}·가라앉은 뒤 {r.get('settled')}")
-    check("P-6 근거 번호 → 출처 형광이 1.5~2초에 원래로, 다시 누르면 다시(WebKit·Chromium 390·834·1280 띄운 종이·바로 연 상세, 움직임 줄임 = 칠한 채, 스크립트 끔 = CSS만)",
+            v = r.get("againView") or {}
+            if not v.get("in") or v.get("len") != r.get("len1") or v.get("hash") != r["want"]:
+                bad.append(f"{k}: 같은 번호 다시 누름 → 출처 화면 밖이거나 기록 늘어남 {v}(기록 {r.get('len1')})")
+    check("P-6 근거 번호 → 출처 형광이 1.5~2초에 원래로, 다시 누르면 출처로 다시 가서 다시 칠함·기록 그대로(WebKit·Chromium 390·834·1280 띄운 종이·바로 연 상세, 움직임 줄임 = 칠한 채, 스크립트 끔 = CSS만)",
           bool(rs) and not bad, "; ".join(bad[:4]) or f"{len(rs)}경우")
 
 

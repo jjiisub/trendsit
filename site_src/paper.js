@@ -6,13 +6,15 @@
   const H = document.documentElement, RM = matchMedia("(prefers-reduced-motion: reduce)"), EZ = "cubic-bezier(.22,1,.36,1)";
   // 집어 드는 움직임: 천천히 떼고 부드럽게 앉는 곡선 0.52초(앞이 빠르면 아이폰에서 첫 장면이 빠져 "확 뜬다")
   const LIFT = "cubic-bezier(.32,.4,.2,1)";
+  // 내려가는 움직임: 거의 고른 속도로 끝까지(끝에서 느려지면 종이 윗변이 화면 아래에 머물렀다가 걷힐 때 툭 사라진다, 12/2 실기 녹화). 시작 기울기 약 1
+  const DROP = "cubic-bezier(.33,.35,.75,.7)";
   H.classList.add("js");
   const slugOf = (u) => (new URL(u, location.href).pathname.match(/\/topic\/([\w-]+)\/$/) || [])[1];
   const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   const css = (el, ms, st, ez = EZ) => { el.style.transition = ms ? `transform ${ms}ms ${ez},opacity ${ms}ms ${ez}` : "none"; Object.assign(el.style, st); };
   const frame = () => Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), wait(80)]);   // 시작 모습이 한 번 그려진 뒤에
   // 맨 위에서 아래로 끌기(터치). 맨 위(top() 0)에서 시작한 몸짓만 잡는다. 화면 가장자리(사파리 뒤로 가기)·두 손가락은 건드리지 않는다
-  const drag = (el, move, end, top = () => scrollY) => {
+  const drag = (el, move, end, top = () => scrollY) => {   // end(닫을지, 놓을 때 아래로 속도 px/ms)
     let x0, y0, y1, t1, dy, v, mode = "no";
     el.addEventListener("touchstart", (e) => {
       const t = e.touches[0]; x0 = t.clientX; y0 = y1 = t.clientY; t1 = e.timeStamp; dy = v = 0;
@@ -28,15 +30,16 @@
       move(Math.max(0, dy));
     }, { passive: false });
     // 놓기 직전 80ms 넘게 멈춰 있었으면 던진 것이 아니다(마지막 이동 속도가 남아 머뭇거린 손이 닫기가 되지 않게)
-    const fin = (e) => { if (e.timeStamp - t1 > 80) v = 0; if (mode === "y") end(e.type === "touchend" && v > -0.2 && (dy > Math.min(140, innerHeight * 0.2) || (v > 0.5 && dy > 24))); mode = "no"; };
+    const fin = (e) => { if (e.timeStamp - t1 > 80) v = 0; if (mode === "y") end(e.type === "touchend" && v > -0.2 && (dy > Math.min(140, innerHeight * 0.2) || (v > 0.5 && dy > 24)), v); mode = "no"; };
     el.addEventListener("touchend", fin); el.addEventListener("touchcancel", fin);
   };
   // 손잡이는 "끌 수 있다"는 표시다. 스크립트가 있으면 탭으로는 닫지 않는다(꺼지면 목록으로 가는 링크)
   document.addEventListener("click", (e) => { if (e.target.closest(".grip")) e.preventDefault(); });
-  // 같은 근거 번호를 다시 누르면(:target이 그대로라 CSS만으로는 다시 안 칠해짐) 도착한 출처의 형광을 처음부터 다시
+  // 같은 근거 번호를 다시 누르면(:target이 그대로라 CSS만으로는 다시 안 칠해짐) 도착한 출처의 형광을 처음부터 다시.
+  // 주소의 #이 같으면 WebKit(띄운 종이, 터치)이 이동하지 않아 직접 그 출처로 간다(기록은 쌓지 않음)
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#src-"]'), x = a && document.getElementById(a.getAttribute("href").slice(1));
-    if (x && x.matches(":target")) { x.style.animation = "none"; void x.offsetWidth; x.style.animation = ""; }
+    if (x && x.matches(":target")) { e.preventDefault(); x.scrollIntoView(); x.style.animation = "none"; void x.offsetWidth; x.style.animation = ""; }
   });
   const home = document.querySelector(".home-desk");
 
@@ -112,7 +115,12 @@
   // 폰(600 미만, 종이가 화면 폭을 다 덮음): 종이가 앉아 있는 동안은 배경을 위 틈(종이 위 여백 + 모서리)만큼만 남긴다 — 화면 아래 가장자리에 고정 요소가 없어야
   // 아이폰 사파리 아래 막대가 문서 바탕(종이색)을 가져간다. 종이가 그 틈을 다 덮으면 배경을 숨기고(위 가장자리도 비움), 끌거나 내려갈 때만 한 화면 전체를 편다
   const WIDE = matchMedia("(min-width:600px)");
-  let rest = false, strip = 0, lo = false, ly = 0;
+  let rest = false, strip = 0, lo = false, ly = 0, far = 0, dn = 0, fling = 0, big = 0;
+  // 내려가는 거리: 종이 윗변이 큰 뷰포트(아이폰 사파리 아래 막대 뒤까지, innerHeight보다 큼) + 그림자 여유 아래로 다 지나가게. 읽던 자리(종이 스크롤)를 더한다.
+  // 큰 뷰포트는 미리 잰다(닫는 중에 재면 WebKit이 레이아웃을 강제하다 문서를 굴린다: 1280 스크롤 400에서 400px)
+  const lvh = () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:0;height:100lvh;visibility:hidden"; document.body.append(d); big = d.offsetHeight; d.remove(); };
+  lvh(); addEventListener("resize", lvh);
+  const reach = () => far || (far = Math.max(innerHeight, big) + 48 + scrollY);
   const hide = () => { L.style.visibility = S.style.visibility = rest && scrollY > strip ? "hidden" : ""; };
   const edge = (r) => { rest = r && !WIDE.matches; strip = parseFloat(getComputedStyle(O).paddingTop) + 24; S.style.height = rest ? strip + "px" : ""; setY(Y); };
   addEventListener("scroll", () => rest && hide(), { passive: true });
@@ -148,7 +156,7 @@
   // 올라올 때(R03)와 같은 원리: 문서 좌표의 층은 막대 뒤까지 그려지고 막대는 그 뒤 내용을 비춘다. 그동안은 스크롤을 막는다(층이 문서와 함께 밀리지 않게)
   const loose = (on) => {
     if (on === lo || (on && O.classList.contains("fly"))) return;   // 올라오는 층(.fly)은 이미 문서 좌표
-    lo = on; ly = scrollY; hold(on);
+    lo = on; ly = scrollY; hold(on); if (!on) far = 0;
     L.style.position = on ? "absolute" : "fixed"; S.style.position = on ? "absolute" : "";
     S.style.top = on ? ly - (O.getBoundingClientRect().top + scrollY) + "px" : ""; S.style.height = on ? "calc(100lvh + 160px)" : "";
     setY(Y);
@@ -157,8 +165,10 @@
   const pose = (p, ms = 0, hand = false, ez = EZ) => {
     const rm = RM.matches && !hand, t = rm && ms ? 160 : ms;   // 움직임 줄임: 저절로 움직이는 이동은 흐려짐으로
     if (p < 1 && rest) edge(false);   // 종이가 내려가면 그 밑의 목록이 드러나야 한다
-    if (p < 1) loose(true);   // 아래로 가는 거리에는 읽던 자리(종이 스크롤)를 더한다: 내려간 끝에 종이 윗부분이 화면 아래에 남았다가 걷히며 사라지지 않게
-    css(P, t, rm ? { opacity: p, ...(p === 1 && { transform: "" }) } : { opacity: "", transform: p === 1 ? "" : `translateY(${(1 - p) * (innerHeight + (lo ? ly : 0))}px)` }, ez);
+    if (p < 1) loose(true);   // 아래로 가는 거리(reach)에는 읽던 자리를 더한다: 내려간 끝에 종이 윗부분이 화면 아래에 남았다가 걷히며 사라지지 않게
+    if (!lo) far = 0;   // 올라오는 층(.fly)에서는 화면 높이만(그 사이 잰 값은 버린다)
+    dn = (1 - p) * (lo ? reach() : innerHeight);
+    css(P, t, rm ? { opacity: p, ...(p === 1 && { transform: "" }) } : { opacity: "", transform: p === 1 ? "" : `translateY(${dn}px)` }, ez);
     css(S, t, { opacity: p }, ez); if (!RM.matches) css(L, t, { transform: `scale(${1 - 0.025 * p})` }, ez);
     return wait(t);
   };
@@ -203,8 +213,10 @@
     if (!cur || closing) return; closing = true; TC.content = tc0;   // 막대 색 표시도 드러나는 목록 쪽으로 같은 때에
     const a = rowOf(cur) || rowOf(s0); if (a) seat(a);   // 지난 흐름으로 다른 주의 글에 가 있었으면 처음 연 행으로
     if (go && k) { quiet = true; history.go(-k); }
-    await pose(0, 300);
-    O.remove(); O.classList.remove("fly"); O.style.top = ""; C.replaceChildren(); P.style.cssText = S.style.cssText = ""; lo = false; hold(false); thaw();   // 같은 프레임에: 종이를 걷고 목록을 얼린 자리 그대로 푼다
+    // 손으로 던졌으면 놓은 속도에서 이어서(남은 거리 ÷ 속도, 0.18~0.3초), 아니면 0.3초. 곡선은 끝까지 같은 흐름(DROP)
+    const v = fling; fling = 0;
+    await pose(0, v > 0 ? Math.round(Math.max(180, Math.min(300, (reach() - dn) / v))) : 300, false, DROP);
+    O.remove(); O.classList.remove("fly"); O.style.top = ""; C.replaceChildren(); P.style.cssText = S.style.cssText = ""; lo = false; far = 0; hold(false); thaw();   // 같은 프레임에: 종이를 걷고 목록을 얼린 자리 그대로 푼다
     document.title = title0; history.scrollRestoration = "auto"; cur = null; k = 0; closing = false;
     if (a) {   // 초점은 누른 행으로 돌아온다. 손으로 닫았으면 초점 테두리는 그리지 않는다(판이 이미 그 행을 가리킨다)
       a.classList.toggle("nf", !kb); a.focus({ preventScroll: true });
@@ -225,7 +237,7 @@
   });
   O.addEventListener("click", (e) => (e.target === O || e.target === S) && close());   // 종이 바깥(바닥)을 누르면 닫힘
   addEventListener("keydown", (e) => { if (e.key === "Escape" && cur) { e.preventDefault(); close(); } });
-  drag(O, (dy) => pose(1 - dy / innerHeight, 0, true), (ok) => ok ? close() : pose(1, 260).then(() => { if (cur && !closing) { loose(false); edge(true); } }));
+  drag(O, (dy) => pose(1 - dy / reach(), 0, true), (ok, v) => ok ? ((fling = v), close()) : pose(1, 260).then(() => { if (cur && !closing) { loose(false); edge(true); } }));
   addEventListener("popstate", () => {   // 뒤로·앞으로: 주소를 보고 맞춘다
     if (quiet) { quiet = false; return; }
     const s = slugOf(location.href), st = history.state || {};
