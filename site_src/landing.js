@@ -6,26 +6,28 @@
   const R = document.documentElement, $ = (s) => document.querySelector(s), LIST = $('.go5').href;   // 이어질 목록 = 최신 주차 목록(기본 주소)
   const secs = [...document.querySelectorAll('.sc')], N = secs.length - 1, rm = matchMedia('(prefers-reduced-motion: reduce)');
   // 장면별 연출 시간. 4·5는 경유 상태를 먼저 거친다: 더미가 다발 가운데로 모인 뒤(3b) 알림으로, 알림이 눌린 뒤(4p, 0.2초) 잠금 화면이 위로 걷힌다
-  const T = { 1: 1750, 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
+  const T = { 1: 1900, 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
   const fr = $('.screen iframe'), nx = $('.nx');
   let cur = 0, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
   R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
   addEventListener('load', () => setTimeout(load, 1500));
-  // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 좁으면 화면과 같은 비율, 넓으면 오른쪽에 세로 폰
+  // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 폰 화면은 실제 아이폰 비율(폭:높이 = 9:19.5, 모서리 = 폭의 14%, 2026-12-02 fix-about).
+  // 좁으면 글 아래 ~ 조작 줄 위 사이 가운데(높이가 모자라면 폭을 줄여 비율을 지킨다), 넓으면 오른쪽에 세로 폰
+  const PR = 9 / 19.5;
   function fit() {
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
-    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * .49; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
-    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 24 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
-    const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .1, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
+    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
+    else { const top = tx.offsetTop + tx.offsetHeight + 24, av = $('.ctl').offsetTop - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
+    const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .14, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
     Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
     // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
     if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = $('.ctl').offsetTop;
-      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 150); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
+      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 152); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
     else { R.style.removeProperty('--L'); R.style.removeProperty('--oy'); }
     // 큰 로고 → 머리 워드마크: 큰 로고의 놓인 자리(변형 전)에서 워드마크 자리·비율까지
     const wm = $('.wm'), lg = $('.lg'), lc = getComputedStyle(lg), wc = getComputedStyle(wm);
@@ -34,18 +36,44 @@
     for (const k in v) R.style.setProperty('--' + k, v[k].toFixed(1) + 'px');
     R.style.setProperty('--ss', s.toFixed(4)); R.style.setProperty('--fs', ((W - 2 * m) / W).toFixed(4));
   }
-  requestAnimationFrame(fit); addEventListener('resize', fit);   // 첫 그림 뒤에 잰다(배치 강제가 글꼴 기다림을 앞당기지 않게)
+  requestAnimationFrame(fit); addEventListener('resize', fit);
+  // 시작 화면 → 장면 1: 조각마다 출발 지연을 고른다(2026-12-02 fix-about). 로고 이동과 흩어짐이 같이 시작하되,
+  // 20ms마다 로고 글자 상자(가운데 → 워드마크, 같은 곡선으로 줄며 이동)와 조각 상자(출발 → 끝 자리, 조각 곡선)가 겹치지 않는 가장 이른 지연
+  const bez = (s) => { const [a, b, c, d] = (s.match(/[\d.]+/g) || [0, 0, 1, 1]).map(Number), f = (t, p, q) => 3 * p * t * (1 - t) ** 2 + 3 * q * t * t * (1 - t) + t ** 3;
+    return (x) => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (f(m, a, c) < x) lo = m; else hi = m; } return f((lo + hi) / 2, b, d); }; };
+  function scatter() {
+    const P = [...document.querySelectorAll('.bits .p')].filter((e) => e.offsetWidth), box = (q) => [q.left, q.top, q.right, q.bottom];
+    const a = P.map((e) => box(e.getBoundingClientRect()));
+    R.classList.add('meas'); R.dataset.s = 1; const z = P.map((e) => box(e.getBoundingClientRect())); R.dataset.s = 0; void R.offsetHeight; R.classList.remove('meas');
+    const cs = getComputedStyle(R), ms = (v) => parseFloat(v) * (/ms/.test(v) ? 1 : 1000), T = ms(cs.getPropertyValue('--lgT')), LE = bez(cs.getPropertyValue('--arr')), PE = bez(cs.getPropertyValue('--swing'));
+    const L = [...document.querySelectorAll('.lg span:not(.gw), .lg b, .lg .gr')].map((e) => box(e.getBoundingClientRect())).reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])]);
+    const dx = parseFloat(R.style.getPropertyValue('--lgdx')) || 0, dy = parseFloat(R.style.getPropertyValue('--lgdy')) || 0, k = parseFloat(R.style.getPropertyValue('--lgs')) || .25;
+    const cx = (L[0] + L[2]) / 2, cy = (L[1] + L[3]) / 2, hw = (L[2] - L[0]) / 2 + 6, hh = (L[3] - L[1]) / 2 + 6, TD = 800, G = 12;   // 여유: 로고 6px, 조각 12px(안의 흔들림)
+    let last = 0;
+    P.forEach((e, i) => {
+      const d0 = parseFloat(getComputedStyle(e).getPropertyValue('--d')) * 200 || 0, A = a[i], Z = z[i];
+      const hit = (dl) => { for (let t = 0; t <= T; t += 20) { const p = LE(t / T), s = 1 + (k - 1) * p, x = cx + dx * p, y = cy + dy * p, q = PE((t - dl) / TD);
+        const l = A[0] + (Z[0] - A[0]) * q - G, tp = A[1] + (Z[1] - A[1]) * q - G, r = A[2] + (Z[2] - A[2]) * q + G, b = A[3] + (Z[3] - A[3]) * q + G;
+        if (l < x + hw * s && r > x - hw * s && tp < y + hh * s && b > y - hh * s) return true; } return false; };
+      let dl = d0; while (dl < 1200 && hit(dl)) dl += 20;
+      e.style.setProperty('--tl0', dl + 'ms'); last = Math.max(last, dl + TD);
+    });
+    R.style.setProperty('--tx1', Math.max(600, last - 300) + 'ms');
+  }   // 첫 그림 뒤에 잰다(배치 강제가 글꼴 기다림을 앞당기지 않게)
   function show(n, how) {
     if (n === cur || n < 0 || n > N) return;
     const back = n < cur;
     tm.forEach(clearTimeout); tm = [];
     document.getAnimations().forEach((a) => a.animationName === 'land' && a.finish()); R.classList.add('landed');   // 첫 진입 연출은 한 번만(중이면 끝 상태에서 이어 간다)
     if (n >= 3) load();
-    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;   // 시작 화면에서 장면 1로 갈 때만 차례 연출(landing.css)
     // 시작 화면의 톱니: 떠날 때 0.4초 동안 감속해 멈추고, 돌아오면 다시 돈다
     const spins = document.getAnimations().filter((a) => a.animationName === 'spin');
     if (cur === 0 && spins.length) { const s0 = performance.now(), slow = () => { const k = Math.max(0, 1 - (performance.now() - s0) / 400); spins.forEach((a) => a.updatePlaybackRate(k)); if (k > 0 && R.dataset.n !== '0') requestAnimationFrame(slow); }; requestAnimationFrame(slow); }
     if (n === 0) spins.forEach((a) => a.updatePlaybackRate(1));
+    if (cur === 0 && n === 1 && !rm.matches) scatter();
+    // 방향·출발 장면은 상태(data-s)와 같은 순간에 바꾼다(2026-12-02 fix-about): 사이에 스타일을 읽으면(톱니 getAnimations·scatter)
+    // 옛 상태 + 새 방향 조합(장면 2 + data-dir=f = 경로 키프레임)이 한 번 계산되어, 2 → 3에서 더미가 전환 없이 다발 자리로 순간 이동했다
+    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;
     if (!back && !rm.matches && VIA[n] && n - cur === 1) { R.dataset.s = VIA[n][0]; later(() => { R.dataset.s = n; }, VIA[n][1]); } else R.dataset.s = n;
     cur = n; R.dataset.n = n;
     secs.forEach((s, i) => { s.classList.toggle('on', i === n); s.inert = i !== n; });

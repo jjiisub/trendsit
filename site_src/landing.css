@@ -18,8 +18,8 @@
   --pad:20px; --hd:56px; --m:1;
   /* 반경 단계: tokens.css와 같은 값(2026-12-02). 누를 것은 --r-1, 점은 원, 선·포커스는 4px 이하. 기기 그림(폰·알림)·종이 조각은 그림 그대로 */
   --r-0:6px; --r-1:10px; --r-2:14px; --r-3:20px;
-  /* 조작 줄(진행 점 + 다음 화살표) 윗변과 무대 아래 한계: 무대 그림은 이 한계 위에서 끝난다(2026-12-02) */
-  --ct:calc(100svh - 62px - env(safe-area-inset-bottom)); --sb:calc(var(--ct) - 16px);
+  /* 진행 점 줄 윗변과 무대 아래 한계: 무대 그림은 이 한계 위에서 끝난다(2026-12-02). 장면 1~4는 점만 있어 화살표 자리만큼 아래로(12/2 fix-about) */
+  --ct:calc(100svh - 36px - env(safe-area-inset-bottom)); --sb:calc(var(--ct) - 16px);
   /* 무대 좌표(좁은 화면). 막대 높이, 틈 가운데, 묶음 위·아래 끝, 묶음 폭 */
   --bar-y:56svh; --gx:50vw; --kw:84px; --kh:30px;
   --bt:max(272px,38svh); --bb:calc(100svh - 92px); --pitch:calc((var(--bb) - var(--bt)) / 10); --cx:19vw; --cw:62vw;
@@ -116,20 +116,27 @@ h1:focus,h2:focus{outline:none}
 .scr-in iframe{pointer-events:none}
 .js .s5{color:var(--on-dark)}
 
-/* 조작줄: 하단 가운데에 진행 점 넷(글자 없음) + 다음 장면 아래 화살표 하나. 모든 폭에서 같은 자리·같은 뜻.
+/* 조작(2026-12-02 fix-about): 시작 화면에만 "스크롤 안내"(아래 꺾쇠 셋이 세로로 쌓여 위에서 아래로 차례로 밝아짐, 누르면 다음 장면),
+   장면 1~4는 하단 가운데 진행 점 넷만(표시일 뿐 누르는 것 아님). 장면 1~4의 다음 장면 단추는 화면에 보이지 않고 키보드 포커스가 가면 보인다(스크린리더·스위치용).
    이전 = 위로 밀기·휠·↑·PageUp, 처음 = 워드마크. 장면 이름·번호는 화면에 쓰지 않고 #live로 읽어 준다 */
-.js .ctl{display:flex;flex-direction:column;align-items:center;position:fixed;left:50%;translate:-50% 0;z-index:7;top:var(--ct);height:56px;
-  padding-top:2px;transition:opacity .35s var(--ease),visibility 0s}
-.dots{display:flex;gap:7px;height:5px}
+.js .ctl{display:flex;justify-content:center;position:fixed;left:0;right:0;z-index:7;top:var(--ct);pointer-events:none;transition:opacity .35s var(--ease),visibility 0s}  /* 변형 없음: 안의 단추가 화면 기준 fixed */
+.dots{display:flex;gap:7px;height:5px;padding-top:2px;box-sizing:content-box}
 .dots i{width:5px;height:5px;border-radius:50%;background:rgb(238 232 218 / .24);transition:background-color .4s}
 .js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l)}
-/* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨고 다음 화살표만 남는다(뜻은 같음: 아래로 = 다음) */
+/* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨는다(넘기기는 밀기·휠·키 그대로) */
 @media (max-height:459px){.js .dots{visibility:hidden}}
-/* 누를 영역 44, 보이는 것은 작은 꺾쇠 */
-.nx{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-top:3px;border-radius:50%;color:var(--on-dark);opacity:.8;transition:opacity .2s}
-.nx::before{content:"";width:11px;height:11px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -3px}
+/* 스크롤 안내: 누를 영역 44, 보이는 것은 꺾쇠 셋(세로 7px 간격). 자리는 옛 다음 화살표의 가운데와 같은 높이 */
+.nx{position:fixed;left:50%;translate:-50% 0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-1);color:var(--on-dark);
+  pointer-events:auto;transition:opacity .3s var(--ease)}
+.chv{display:flex;flex-direction:column;align-items:center;gap:0}
+.chv i{display:block;width:10px;height:10px;margin-top:-2px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;opacity:.55}
+.chv i:first-child{margin-top:-6px}
 .nx:active{opacity:.5}
-@media (hover:hover){.nx:hover{opacity:1}.skip:hover{color:var(--on-dark)}}
+/* 장면 1~4(와 5): 보이지 않음(누를 수도 없음), 포커스가 가면 시작 화면과 같은 자리에 어두운 바탕으로 보인다(점을 잠깐 덮음 — 글과 겹치지 않게) */
+.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}
+.js:not([data-n="0"]) .nx:focus-visible{background:rgb(31 33 25 / .94)}
+@media (hover:hover){.skip:hover{color:var(--on-dark)}}
+@media (min-width:900px){.nx{bottom:30px}}
 
 /* 마지막: 폰 화면이 가득 찬 뒤 — 한 번 더 올리면 목록 문서로 */
 .js .go5{display:flex;align-items:center;gap:8px;position:fixed;left:50%;translate:-50% 0;z-index:9;top:calc(100svh - 64px - env(safe-area-inset-bottom));min-height:44px;padding:0 20px;
@@ -214,6 +221,8 @@ h1:focus,h2:focus{outline:none}
 /* 되감기(위로): 엇갈림 없이 바로 돌아간다 */
 .js[data-dir="b"] .p{--tl:0s !important}
 .js[data-dir="b"] :is(.nt,.dot){transition-delay:0s}
+/* 4 → 3 되감기: 알림 카드는 제자리에서 옅어지기만(숨쉬기를 떼는 순간 위로 30px 튀던 것, 12/2 fix-about). 다 옅어진 뒤 머무는 자리로 */
+.js[data-dir="b"][data-from="4"] .nt{translate:0 0;scale:1}
 
 /* 장면 글: 가로채는 판에서는 장면 글이 같은 자리에서 바뀐다(나가는 글은 위로, 들어오는 글은 아래에서) */
 .js.step,.js.step body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
@@ -240,7 +249,7 @@ h1:focus,h2:focus{outline:none}
   @keyframes rise{from{translate:0 18px;opacity:0}}
   /* 2: 줄 선 것은 숨 쉬듯 조금씩, 위에서 새 조각이 계속 떨어져 걸러진다 */
   .js[data-s="2"] .p.k>b{animation:bob 2.6s ease-in-out calc(var(--i) * -.26s) infinite alternate}
-  .js:not([data-s="1"]) .p.o>b{animation:none}
+  .js:not([data-s="1"]) .p>b{animation-play-state:paused}   /* 흔들림은 장면 1에서만. 끊지 않고 그 자리에서 멈춘다(끊으면 0 → 1·1 → 2에서 조각이 한 번 튐, 12/2 fix-about) */
   .fl{animation:var(--fa,pass) 3.8s var(--dl) infinite;animation-timing-function:cubic-bezier(.45,0,.6,1)}
   .fl.bl{--fa:bounce;--dir:-1}.fl.br{--fa:bounce;--dir:1}
   .js:not([data-s="2"]) .fl{animation-play-state:paused}
@@ -265,9 +274,11 @@ h1:focus,h2:focus{outline:none}
   .js:is([data-s="4"],[data-s="4p"]) .nt{animation:breathe 4.2s ease-in-out 1.6s infinite}
   @keyframes pulse{0%{opacity:.55;scale:1}70%,100%{opacity:0;scale:3}}
   @keyframes breathe{0%,100%{translate:0 0}50%{translate:0 -1.5%}}
-  /* 0(시작 화면): 다음 화살표가 처음에 두 번만 아주 느리게 까딱(그 뒤 멈춤) */
-  .js[data-n="0"] .nx::before{animation:dip 3.2s ease-in-out 2.2s 2}
-  @keyframes dip{0%,100%{translate:0 -3px}50%{translate:0 0}}
+  /* 0(시작 화면): 꺾쇠 셋이 위에서 아래로 차례로 밝아진다(흘러내림, 한 주기 1.8초). 움직임 줄임이면 가만히 */
+  .js .chv i{animation:chv 1.8s ease-in-out infinite}   /* 떠날 때도 흐름을 멈추지 않고 단추째 옅어진다 */
+  .js .chv i:nth-child(2){animation-delay:.2s}
+  .js .chv i:nth-child(3){animation-delay:.4s}
+  @keyframes chv{0%,60%,100%{opacity:.25}25%{opacity:.95}}
   /* 5: 올리라는 표시가 살짝 */
   .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
   @keyframes nudge{0%,60%,100%{translate:0 2px}30%{translate:0 -2px}}
@@ -294,7 +305,7 @@ h1:focus,h2:focus{outline:none}
   .bar.l{left:46vw;width:calc(var(--gx) - 46vw - 6vw)}
   .bar.r{left:calc(var(--gx) + 6vw);width:calc(100vw - var(--gx) - 6vw)}
   .bar-k{left:46vw;font-size:16px}
-  :root{--ct:calc(100svh - 84px)}
+  :root{--ct:calc(100svh - 52px)}
   .js .go5{top:calc(100svh - 84px)}
 }
 
@@ -460,7 +471,7 @@ h1:focus,h2:focus{outline:none}
 /* ═════ H5 고침(v2): 묶음은 장면 2의 더미부터 알림 속으로 사라질 때까지 같은 물건 ═════
    더미·다발·작아지는 묶음 = 같은 종이들이 같은 생김새로, 바뀌는 것은 통째 위치와 비율뿐.
    각 장의 엇갈림(--j, 3px 층)은 묶음 비율(--u)에 따라 함께 줄고 늘어, 묶음 전체가 한 물체처럼 닮은꼴로 움직인다. 끈(.cr)과 같은 곡선·같은 시간 */
-.js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k>b{--pc:var(--pp-1);box-shadow:0 1px 0 rgb(70 62 46 / .35),var(--sh-dark);animation:none}
+.js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k>b{--pc:var(--pp-1);box-shadow:0 1px 0 rgb(70 62 46 / .35),var(--sh-dark);animation:none}  /* 장면 2부터 통과한 종이는 흔들림 없이(멈춘 채 두면 다발에서 3.4배로 커져 흐트러짐). 장면 1의 흔들림을 작게(--dm .25) 해 끊는 순간 튐이 5px 안 */
 .js.js[data-v="x"]:is([data-s="2"],[data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.k{rotate:calc(var(--rj) * .3)}
 [data-v="x"]{--Sg:.07}
 /* 장면 2 더미: 다발을 ks/kb 비율로 줄인 것과 같은 모양 */
@@ -519,11 +530,13 @@ h1:focus,h2:focus{outline:none}
 /* 도착(2026-12-02 고침): 끝이 길게 풀리는 감속(1.05초, 마지막 0.2초에 0.5px 안쪽만 움직임). 도착한 순간 같은 자리·같은 크기의 머리 워드마크와 바꿔 낀다
    (겹쳐 옅어지게 해 보니 겹친 0.1초 동안 글자가 두 겹으로 굵어 보여 바로 바꿈으로 둠) */
 :root{--arr:cubic-bezier(.2,.8,.2,1)}
+/* 2026-12-02 fix-about: 로고 이동을 더 천천히·처음과 끝 모두 완만하게(1.4초). 흩어짐과 동시에 시작 — 조각의 출발 지연은 스크립트가 로고 길과 겹치지 않게 정한다(--tl0) */
+:root{--arr:cubic-bezier(.45,0,.2,1);--lgT:1.4s}
 .lg i,.lgt i{font-style:normal;color:var(--oli-l);font-weight:500;margin:0 .04em;display:inline-block;translate:0 -.06em}
 .lg b,.lgt b{font-weight:500}
 .js:not([data-n="0"]) .lg{translate:calc(-50% + var(--lgdx,0px)) calc(-50% + var(--lgdy,0px));scale:var(--lgs,.25);opacity:0;visibility:hidden;
-  transition:translate 1.05s var(--arr),scale 1.05s var(--arr),opacity 0s 1.05s,visibility 0s 1.05s}
-.js .wm{transition:opacity 0s 1.05s,visibility 0s 1.05s}
+  transition:translate var(--lgT) var(--arr),scale var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
+.js .wm{transition:opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js[data-n="0"] .wm{opacity:0;visibility:hidden;transition:none}
 .js[data-n="0"] .dots{opacity:0}
 .dots{transition:opacity .4s}
@@ -572,22 +585,21 @@ html:not(.js) .stage{top:100vh;top:100lvh}
   .lg .gr:last-child{animation-direction:var(--g2,reverse)}
   @keyframes spin{to{rotate:360deg}}
 }
-/* 시작 화면 → 장면 1은 차례로(2026-12-02): ① 로고가 머리로 줄어 이동(1.05초) ② 로고가 끝 20%쯤 남았을 때 더미가 흩어지기 시작(--sq, 0.8초)
-   ③ 흩어짐이 자리를 잡을 즈음 장면 1 글이 올라온다. 로고가 가는 동안 더미는 아주 살짝 움츠린다(예비 동작). 되감기는 곧게, 움직임 줄임이면 바로 끝 상태 */
-:root{--sq:.84s}
-.js[data-from="0"][data-s="1"] .p{--tl:calc(var(--sq) + var(--d) * .2);--td:.8s}
-.js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) calc(var(--sq) + .45s),translate .7s var(--ease) calc(var(--sq) + .4s)}
-@media (prefers-reduced-motion:no-preference){
-  .js[data-from="0"][data-s="1"] .bits{transform-origin:50vw var(--py0);animation:crouch var(--sq) ease-in-out}
-  @keyframes crouch{70%{scale:.95}100%{scale:1}}
-}
+/* 시작 화면 → 장면 1(2026-12-02 fix-about, "너무 순차적이라 어색"): 한 번 밀면 로고 이동(1.4초)과 더미 흩어짐(조각마다 0.8초)이 같이 시작한다.
+   조각마다 출발 지연(--tl0)은 스크립트(landing.js scatter)가 로고가 지나는 길(가운데 → 머리 워드마크)과 그 시점에 겹치지 않게 고른다:
+   로고 길을 비켜 가는 조각은 바로, 길 위(좌상단 쪽)에 앉는 조각은 로고가 지나간 뒤에 도착. 장면 1 글은 조각이 자리 잡을 즈음(--tx1).
+   되감기는 곧게(지연 없음), 움직임 줄임이면 바로 끝 상태. 재기(.meas)는 전환 없이 끝 자리를 읽을 때만 */
+.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:.8s;--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
+.js.meas .p{transition:none !important}
+.js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) var(--tx1,1.2s),translate .7s var(--ease) calc(var(--tx1,1.2s) - .05s)}
 /* 고른 톱니(2026-12-02 비교 1~6 중 1): 네모난 이 8개 + 가운데 구멍, 점 지름의 1.6배, 위아래가 반대로, 한 바퀴 20초.
    두 톱니는 떨어져 있다(점 사이가 지름의 2.8배라 맞물리려면 3배 넘게 키워야 해 글자 사이가 벌어짐) */
 .gw{display:block;position:absolute;inset:0}
 :root{--gk:1.6;--gT:20s}
 @media (max-width:899px){:root{--gk:2}}  /* 폰에서는 로고가 작아 2배(1.6배면 이가 뭉개짐, 3초 시험) */
 /* 톱니가 도는 동안 더미는 가만히(움직임 둘이 겹치지 않게) */
-.js[data-s="0"] .p>b{--dm:0}
+.js[data-s="0"] .p>b{animation-play-state:paused}
+.p.k>b{--dm:.25}  /* 통과할 종이는 장면 1에서 작게 흔들린다(장면 2로 갈 때 흔들림을 끊어도 튀지 않게, 12/2 fix-about) */
 /* 장면 1 글 자리(넓은 화면): 머리와 조작 줄 사이 가운데에서 화면 높이 6% 아래(장면 2~4의 가운데와 거의 같은 높이, 아래 여백은 조작 줄까지 넉넉히) */
 @media (min-width:900px){
   .js .s1 .tx{top:var(--hd);bottom:84px;display:flex;flex-direction:column;justify-content:center;padding-top:12svh}

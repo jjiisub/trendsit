@@ -216,8 +216,8 @@ def _check_fonts_css_ops(site, data, pages, files):
     # 관리 화면: 조작 요소 0. 공개 화면: button은 popover(주차 시트) 여닫기뿐, 폼 요소 0
     banned = [f"{page_url(site, f)} <{t}>" for f, p in pages.items() for t in OPS_BANNED if p.tags.get(t)
               and (t != "button" or cp.is_admin(site, f) or (None in p.buttons and not cp.is_about(site, f)))]
-    banned += [f"{page_url(site, f)} 소개 button {len(p.buttons)}개(다음 화살표 하나)" for f, p in pages.items() if cp.is_about(site, f) and len(p.buttons) != 1]
-    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)와 소개의 다음 장면 화살표 하나뿐, 관리 화면 button 0", not banned, "; ".join(banned[:3]))
+    banned += [f"{page_url(site, f)} 소개 button {len(p.buttons)}개(다음 장면 단추 하나: 시작 화면엔 스크롤 안내로 보이고 장면 1~4엔 포커스 때만 보임)" for f, p in pages.items() if cp.is_about(site, f) and len(p.buttons) != 1]
+    check("C-5 form·input·select·textarea 0, button은 공개 화면의 popover 여닫기(popovertarget)와 소개의 다음 장면 단추 하나뿐(시작 화면 스크롤 안내 = 보임, 장면 1~4 = 포커스 때만), 관리 화면 button 0", not banned, "; ".join(banned[:3]))
     own = [s for s in data_strings(data) if any(w in s for w in FORBIDDEN_TEXT)]
     hits = []
     for f, p in pages.items():

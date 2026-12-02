@@ -1,6 +1,6 @@
 // 소개(/about/) 관문(A-1·A-2, 2026-12-01 랜딩 이식). gate.js가 aboutAll(pw.webkit, base, list)로 부르고, 판정은 check_public.judge_about.
 // 재는 것: 시작 화면(장면 0, 큰 로고) → 장면 1 → 5를 입력(밀기·휠·키·다음 화살표)으로 넘기기, ↑로 되돌아가기, 연타에 한 장면씩, 끝에서 목록 문서로(문서 간 전환), 목록에서 위로 굴려도 소개 없음,
-// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 장면 1~4의 단추 = 하단 가운데 다음 화살표 하나(누름 영역 44), 스크립트 끔, 움직임 줄임.
+// 뒤로 = 장면 5, 목록의 '소개' 링크, 액자 안 = 같은 출처의 실제 목록, 끝 상태와 목록 첫 화면의 픽셀 차이, 넘침·조작 줄 겹침, 단추 = 시작 화면에만 보이는 스크롤 안내 하나(하단 가운데, 누름 영역 44)·장면 1~4는 보이는 단추 0(포커스 때만 보이는 다음 장면), 스크립트 끔, 움직임 줄임.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const phone = (h, o = {}) => ({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true, ...o });
 const desk = (w, h, o = {}) => ({ viewport: { width: w, height: h }, ...o });
@@ -63,13 +63,19 @@ async function deskFlow(wk, base, about) {
   await wheel(p, 60, 16); r.inertia = (await st(p)).cur; await sleep(2300);   // 관성 꼬리 1초 = 한 장면(시작 화면 → 1)
   await wheel(p, 1, 0, 100); r.notch = (await st(p)).cur; await sleep(2300);   // 장면 2 연출 2.1초
   await p.keyboard.press('ArrowDown'); r.key = (await st(p)).cur; await sleep(1600);
-  await p.click('.nx'); r.btn = (await st(p)).cur; await sleep(1600);   // 다음 화살표(하단 가운데)
+  // 장면 1~4의 다음 장면 단추: 평소엔 안 보이고(누를 수도 없음) 키보드 포커스가 가면 보인다 → Enter = 다음 장면
+  r.btnHidden = await p.evaluate(() => { const b = document.querySelector('.nx'), c = getComputedStyle(b); return c.clipPath !== 'none' && c.pointerEvents === 'none'; });
+  await p.focus('.nx'); await sleep(400); r.btnFocus = await p.evaluate(() => { const b = document.querySelector('.nx'), c = getComputedStyle(b), q = b.getBoundingClientRect();
+    return b.matches(':focus-visible') && c.clipPath === 'none' && +c.opacity > .5 && q.width >= 44 && q.height >= 44; });
+  await p.keyboard.press('Enter'); r.btn = (await st(p)).cur; await sleep(1600);
   await p.keyboard.press('Home'); await sleep(1200); r.home = (await st(p)).cur;   // Home = 시작 화면
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowDown');
   await sleep(150); r.keys3Now = (await st(p)).cur; await sleep(3500); r.keys3After = (await st(p)).cur;   // 키는 하나만 줄 세운다: 셋 = 두 장면
   await p.keyboard.press('ArrowUp'); await sleep(900); r.keyUp = (await st(p)).cur;   // 이전 장면 단추가 없으니 ↑가 되돌아가는 길
   await p.keyboard.press('End'); await sleep(2000); await p.mouse.click(640, 400); await p.waitForURL((u) => !u.pathname.endsWith('/about/'), { timeout: 5000 }).catch(() => {}); await sleep(800);
   r.screenClick = await st(p);   // 장면 5의 액자를 누르면 바깥 문서가 목록으로
+  // 시작 화면의 스크롤 안내(보이는 단추)를 마우스로 누르면 장면 1
+  const q = await ctx.newPage(); await q.goto(base + about); await sleep(1200); await q.click('.nx'); r.cue0 = (await st(q)).cur;
   await ctx.close();
   return r;
 }
@@ -86,12 +92,12 @@ async function layout(wk, base, about, list) {
         let els = n === 0 ? [...document.querySelectorAll('.bits .p, .lg')].filter(vis) : n <= 2 ? [...document.querySelectorAll('.bits .p')].filter((e) => vis(e) && (n === 1 || e.classList.contains('k'))) : n === 3 ? [...document.querySelectorAll('.p.k, .str')].filter(vis) : [document.querySelector('.ph')];
         if (n === 2) els.push(...[...document.querySelectorAll('.fx>*')].filter(vis));
         const rs = els.map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.bottom > 0 && q.top < innerHeight);
-        const btns = [...document.querySelectorAll('button')].filter(vis).map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
+        const btns = [...document.querySelectorAll('button')].filter((e) => vis(e) && getComputedStyle(e).clipPath === 'none').map((e) => { const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), cx: Math.round(q.left + q.width / 2 - innerWidth / 2), b: Math.round(innerHeight - q.bottom) }; });
         const ctl = document.querySelector('.ctl').getBoundingClientRect(), kids = n === 0 ? [] : [...document.querySelector('.sc.on .tx').children].map((e) => e.getBoundingClientRect());
         const fig = Math.max(...rs.map((q) => q.bottom)), txt = Math.max(0, ...kids.map((q) => q.bottom));
         const big = [...document.querySelectorAll('.sc.on .big')].map((e) => parseFloat(getComputedStyle(e).fontSize)), sub = [...document.querySelectorAll('.sc.on .sub')].map((e) => parseFloat(getComputedStyle(e).fontSize));
         return { n, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, figBot: Math.round(fig), txtBot: Math.round(txt), ctlTop: Math.round(ctl.top), btns,
-          overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2), big: big[0] || null, sub: sub[0] || null };
+          nbtn: document.querySelectorAll('button').length, overlap: n < 5 && (fig > ctl.top + 2 || txt > ctl.top + 2), big: big[0] || null, sub: sub[0] || null };
       }, n));
     }
     // 끝 상태(액자가 걷힌 그림)와 목록 첫 화면
@@ -133,6 +139,8 @@ async function edge(wk, base, about) {
 // ② 조각 안 표시 가운데 — 글 조각의 줄 세 개(::before top + 그림자 두 줄)의 가운데가 상자 높이의 50% ± 4%
 // ③ 장면 2 빛의 띠 세로 자리 — 넓은 화면(900 이상)은 화면 높이의 50% ± 12%, 좁은 화면은 머리(72) 아래·조작 줄 위
 // ④ 다발 → 알림(3 → 3b → 4)이 덜컹하지 않음 — 시간축 40ms마다 묶음(통과한 조각들)의 테두리 상자가 한 걸음에 화면 짧은 변의 20% 넘게 옮겨지거나 크기가 1.6배 넘게 바뀌지 않음, 단계 경계에서 2px 안
+// ⑦ 2 → 3(12/2 fix-about): 실제 넘기기로 들어가 40ms마다 묶음 상자 한 걸음 ≤ 짧은 변 10%·크기 1.6배 안
+// ⑥ 시작 화면 → 장면 1(12/2 fix-about): 로고 이동과 흩어짐이 같이 시작 — 시간축 40ms마다 로고 글자 상자와 모든 조각 상자 겹침 0, 전환 전체 2초 이하
 const MSIZES = [[390, 844, true], [834, 1194, true], [1280, 800, false], [2000, 1284, false]];
 const union = (p) => p.evaluate(() => { const rs = [...document.querySelectorAll('.p.k')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
   const l = Math.min(...rs.map((q) => q.left)), t = Math.min(...rs.map((q) => q.top)), r = Math.max(...rs.map((q) => q.right)), b = Math.max(...rs.map((q) => q.bottom)); return { cx: (l + r) / 2, cy: (t + b) / 2, w: r - l, h: b - t }; });
@@ -158,11 +166,25 @@ async function aboutMotion(wk, base, about) {
     const off = r.inner.filter((v) => Math.abs(v - 0.5) > 0.04);   // 지금 0.489~0.504, 옛 식(원래 높이 기준)은 약 0.42
     if (!r.inner.length || off.length) r.bad.push(`조각 안 줄 가운데 ${off.slice(0, 3)}(조각 ${r.inner.length})`);
     // ⑤ 시작 화면 → 장면 1: 큰 로고가 도착하는 순간(바꿔 끼우기 직전) 머리 워드마크와 글자 자리가 같다(왼쪽·세로 가운데·오른쪽 끝 1px 안)
-    await p.evaluate(() => window.__h.show(1)); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    r.logo = await p.evaluate(() => { const A = document.getAnimations().filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
+    // ⑥ 시작 화면 → 장면 1(2026-12-02 fix-about): 로고 이동과 흩어짐이 같이 — 시간축 40ms마다 로고 글자 상자와 조각 상자 겹침 0, 전체 길이 2초 이하
+    await p.evaluate(() => { window.__B = new Set(document.getAnimations()); window.__h.show(1); window.__A = document.getAnimations().filter((a) => !window.__B.has(a)); window.__A.forEach((a) => a.pause()); });
+    const end01 = await p.evaluate(() => Math.max(0, ...window.__A.map((a) => { const e = a.effect.getComputedTiming().endTime; return Number.isFinite(e) ? e : 0; })));
+    r.s01 = { end: Math.round(end01), hits: 0, worst: 0, first: null };
+    for (let t = 0; t <= end01; t += 40) {
+      const o = await p.evaluate((t) => { window.__A.forEach((a) => { a.currentTime = t; });
+        const vis = (e) => { for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < .05) return false; } return true; };
+        const L = [...document.querySelectorAll('.lg span:not(.gw), .lg b, .lg .gr')].filter(vis).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+        const P = [...document.querySelectorAll('.bits .p>b')].filter(vis).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+        let n = 0, w = 0; for (const l of L) for (const q of P) { const ox = Math.min(l.right, q.right) - Math.max(l.left, q.left), oy = Math.min(l.bottom, q.bottom) - Math.max(l.top, q.top); if (ox > 0 && oy > 0) { n++; w = Math.max(w, Math.min(ox, oy)); } }
+        return { n, w }; }, t);
+      if (o.n) { r.s01.hits++; r.s01.worst = Math.max(r.s01.worst, +o.w.toFixed(1)); r.s01.first = r.s01.first ?? t; }
+    }
+    if (r.s01.hits || r.s01.end > 2000) r.bad.push(`시작 화면 → 장면 1 로고·조각 겹침 ${r.s01.hits}걸음(처음 ${r.s01.first}ms, 최대 ${r.s01.worst}px)·길이 ${r.s01.end}ms`);
+    r.logo = await p.evaluate(() => { const A = window.__A.filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
       const end = Math.max(...A.map((a) => a.effect.getComputedTiming().endTime)); A.forEach((a) => { a.pause(); a.currentTime = end - 1; });
       const q = (s) => document.querySelector(s).getBoundingClientRect(), l = q('.lg span'), w = q('.wm span'), lb = q('.lg b'), wb = q('.wm b');
       const out = { n: A.length, dx: +(l.left - w.left).toFixed(1), dy: +((l.top + l.bottom) / 2 - (w.top + w.bottom) / 2).toFixed(1), dr: +(lb.right - wb.right).toFixed(1) }; A.forEach((a) => a.finish()); return out; });
+    await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }));
     if (!r.logo.n || Math.max(Math.abs(r.logo.dx), Math.abs(r.logo.dy), Math.abs(r.logo.dr)) > 1) r.bad.push(`로고 → 워드마크 자리 ${JSON.stringify(r.logo)}`);
     await sleep(1400);
     // ① ③ 장면 2
@@ -177,8 +199,19 @@ async function aboutMotion(wk, base, about) {
     const beam = await p.evaluate(() => { const b = document.querySelector('.beam2').getBoundingClientRect(), c = document.querySelector('.ctl').getBoundingClientRect(); return { y: (b.top + b.bottom) / 2, ctl: c.top, h: innerHeight }; });
     r.beamY = +(beam.y / beam.h).toFixed(3);
     if (W >= 900 ? Math.abs(r.beamY - 0.5) > 0.12 : !(beam.y > 72 && beam.y < beam.ctl)) r.bad.push(`빛의 띠 세로 ${Math.round(beam.y)}/${beam.h}`);
+    // ⑦ 2 → 3(12/2 fix-about): 실제 넘기기(__h.show)로 들어가 새로 생긴 전환을 멈추고 40ms씩 — 더미 → 다발 묶음 상자가 한 걸음에 화면 짧은 변의 10% 넘게 옮겨지거나 1.6배 넘게 바뀌지 않음
+    // (상태 값만 바꾸는 ④ 방식으로는 넘기기 함수 안의 순서 문제 — 방향을 먼저 바꾸고 스타일을 읽어 더미가 전환 없이 순간 이동 — 를 못 잡았다)
+    { const seq = [{ t: -40, ...(await union(p)) }];
+      await p.evaluate(() => { const B = new Set(document.getAnimations()); window.__h.show(3); window.__A = document.getAnimations().filter((a) => !B.has(a)); window.__A.forEach((a) => a.pause()); });
+      const end = await p.evaluate(() => Math.max(0, ...window.__A.map((a) => { const e = a.effect.getComputedTiming().endTime; return Number.isFinite(e) ? e : 0; })));
+      for (let t = 0; t <= end; t += 40) { await p.evaluate((t) => window.__A.forEach((a) => { a.currentTime = t; }), t); seq.push({ t, ...(await union(p)) }); }
+      await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }));
+      const vmin = Math.min(W, H); let w23 = 0;
+      for (let i = 1; i < seq.length; i++) { const a = seq[i - 1], b = seq[i], mv = Math.hypot(b.cx - a.cx, b.cy - a.cy) / vmin, sz = Math.max(b.w / a.w, a.w / b.w, b.h / a.h, a.h / b.h); w23 = Math.max(w23, mv);
+        if (mv > 0.1 || sz > 1.6) { r.bad.push(`2→3 ${b.t}ms 더미가 한 걸음에 ${Math.round(mv * 100)}%·${sz.toFixed(2)}배`); break; } }
+      r.s23 = { steps: seq.length, worst: +w23.toFixed(3) }; }
+    await sleep(2400);
     // ④ 3 → 3b → 4
-    await p.evaluate(() => window.__h.show(3)); await sleep(2400);
     const seq = []; await scrubState(p, '3b', seq); await scrubState(p, '4', seq);
     const vmin = Math.min(W, H); let worst = 0;
     for (let i = 1; i < seq.length; i++) {
@@ -202,12 +235,11 @@ const measureCtl = (p) => p.evaluate(() => {
   const op = (e) => { let o = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };
   const box = (q) => ({ l: q.left, t: q.top, r: q.right, b: q.bottom });
   const inView = (q) => q.r - q.l > 0.5 && q.b - q.t > 0.5 && q.b > 0 && q.t < innerHeight && q.r > 0 && q.l < innerWidth;
-  // 조작: 점 상자, 화살표의 보이는 꺾쇠(11px를 45도 돌린 것 + 까딱 3px), 장면 5는 끝 안내 글자
+  // 조작: 점 상자, 시작 화면은 스크롤 안내의 꺾쇠 셋(돌린 상자 그대로), 장면 5는 끝 안내 글자
   const ctl = [];
   if (n < 5) {
     const d = document.querySelector('.dots'); if (op(d) > .15) ctl.push({ k: '점', ...box(d.getBoundingClientRect()) });
-    const nx = document.querySelector('.nx').getBoundingClientRect(), cx = (nx.left + nx.right) / 2, cy = (nx.top + nx.bottom) / 2 - 3;
-    ctl.push({ k: '화살표', l: cx - 8, r: cx + 8, t: cy - 8, b: cy + 9 });
+    for (const i of document.querySelectorAll('.nx .chv i')) if (op(i) > .1 && getComputedStyle(document.querySelector('.nx')).clipPath === 'none') ctl.push({ k: '스크롤 안내', ...box(i.getBoundingClientRect()) });
   } else { const g = document.querySelector('.go5'), rg = document.createRange(); rg.selectNodeContents(g); for (const q of rg.getClientRects()) ctl.push({ k: '끝 안내', ...box(q) }); }
   // 글: 지금 장면의 글자 줄(Range의 줄 상자)
   const txt = [];
