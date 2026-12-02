@@ -521,7 +521,7 @@ h1:focus,h2:focus{outline:none}
   border-left-width:calc(var(--hh) * .3);border-top-width:calc(var(--hh) * .19);border-bottom-width:calc(var(--hh) * .19)}
 
 /* ═════ v5(2026-12-02): 시작 화면(장면 0) — 큰 로고가 한 번 밀면 머리 워드마크 자리로 줄어 들어간다 ═════
-   큰 로고(.lg)는 글꼴 글자(추가 전송 없음). 자리는 CSS로 정해져 첫 그림부터 가운데에 있고, 줄어들 목표(머리 워드마크 자리·비율)는 스크립트가 잰다(--lgdx·--lgdy·--lgs).
+   큰 로고(.lg)는 글꼴 글자(추가 전송 없음). 자리는 CSS로 정해져 첫 그림부터 가운데에 있고, 줄어들 목표(머리 워드마크 자리·글꼴 크기)는 스크립트가 잰다(--lgdx·--lgdy·--wmF).
    도착하는 순간 큰 로고는 사라지고 같은 자리·같은 크기의 머리 워드마크가 보인다(바꿔 끼움). 진행 점은 장면 1~4만(0번은 점에 넣지 않음) */
 .lg{display:none}
 :root{--LG:min(17vw,9svh);--lgy:42svh}
@@ -534,8 +534,14 @@ h1:focus,h2:focus{outline:none}
 :root{--arr:cubic-bezier(.45,0,.2,1);--lgT:1.4s}
 .lg i,.lgt i{font-style:normal;color:var(--oli-l);font-weight:500;margin:0 .04em;display:inline-block;translate:0 -.06em}
 .lg b,.lgt b{font-weight:500}
-.js:not([data-n="0"]) .lg{translate:calc(-50% + var(--lgdx,0px)) calc(-50% + var(--lgdy,0px));scale:var(--lgs,.25);opacity:0;visibility:hidden;
-  transition:translate var(--lgT) var(--arr),scale var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
+/* 도착(12/2 fix-about2, "도착해서 덜컥"): 큰 로고를 scale로 줄이지 않고 글꼴 크기 자체를 머리 워드마크 크기(--wmF)까지 줄인다.
+   scale로 줄인 글자는 사파리가 큰 글자를 줄여 그려(옅고 흐림) 제 크기 글자로 바꿔 끼우는 순간 굵기·자리가 튀었다(실기 녹화: 2.5px 옆으로, 잉크 +14%).
+   글꼴 크기로 줄이면 도착한 순간의 로고가 워드마크와 같은 크기·같은 자리의 같은 글자라 바꿔 껴도 달라지는 것이 없다.
+   겹쳐 옅어지게(0.2초)도 해 봤으나 겹친 동안 글자가 굵어지거나(+16%) 옅어져(-24%) 바로 바꿈 */
+.js:not([data-n="0"]) .lg{translate:calc(-50% + var(--lgdx,0px)) calc(-50% + var(--lgdy,0px));font-size:var(--wmF,19px);opacity:0;visibility:hidden;
+  transition:translate var(--lgT) var(--arr),font-size var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
+.js .lg{transition:translate .85s var(--swing),font-size .85s var(--swing)}
+.js:not([data-n="0"]) .lg{transition:translate var(--lgT) var(--arr),font-size var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js .wm{transition:opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js[data-n="0"] .wm{opacity:0;visibility:hidden;transition:none}
 .js[data-n="0"] .dots{opacity:0}
@@ -589,7 +595,7 @@ html:not(.js) .stage{top:100vh;top:100lvh}
    조각마다 출발 지연(--tl0)은 스크립트(landing.js scatter)가 로고가 지나는 길(가운데 → 머리 워드마크)과 그 시점에 겹치지 않게 고른다:
    로고 길을 비켜 가는 조각은 바로, 길 위(좌상단 쪽)에 앉는 조각은 로고가 지나간 뒤에 도착. 장면 1 글은 조각이 자리 잡을 즈음(--tx1).
    되감기는 곧게(지연 없음), 움직임 줄임이면 바로 끝 상태. 재기(.meas)는 전환 없이 끝 자리를 읽을 때만 */
-.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:.8s;--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
+.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:var(--td0,.8s);--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
 .js.meas .p{transition:none !important}
 .js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) var(--tx1,1.2s),translate .7s var(--ease) calc(var(--tx1,1.2s) - .05s)}
 /* 고른 톱니(2026-12-02 비교 1~6 중 1): 네모난 이 8개 + 가운데 구멍, 점 지름의 1.6배, 위아래가 반대로, 한 바퀴 20초.

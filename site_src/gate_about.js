@@ -180,12 +180,28 @@ async function aboutMotion(wk, base, about) {
       if (o.n) { r.s01.hits++; r.s01.worst = Math.max(r.s01.worst, +o.w.toFixed(1)); r.s01.first = r.s01.first ?? t; }
     }
     if (r.s01.hits || r.s01.end > 2000) r.bad.push(`시작 화면 → 장면 1 로고·조각 겹침 ${r.s01.hits}걸음(처음 ${r.s01.first}ms, 최대 ${r.s01.worst}px)·길이 ${r.s01.end}ms`);
-    r.logo = await p.evaluate(() => { const A = window.__A.filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
-      const end = Math.max(...A.map((a) => a.effect.getComputedTiming().endTime)); A.forEach((a) => { a.pause(); a.currentTime = end - 1; });
-      const q = (s) => document.querySelector(s).getBoundingClientRect(), l = q('.lg span'), w = q('.wm span'), lb = q('.lg b'), wb = q('.wm b');
-      const out = { n: A.length, dx: +(l.left - w.left).toFixed(1), dy: +((l.top + l.bottom) / 2 - (w.top + w.bottom) / 2).toFixed(1), dr: +(lb.right - wb.right).toFixed(1) }; A.forEach((a) => a.finish()); return out; });
+    // ⑥-2(12/2 fix-about2): 로고 도착 = 마지막 조각이 자리 잡는 때(±60ms)
+    r.s01.sync = await p.evaluate(() => { const end = (f) => Math.max(0, ...window.__A.filter(f).map((a) => a.effect.getComputedTiming().endTime));
+      const isLg = (a) => a.effect.target.classList && a.effect.target.classList.contains('lg') && /translate|scale/.test(a.transitionProperty || '');
+      const isP = (a) => a.effect.target.classList && a.effect.target.classList.contains('p') && a.transitionProperty === 'translate';
+      return { logo: Math.round(end(isLg)), last: Math.round(end(isP)) }; });
+    if (!r.s01.sync.logo || Math.abs(r.s01.sync.logo - r.s01.sync.last) > 60) r.bad.push(`로고 도착 ${r.s01.sync.logo}ms ≠ 마지막 조각 ${r.s01.sync.last}ms`);
+    // ⑤(12/2 fix-about2 강화): 로고가 멈춘 순간 큰 로고와 머리 워드마크의 글자 상자(글자 범위: trends·IT의 왼·오른·위·아래, ":"의 가운데)가 0.5px 안, 굵기 같음.
+    // 워드마크는 로고가 멈춘 순간에 바꿔 낀다(움직이는 동안 두 겹 없음, 끝에는 워드마크만)
+    r.logo = await p.evaluate(async () => { const A = window.__A.filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg') && /translate|scale/.test(a.transitionProperty || ''));
+      const end = Math.max(...A.map((a) => a.effect.getComputedTiming().endTime));
+      const rg = (e) => { const x = document.createRange(); x.selectNodeContents(e); return x.getBoundingClientRect(); };
+      const gl = (root) => { const s = rg(root.querySelector('span:not(.gw)')), b = rg(root.querySelector('b')), i = root.querySelector('i').getBoundingClientRect();
+        return [s.left, s.top, s.right, s.bottom, b.left, b.top, b.right, b.bottom, (i.left + i.right) / 2]; };
+      const set = (t) => window.__A.forEach((a) => { a.pause(); a.currentTime = t; });
+      const op = (e) => (getComputedStyle(e).visibility === 'hidden' ? 0 : +getComputedStyle(e).opacity);
+      const lg = document.querySelector('.lg'), wm = document.querySelector('.wm');
+      set(end - 20); const wPre = op(wm); set(end); const g1 = gl(lg), w = gl(wm); window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const fin = [op(lg), op(wm)];
+      const fw = (root) => [...root.querySelectorAll('span:not(.gw), i, b')].map((e) => getComputedStyle(e).fontWeight).join();
+      const mx = (u, v) => +Math.max(...u.map((x, k) => Math.abs(x - v[k]))).toFixed(2);
+      return { n: A.length, box: mx(g1, w), wt: fw(lg) === fw(wm), wPre, fin }; });
     await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }));
-    if (!r.logo.n || Math.max(Math.abs(r.logo.dx), Math.abs(r.logo.dy), Math.abs(r.logo.dr)) > 1) r.bad.push(`로고 → 워드마크 자리 ${JSON.stringify(r.logo)}`);
+    if (!r.logo.n || r.logo.box > .5 || !r.logo.wt || r.logo.wPre > 0 || r.logo.fin[0] || r.logo.fin[1] < 1) r.bad.push(`로고 → 워드마크 도착 ${JSON.stringify(r.logo)}`);
     await sleep(1400);
     // ① ③ 장면 2
     await p.evaluate(() => window.__h.show(2)); await sleep(3600);

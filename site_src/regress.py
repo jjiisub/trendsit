@@ -52,10 +52,12 @@ ITEMS = [
     ("R17b", "도착한 출처가 칠한 채 그대로(움직임 뺌)", [("trendsit.css", "animation:src-hl 1.8s var(--ease-p)", "animation:none")], "srcflash", ("P-6",), []),
     ("R18", "'한눈에' 줄이 핵심 수치에 안 붙음(모의 회귀: glance 줄 버림)", [("build_figs.py", "    return out[:5]", "    return tile_order(t)")], "static", ("A9 '한눈에'",), []),
     ("R19", "단추가 판보다 둥긂(모의 회귀: 단추 알약)", [("../trendsit/admin/ui/admin.css", "padding:0 18px;border:0;border-radius:var(--r-1);cursor:pointer;", "padding:0 18px;border:0;border-radius:999px;cursor:pointer;")], "static", ("A9 반경",), []),
-    ("R20", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 비율 대신 고정)", [("landing.css", "scale:var(--lgs,.25);opacity:0", "scale:.25;opacity:0")], "aboutmotion", ("A-3",), []),
+    ("R20", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 글꼴 크기 대신 고정)", [("landing.css", "font-size:var(--wmF,19px);opacity:0", "font-size:15px;opacity:0")], "aboutmotion", ("A-3",), []),
     ("R21", "진행 점이 밤길 모서리에 걸침(넓은 화면, 길 아래 끝을 옛 8svh로)", [("landing.css", "top:14svh;bottom:calc(100svh - var(--sb))}", "top:14svh;bottom:8svh}")], "aboutctl", ("A-4",), []),
-    ("R23", "시작 화면 → 장면 1에서 흩어지는 조각이 움직이는 로고를 덮음(출발 지연 고르기를 뺌)", [("landing.js", "let dl = d0; while (dl < 1200 && hit(dl)) dl += 20;", "let dl = d0;")], "aboutmotion", ("A-3",), []),
+    ("R23", "시작 화면 → 장면 1에서 흩어지는 조각이 움직이는 로고를 덮음(출발 지연 고르기를 뺌)", [("landing.js", "let dl = d0[i]; while (dl < 1200 && hit(a[i], z[i], dl, td, T)) dl += 20; return dl;", "return d0[i];")], "aboutmotion", ("A-3",), []),
     ("R24", "장면 2 → 3에서 더미가 전환 없이 다발 자리로 순간 이동(넘기기 안에서 방향을 먼저 바꾸고 스타일을 읽음)", [("landing.js", "    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;\n    if (!back", "    if (!back"), ("landing.js", "    // 시작 화면의 톱니: 떠날 때", "    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;\n    // 시작 화면의 톱니: 떠날 때")], "aboutmotion", ("A-3",), []),
+    ("R25", "시작 화면 → 장면 1: 로고가 마지막 조각보다 늦게 도착(조각 길이를 로고에 맞추지 않음)", [("landing.js", "const td = Math.min(1100, Math.max(700, T - Math.max(...D)));", "const td = 800;")], "aboutmotion", ("A-3",), []),
+    ("R26", "시작 화면 로고가 워드마크와 0.8px 어긋난 자리에 도착해 바꿔 낄 때 덜컥(모의 회귀)", [("landing.js", "lgdx: wq.left + wq.width / 2 - W / 2,", "lgdx: wq.left + wq.width / 2 - W / 2 + .8,")], "aboutmotion", ("A-3",), []),
     ("R22", "장면 1~4에도 아래 화살표가 계속 보임(숨김 규칙 뺌)", [("landing.css", '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:none}', "")], "about", ("A-1", "A-2"), []),
 ]
 
