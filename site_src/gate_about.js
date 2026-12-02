@@ -139,6 +139,7 @@ async function edge(wk, base, about) {
 // ② 조각 안 표시 가운데 — 글 조각의 줄 세 개(::before top + 그림자 두 줄)의 가운데가 상자 높이의 50% ± 4%
 // ③ 장면 2 빛의 띠 세로 자리 — 넓은 화면(900 이상)은 화면 높이의 50% ± 12%, 좁은 화면은 머리(72) 아래·조작 줄 위
 // ④ 다발 → 알림(3 → 3b → 4)이 덜컹하지 않음 — 시간축 40ms마다 묶음(통과한 조각들)의 테두리 상자가 한 걸음에 화면 짧은 변의 20% 넘게 옮겨지거나 크기가 1.6배 넘게 바뀌지 않음, 단계 경계에서 2px 안
+// ⑥ 시작 화면 → 장면 1(12/2 fix-about): 로고 이동과 흩어짐이 같이 시작 — 시간축 40ms마다 로고 글자 상자와 모든 조각 상자 겹침 0, 전환 전체 2초 이하
 const MSIZES = [[390, 844, true], [834, 1194, true], [1280, 800, false], [2000, 1284, false]];
 const union = (p) => p.evaluate(() => { const rs = [...document.querySelectorAll('.p.k')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
   const l = Math.min(...rs.map((q) => q.left)), t = Math.min(...rs.map((q) => q.top)), r = Math.max(...rs.map((q) => q.right)), b = Math.max(...rs.map((q) => q.bottom)); return { cx: (l + r) / 2, cy: (t + b) / 2, w: r - l, h: b - t }; });
@@ -164,11 +165,25 @@ async function aboutMotion(wk, base, about) {
     const off = r.inner.filter((v) => Math.abs(v - 0.5) > 0.04);   // 지금 0.489~0.504, 옛 식(원래 높이 기준)은 약 0.42
     if (!r.inner.length || off.length) r.bad.push(`조각 안 줄 가운데 ${off.slice(0, 3)}(조각 ${r.inner.length})`);
     // ⑤ 시작 화면 → 장면 1: 큰 로고가 도착하는 순간(바꿔 끼우기 직전) 머리 워드마크와 글자 자리가 같다(왼쪽·세로 가운데·오른쪽 끝 1px 안)
-    await p.evaluate(() => window.__h.show(1)); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    r.logo = await p.evaluate(() => { const A = document.getAnimations().filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
+    // ⑥ 시작 화면 → 장면 1(2026-12-02 fix-about): 로고 이동과 흩어짐이 같이 — 시간축 40ms마다 로고 글자 상자와 조각 상자 겹침 0, 전체 길이 2초 이하
+    await p.evaluate(() => { window.__B = new Set(document.getAnimations()); window.__h.show(1); window.__A = document.getAnimations().filter((a) => !window.__B.has(a)); window.__A.forEach((a) => a.pause()); });
+    const end01 = await p.evaluate(() => Math.max(0, ...window.__A.map((a) => { const e = a.effect.getComputedTiming().endTime; return Number.isFinite(e) ? e : 0; })));
+    r.s01 = { end: Math.round(end01), hits: 0, worst: 0, first: null };
+    for (let t = 0; t <= end01; t += 40) {
+      const o = await p.evaluate((t) => { window.__A.forEach((a) => { a.currentTime = t; });
+        const vis = (e) => { for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < .05) return false; } return true; };
+        const L = [...document.querySelectorAll('.lg span:not(.gw), .lg b, .lg .gr')].filter(vis).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+        const P = [...document.querySelectorAll('.bits .p>b')].filter(vis).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+        let n = 0, w = 0; for (const l of L) for (const q of P) { const ox = Math.min(l.right, q.right) - Math.max(l.left, q.left), oy = Math.min(l.bottom, q.bottom) - Math.max(l.top, q.top); if (ox > 0 && oy > 0) { n++; w = Math.max(w, Math.min(ox, oy)); } }
+        return { n, w }; }, t);
+      if (o.n) { r.s01.hits++; r.s01.worst = Math.max(r.s01.worst, +o.w.toFixed(1)); r.s01.first = r.s01.first ?? t; }
+    }
+    if (r.s01.hits || r.s01.end > 2000) r.bad.push(`시작 화면 → 장면 1 로고·조각 겹침 ${r.s01.hits}걸음(처음 ${r.s01.first}ms, 최대 ${r.s01.worst}px)·길이 ${r.s01.end}ms`);
+    r.logo = await p.evaluate(() => { const A = window.__A.filter((a) => a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('lg'));
       const end = Math.max(...A.map((a) => a.effect.getComputedTiming().endTime)); A.forEach((a) => { a.pause(); a.currentTime = end - 1; });
       const q = (s) => document.querySelector(s).getBoundingClientRect(), l = q('.lg span'), w = q('.wm span'), lb = q('.lg b'), wb = q('.wm b');
       const out = { n: A.length, dx: +(l.left - w.left).toFixed(1), dy: +((l.top + l.bottom) / 2 - (w.top + w.bottom) / 2).toFixed(1), dr: +(lb.right - wb.right).toFixed(1) }; A.forEach((a) => a.finish()); return out; });
+    await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }));
     if (!r.logo.n || Math.max(Math.abs(r.logo.dx), Math.abs(r.logo.dy), Math.abs(r.logo.dr)) > 1) r.bad.push(`로고 → 워드마크 자리 ${JSON.stringify(r.logo)}`);
     await sleep(1400);
     // ① ③ 장면 2

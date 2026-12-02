@@ -133,7 +133,7 @@ h1:focus,h2:focus{outline:none}
 .chv i:first-child{margin-top:-6px}
 .nx:active{opacity:.5}
 /* 장면 1~4(와 5): 보이지 않음(누를 수도 없음), 포커스가 가면 시작 화면과 같은 자리에 어두운 바탕으로 보인다(점을 잠깐 덮음 — 글과 겹치지 않게) */
-.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:none}
+.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}
 .js:not([data-n="0"]) .nx:focus-visible{background:rgb(31 33 25 / .94)}
 @media (hover:hover){.skip:hover{color:var(--on-dark)}}
 @media (min-width:900px){.nx{bottom:30px}}
@@ -273,9 +273,9 @@ h1:focus,h2:focus{outline:none}
   @keyframes pulse{0%{opacity:.55;scale:1}70%,100%{opacity:0;scale:3}}
   @keyframes breathe{0%,100%{translate:0 0}50%{translate:0 -1.5%}}
   /* 0(시작 화면): 꺾쇠 셋이 위에서 아래로 차례로 밝아진다(흘러내림, 한 주기 1.8초). 움직임 줄임이면 가만히 */
-  .js[data-n="0"] .chv i{animation:chv 1.8s ease-in-out infinite}
-  .js[data-n="0"] .chv i:nth-child(2){animation-delay:.2s}
-  .js[data-n="0"] .chv i:nth-child(3){animation-delay:.4s}
+  .js .chv i{animation:chv 1.8s ease-in-out infinite}   /* 떠날 때도 흐름을 멈추지 않고 단추째 옅어진다 */
+  .js .chv i:nth-child(2){animation-delay:.2s}
+  .js .chv i:nth-child(3){animation-delay:.4s}
   @keyframes chv{0%,60%,100%{opacity:.25}25%{opacity:.95}}
   /* 5: 올리라는 표시가 살짝 */
   .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
@@ -528,11 +528,13 @@ h1:focus,h2:focus{outline:none}
 /* 도착(2026-12-02 고침): 끝이 길게 풀리는 감속(1.05초, 마지막 0.2초에 0.5px 안쪽만 움직임). 도착한 순간 같은 자리·같은 크기의 머리 워드마크와 바꿔 낀다
    (겹쳐 옅어지게 해 보니 겹친 0.1초 동안 글자가 두 겹으로 굵어 보여 바로 바꿈으로 둠) */
 :root{--arr:cubic-bezier(.2,.8,.2,1)}
+/* 2026-12-02 fix-about: 로고 이동을 더 천천히·처음과 끝 모두 완만하게(1.4초). 흩어짐과 동시에 시작 — 조각의 출발 지연은 스크립트가 로고 길과 겹치지 않게 정한다(--tl0) */
+:root{--arr:cubic-bezier(.45,0,.2,1);--lgT:1.4s}
 .lg i,.lgt i{font-style:normal;color:var(--oli-l);font-weight:500;margin:0 .04em;display:inline-block;translate:0 -.06em}
 .lg b,.lgt b{font-weight:500}
 .js:not([data-n="0"]) .lg{translate:calc(-50% + var(--lgdx,0px)) calc(-50% + var(--lgdy,0px));scale:var(--lgs,.25);opacity:0;visibility:hidden;
-  transition:translate 1.05s var(--arr),scale 1.05s var(--arr),opacity 0s 1.05s,visibility 0s 1.05s}
-.js .wm{transition:opacity 0s 1.05s,visibility 0s 1.05s}
+  transition:translate var(--lgT) var(--arr),scale var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
+.js .wm{transition:opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js[data-n="0"] .wm{opacity:0;visibility:hidden;transition:none}
 .js[data-n="0"] .dots{opacity:0}
 .dots{transition:opacity .4s}
@@ -581,15 +583,16 @@ html:not(.js) .stage{top:100vh;top:100lvh}
   .lg .gr:last-child{animation-direction:var(--g2,reverse)}
   @keyframes spin{to{rotate:360deg}}
 }
-/* 시작 화면 → 장면 1은 차례로(2026-12-02): ① 로고가 머리로 줄어 이동(1.05초) ② 로고가 끝 20%쯤 남았을 때 더미가 흩어지기 시작(--sq, 0.8초)
-   ③ 흩어짐이 자리를 잡을 즈음 장면 1 글이 올라온다. 로고가 가는 동안 더미는 아주 살짝 움츠린다(예비 동작). 되감기는 곧게, 움직임 줄임이면 바로 끝 상태 */
-:root{--sq:.84s}
-.js[data-from="0"][data-s="1"] .p{--tl:calc(var(--sq) + var(--d) * .2);--td:.8s}
-.js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) calc(var(--sq) + .45s),translate .7s var(--ease) calc(var(--sq) + .4s)}
-@media (prefers-reduced-motion:no-preference){
-  .js[data-from="0"][data-s="1"] .bits{transform-origin:50vw var(--py0);animation:crouch var(--sq) ease-in-out}
-  @keyframes crouch{70%{scale:.95}100%{scale:1}}
-}
+/* 시작 화면 → 장면 1(2026-12-02 fix-about, "너무 순차적이라 어색"): 한 번 밀면 로고 이동(1.4초)과 더미 흩어짐(조각마다 0.8초)이 같이 시작한다.
+   조각마다 출발 지연(--tl0)은 스크립트(landing.js scatter)가 로고가 지나는 길(가운데 → 머리 워드마크)과 그 시점에 겹치지 않게 고른다:
+   로고 길을 비켜 가는 조각은 바로, 길 위(좌상단 쪽)에 앉는 조각은 로고가 지나간 뒤에 도착. 장면 1 글은 조각이 자리 잡을 즈음(--tx1).
+   되감기는 곧게(지연 없음), 움직임 줄임이면 바로 끝 상태. 재기(.meas)는 전환 없이 끝 자리를 읽을 때만 */
+.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:.8s}
+.js.meas .p{transition:none !important}
+.js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) var(--tx1,1.2s),translate .7s var(--ease) calc(var(--tx1,1.2s) - .05s)}
+/* 조각 안 흔들림 크기(--dm, 시작 화면 0 → 장면 1 1)가 한 번에 바뀌어 튀지 않게 등록해 전환 */
+@property --dm{syntax:"<number>";inherits:true;initial-value:1}
+.p>b{transition:opacity .6s var(--ease),background-color .6s var(--ease),border-radius .6s var(--ease),--dm .9s var(--ease)}
 /* 고른 톱니(2026-12-02 비교 1~6 중 1): 네모난 이 8개 + 가운데 구멍, 점 지름의 1.6배, 위아래가 반대로, 한 바퀴 20초.
    두 톱니는 떨어져 있다(점 사이가 지름의 2.8배라 맞물리려면 3배 넘게 키워야 해 글자 사이가 벌어짐) */
 .gw{display:block;position:absolute;inset:0}
