@@ -13,19 +13,21 @@
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
   addEventListener('load', () => setTimeout(load, 1500));
-  // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 좁으면 화면과 같은 비율, 넓으면 오른쪽에 세로 폰
+  // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 폰 화면은 실제 아이폰 비율(폭:높이 = 9:19.5, 모서리 = 폭의 14%, 2026-12-02 fix-about).
+  // 좁으면 글 아래 ~ 조작 줄 위 사이 가운데(높이가 모자라면 폭을 줄여 비율을 지킨다), 넓으면 오른쪽에 세로 폰
+  const PR = 9 / 19.5;
   function fit() {
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
-    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * .49; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
-    else { y = tx.offsetTop + tx.offsetHeight + 24; h = $('.ctl').offsetTop - 24 - y; w = Math.min(h * W / H, W * .62); h = w * H / W; x = (W - w) / 2; }
-    const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .1, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
+    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
+    else { const top = tx.offsetTop + tx.offsetHeight + 24, av = $('.ctl').offsetTop - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
+    const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .14, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
     Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
     // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
     if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = $('.ctl').offsetTop;
-      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 150); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
+      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 152); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
     else { R.style.removeProperty('--L'); R.style.removeProperty('--oy'); }
     // 큰 로고 → 머리 워드마크: 큰 로고의 놓인 자리(변형 전)에서 워드마크 자리·비율까지
     const wm = $('.wm'), lg = $('.lg'), lc = getComputedStyle(lg), wc = getComputedStyle(wm);
