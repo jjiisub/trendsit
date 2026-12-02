@@ -154,7 +154,7 @@ def _check_markup_links(site, data, pages, files):
     bad = []
     for f, p in pages.items():
         for tag, _rel, _k, href in p.links:
-            if not is_internal(href) or href == "":
+            if not is_internal(href) or href in ("", "/admin/"):   # 관리 화면은 공개 site 밖(같은 출처의 Access 뒤)
                 continue
             u = urllib.parse.urlparse(urllib.parse.urljoin("http://x" + page_url(site, f), href))
             path = urllib.parse.unquote(u.path)

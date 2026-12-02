@@ -631,7 +631,18 @@ async function srcFlash(br, home, topic) {
 }
 
 async function paperEdge(wk, home) {
-  const r = {};
+  const r = { adm: {} };
+  // 관리 링크(.to-adm): 일반 브라우저에서는 계산된 display none·탭 순서 밖, (display-mode: standalone) 미디어 규칙 안에서만 보이는 값
+  for (const w of [390, 1280]) {
+    const ctx = await wk.newContext(DEV[w]), pg = await ctx.newPage();
+    await pg.goto(base + home, { waitUntil: 'networkidle' });
+    r.adm[w] = await pg.evaluate(() => { const a = document.querySelector('.to-adm'); if (!a) return { display: 'missing', tab: false, sa: '', href: '' };
+      let sa = ''; for (const sh of document.styleSheets) for (const m of sh.cssRules) if (m.media && /display-mode:\s*standalone/.test(m.conditionText || m.media.mediaText))
+        for (const x of m.cssRules) if (a.matches(x.selectorText) && x.style.display) sa = x.style.display;
+      a.focus(); const tab = document.activeElement === a; a.blur();   // display:none이면 초점을 받지 못한다(탭 순서 밖)
+      return { display: getComputedStyle(a).display, tab, sa, href: new URL(a.href).pathname }; });
+    await ctx.close();
+  }
   // 넓은 화면(1280): 올라오는 층(.fly)의 종이 높이 = 앉은 뒤 높이(짧은 글이 아래까지 늘었다 줄지 않게, 12/2 R25). 창을 높게(3200) 해 화면보다 짧은 글을 만든다
   { const ctx = await wk.newContext({ viewport: { width: 1280, height: 3200 } }), pg = await ctx.newPage();
     await pg.goto(base + home, { waitUntil: 'networkidle' }); await pg.evaluate(() => scrollTo(0, 300)); await sleep(150);

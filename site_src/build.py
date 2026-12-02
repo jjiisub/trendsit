@@ -179,8 +179,8 @@ def page(title, body, active, path, desc=DEFAULT_DESC, week=None, kind=None, noi
 
 
 def write(rel, content):
-    if C.base != "/" and rel.endswith(".html"):  # 하위 경로 미리보기(--base): 루트 절대 경로(href="/…", src="/…")만 바꾼다
-        content = re.sub(r'((?:href|src)=")/(?!/)', lambda m: m[1] + C.base, content)
+    if C.base != "/" and rel.endswith(".html"):  # 하위 경로 미리보기(--base): 루트 절대 경로(href="/…", src="/…")만 바꾼다. 관리(/admin/)는 사이트 루트 그대로
+        content = re.sub(r'((?:href|src)=")/(?!/|admin/)', lambda m: m[1] + C.base, content)
     path = C.out / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
@@ -478,7 +478,7 @@ def render_week(w, path):
     wk_m = DOT.join(x for x in (f'<span class="num">{esc(w["range"].replace(" ~ ", "–"))}</span>', pub_text(w.get("published_at"))) if x)
     body = (
         f'<div class="list" id="list"><header class="top"><div class="top-in">{WM}'
-        f'<span class="top-r"><a class="intro" href="/about/">소개</a><button class="wk-b" type="button" popovertarget="weeks">{"지난 주차" if older else "다른 주차"}</button></span></div></header>'
+        f'<span class="top-r"><a class="intro to-adm" href="/admin/">관리</a><a class="intro" href="/about/">소개</a><button class="wk-b" type="button" popovertarget="weeks">{"지난 주차" if older else "다른 주차"}</button></span></div></header>'
         f'<main class="desk home-desk" data-week="{week_path(w)[1:]}"><div class="wk"><h1 class="wk-t">{esc(w["label"])}</h1><p class="wk-m">{wk_m}</p></div>'
         f'<nav class="tabs" aria-label="이번 주 보기"><a class="tab t-topics" href="#topics">토픽 <span class="num">{len(ts)}</span></a>'
         f'<a class="tab t-repos" href="#repos">트렌딩 레포 <span class="num">{len(repos)}</span></a></nav>'

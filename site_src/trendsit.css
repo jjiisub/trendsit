@@ -32,6 +32,10 @@ code.ic{font-family:inherit;font-size:.94em;background:var(--board);box-shadow:i
 .intro{display:inline-flex;align-items:center;min-height:var(--tgt);padding:0 10px;color:var(--muted);text-decoration:none;font-size:15px;border-radius:var(--r-1)}
 .intro:active{background:var(--press)}
 @media (hover:hover){.intro:hover{color:var(--ink)}}
+/* 관리로 가는 길: 홈 화면에 추가한 앱(주소를 칠 수 없음)에서만 보인다. 일반 브라우저에서는 display:none(보이지 않고 탭 순서에도 없음, 12/2) */
+.to-adm{display:none}
+@media (display-mode:standalone){.to-adm{display:inline-flex}}
+@media (display-mode:standalone) and (max-width:359px){.top-r{gap:0}.top-r .intro{padding:0 7px}}   /* 320 폭: 머리 한 줄 유지 */
 .wk-b::after{content:"";width:7px;height:7px;margin-left:9px;border-right:1.5px solid var(--ink-2);border-top:1.5px solid var(--ink-2);rotate:135deg;translate:0 -2px}
 .back{display:inline-flex;align-items:center;gap:8px;min-height:var(--tgt);padding:0 8px;margin-left:-8px;color:var(--ink);text-decoration:none;font-size:15px;border-radius:var(--r-1)}
 .back .arr{width:8px;height:8px;border-left:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);rotate:45deg}

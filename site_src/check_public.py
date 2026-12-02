@@ -54,7 +54,15 @@ def check_public_links(check, site, pages, page_url):
     """공개 화면(주차 목록·상세·전체 주차·404)에서 관리 화면으로 가는 링크 0(2026-12-01: 소스·키워드·실행 기록은 관리 영역으로)."""
     bad = [f"{page_url(site, f)} → {h}" for f, p in pages.items() if not is_admin(site, f)
            for _tag, _rel, k, h in p.links if k == "href" and re.match(r"/(runs|sources|keywords)/", h)]
-    check("공개 화면에서 소스·키워드·실행 기록 링크 0(옛 주소는 /로 보냄)", not bad, "; ".join(bad[:3]))
+    # 관리(/admin/)로 가는 링크는 주차 목록 머리의 홈 화면 앱 전용 하나만(12/2: 앱에서는 주소를 칠 수 없음). 보이지 않음은 gate.js(P-2 adm)가 계산된 값으로 본다
+    for f, p in pages.items():
+        if is_admin(site, f):
+            continue
+        n = sum(1 for _t, _r, k, h in p.links if k == "href" and h.startswith("/admin"))
+        lst = re.fullmatch(r"index\.html|week/[^/]+/index\.html", f.relative_to(site).as_posix())
+        ok = f.read_text(encoding="utf-8").count('<a class="intro to-adm" href="/admin/">') == 1 and n == 1 if lst else n == 0
+        bad += [] if ok else [f"{page_url(site, f)} 관리 링크 {n}개"]
+    check("공개 화면에서 소스·키워드·실행 기록 링크 0(옛 주소는 /로 보냄), 관리(/admin/) 링크는 주차 목록 머리의 홈 화면 앱 전용(.to-adm) 하나만", not bad, "; ".join(bad[:3]))
     rows = [f"{page_url(site, f)} {h}" for f, p in pages.items() if not is_admin(site, f) for h in p.rows if not re.fullmatch(r"/topic/[\w-]+/", h or "")]
     n = sum(len(p.rows) for p in pages.values())
     check("스크립트가 꺼져도 모든 토픽 행이 그 상세로 가는 링크(a.row href=/topic/<id>/)", n > 0 and not rows, "; ".join(rows[:3]) or f"행 {n}개")
@@ -155,6 +163,9 @@ def judge_paper(check, out):
                            (e["fail"]["want"].endswith(e["fail"]["path"]) and e["fail"]["paper"], f"가져오기 실패 → 이동 {e['fail']}"),
                            (e["rmOpen"]["ov"] and e["rmBack"]["y"] == e["rmBefore"] and not e["rmBack"]["ov"], f"움직임 줄임 {e['rmBack']}"),
                            (e["nojs"]["path"] == e["nojs"]["want"] and e["nojs"]["paper"] and e["nojs"]["rowsAllLinks"] and e["nojs"]["sheet"], f"스크립트 끔 {e['nojs']}")) if not ok]
+    a = e.get("adm") or {}
+    check("P-2 adm 관리 링크(.to-adm): 일반 브라우저에서 계산된 display none·탭 순서 밖, (display-mode: standalone) 규칙에서만 보임, 주소는 사이트 루트 /admin/(WebKit 390·1280)",
+          bool(a) and all(r["display"] == "none" and not r["tab"] and r["sa"] not in ("", "none") and r["href"] == "/admin/" for r in a.values()), str(a)[:300])
     f = e.get("flyH") or {}
     check("P-2 넓은 화면(1280×3200) 올라오는 층의 종이 높이 = 앉은 뒤 높이(짧은 글이 아래까지 늘었다 줄지 않음, R25)",
           bool(f.get("fly")) and f["fly"]["fly"] and not f["sat"]["fly"] and f["fly"]["h"] == f["sat"]["h"], str(f))
