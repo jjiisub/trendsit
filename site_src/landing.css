@@ -120,38 +120,7 @@ h1:focus,h2:focus{outline:none}
    장면 1~4는 하단 가운데 진행 점 넷만(표시일 뿐 누르는 것 아님). 장면 1~4의 다음 장면 단추는 화면에 보이지 않고 키보드 포커스가 가면 보인다(스크린리더·스위치용).
    이전 = 위로 밀기·휠·↑·PageUp, 처음 = 워드마크. 장면 이름·번호는 화면에 쓰지 않고 #live로 읽어 준다 */
 .js .ctl{display:flex;justify-content:center;position:fixed;left:0;right:0;z-index:7;top:var(--ct);pointer-events:none;transition:opacity .35s var(--ease),visibility 0s}  /* 변형 없음: 안의 단추가 화면 기준 fixed */
-/* 점 크기(12/2 fix-about2, "쥐꼬리만 해서 안 보인다"): 폰 6px, 넓은 화면 8px, 아주 넓은 화면 10px. 지금 장면은 연두 + 길게(가로 점은 옆으로, 세로 점은 아래로) */
-:root{--dd:6px;--dg:8px}
-@media (min-width:900px){:root{--dd:8px;--dg:10px}}
-@media (min-width:2200px){:root{--dd:10px;--dg:12px}}
-.dots{display:flex;align-items:center;gap:var(--dg);height:var(--dd);padding-top:2px;box-sizing:content-box}
-.dots i{flex:none;width:var(--dd);height:var(--dd);border-radius:50%;background:rgb(238 232 218 / .3);transition:background-color .4s,width .4s var(--ease),height .4s var(--ease)}
-.js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l);width:calc(var(--dd) * 2.2)}
-/* 진행 표시 비교(12/2 fix-about2, "아래로 넘어가는데 가로 점이라 이상함"): data-nav = 1 오른쪽 가장자리 세로 점 / 2 하단 가운데 세로 눈금 + 꺾쇠 / 3 가로 점 + 지금 점 아래 꺾쇠.
-   기본은 빌드가 정하고, 주소에 ?nav=1|2|3|b|c|d를 붙이면 바꿔 볼 수 있다(비교용) */
-.js[data-nav="1"] .dots{position:fixed;right:max(16px,env(safe-area-inset-right));top:50%;translate:0 -50%;flex-direction:column;height:auto;padding:0}
-@media (min-width:900px){.js[data-nav="1"] .dots{right:calc(var(--o) + max(28px,env(safe-area-inset-right)))}}
-.js[data-nav="1"][data-n] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){width:var(--dd)}
-.js[data-nav="1"][data-n="1"] .dots i:nth-child(1),.js[data-nav="1"][data-n="2"] .dots i:nth-child(2),.js[data-nav="1"][data-n="3"] .dots i:nth-child(3),.js[data-nav="1"][data-n="4"] .dots i:nth-child(4){height:calc(var(--dd) * 2.2)}
-.js[data-nav="2"] .dots{--tw:3px;--th:3px;--cv:7px;flex-direction:column;align-items:center;gap:2px;height:auto;padding:0}
-@media (min-width:900px){.js[data-nav="2"] .dots{--tw:4px;--th:6px;--cv:9px;gap:3px}}   /* 세로 자리(조작 줄 아래 52px)가 정해져 있어 아주 넓은 화면에서도 더 키우지 않음 */
-.js[data-nav="2"][data-n] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){width:var(--tw);height:var(--th);border-radius:2px}
-.js[data-nav="2"][data-n="1"] .dots i:nth-child(1),.js[data-nav="2"][data-n="2"] .dots i:nth-child(2),.js[data-nav="2"][data-n="3"] .dots i:nth-child(3),.js[data-nav="2"][data-n="4"] .dots i:nth-child(4){height:calc(var(--th) * 1.7)}
-.js[data-nav="2"][data-n="2"] .dots i:nth-child(1),.js[data-nav="2"][data-n="3"] .dots i:is(:nth-child(1),:nth-child(2)),.js[data-nav="2"][data-n="4"] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3)){background:rgb(238 232 218 / .6)}
-.js[data-nav="2"] .dots::after,.js[data-nav="3"] .dots::after{content:"";width:calc(var(--dd) + 1px);height:calc(var(--dd) + 1px);border-right:2px solid rgb(238 232 218 / .7);border-bottom:2px solid rgb(238 232 218 / .7);rotate:45deg}
-.js[data-nav="2"] .dots::after{margin-top:0;width:var(--cv);height:var(--cv)}
-.js[data-nav="3"] .dots{position:relative}
-.js[data-nav="3"] .dots::after{position:absolute;left:calc((var(--k,1) - 1) * (var(--dd) + var(--dg)) + var(--dd) * .6 - 2px);top:calc(var(--dd) + 5px);width:calc(var(--dd) * .8);height:calc(var(--dd) * .8);transition:left .4s var(--ease)}
-.js[data-nav="3"][data-n="2"]{--k:2}.js[data-nav="3"][data-n="3"]{--k:3}.js[data-nav="3"][data-n="4"]{--k:4}
-/* 12/2 비교 추가: b = 같은 크기 가로 점 넷(지금만 색) + 그 아래 가운데 ⌄ 하나 / c = ⌄ 하나만 / d = 가로 점 넷만 */
-.js:is([data-nav="b"],[data-nav="c"],[data-nav="d"])[data-n] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){width:var(--dd)}
-.js[data-nav="b"] .dots{position:relative}
-.js:is([data-nav="b"],[data-nav="c"]) .dots::after{content:"";position:absolute;left:50%;top:calc(var(--dd) + 4px);width:calc(var(--dd) * .9);height:calc(var(--dd) * .9);margin-left:calc(var(--dd) * -.45);border-right:2px solid rgb(238 232 218 / .7);border-bottom:2px solid rgb(238 232 218 / .7);rotate:45deg}
-.js[data-nav="c"] .dots{position:relative}
-.js[data-nav="c"] .dots i{visibility:hidden}
-.js[data-nav="c"] .dots::after{top:0}
-/* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨는다(넘기기는 밀기·휠·키 그대로) */
-@media (max-height:459px){.js .dots{visibility:hidden}}
+@media (max-height:459px){.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none}}
 /* 스크롤 안내: 누를 영역 44, 보이는 것은 꺾쇠 셋(세로 7px 간격). 자리는 옛 다음 화살표의 가운데와 같은 높이 */
 .nx{position:fixed;left:50%;translate:-50% 0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-1);color:var(--on-dark);
   pointer-events:auto;transition:opacity .3s var(--ease)}
@@ -160,8 +129,8 @@ h1:focus,h2:focus{outline:none}
 .chv i:first-child{margin-top:-6px}
 .nx:active{opacity:.5}
 /* 장면 1~4(와 5): 보이지 않음(누를 수도 없음), 포커스가 가면 시작 화면과 같은 자리에 어두운 바탕으로 보인다(점을 잠깐 덮음 — 글과 겹치지 않게) */
-.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}
-.js:not([data-n="0"]) .nx:focus-visible{background:rgb(31 33 25 / .94)}
+.js[data-n="5"] .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}
+.js[data-n="5"] .nx:focus-visible{background:rgb(31 33 25 / .94)}
 @media (hover:hover){.skip:hover{color:var(--on-dark)}}
 @media (min-width:900px){.nx{bottom:30px}}
 
@@ -577,8 +546,6 @@ h1:focus,h2:focus{outline:none}
 .js:not([data-n="0"]) .lg{transition:translate var(--lgT) var(--arr),font-size var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js .wm{transition:opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js[data-n="0"] .wm{opacity:0;visibility:hidden;transition:none}
-.js[data-n="0"] .dots{opacity:0}
-.dots{transition:opacity .4s}
 .js .s0 .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* 스크립트 끔: 첫 화면 = 큰 로고 한 장, 흩어진 조각은 다음 화면(장면 1) 자리에 */
 .s0 .tx{top:0;bottom:0;display:flex;align-items:center;justify-content:center}
@@ -664,12 +631,11 @@ html:not(.js) .stage{top:100vh;top:100lvh}
   .p.o{--p1x:var(--PX);--p1y:var(--PY)}
 }
 
-/* 제목 비교(12/2, ?ttl=c): 제목 한 단계 작게(0.8배)·덧붙임 한 단계 크게(1.15배) — 넓은 화면에서 제목만 덩그러니 보이는지 비교 */
-.js[data-ttl="c"] .big{font-size:calc(var(--T) * .8)}
-.js[data-ttl="c"] .s1 .big{font-size:calc(var(--T) * .92)}
-.js[data-ttl="c"] .sub{font-size:calc(var(--S) * 1.15)}
-/* 진행 표시 비교 e(12/2): 점 없이 시작 화면의 쌓인 꺾쇠(흘러내림)를 장면 1~4에도 같은 자리에. 꺾쇠가 점 줄보다 키가 커 무대 아래 한계(--sb)를 그만큼 올린다 */
-.js[data-nav="e"] .dots{visibility:hidden}
-.js[data-nav="e"]:not([data-n="0"]):not([data-n="5"]) .nx:not(:focus-visible){opacity:1;clip-path:none;pointer-events:auto}
-:root[data-nav="e"]{--sb:calc(var(--ct) - 28px)}
-@media (min-width:900px){:root[data-nav="e"]{--sb:calc(var(--ct) - 32px)}}
+/* 진행 표시(12/2 사용자 결정 e): 점 없이 시작 화면의 쌓인 꺾쇠(흘러내림)를 장면 1~4에도 같은 자리에 — 누르면 다음 장면. 장면 1~4에서는 더 옅고 느리게(시선을 붙잡지 않게).
+   꺾쇠 단추가 옛 점 줄보다 키가 커 무대 아래 한계(--sb)를 그만큼 올린다(장면 4 폰 자리는 landing.js ctlTop) */
+:root{--sb:calc(var(--ct) - 28px)}
+@media (min-width:900px){:root{--sb:calc(var(--ct) - 32px)}}
+.js:not([data-n="0"]) .nx{opacity:.6}
+@media (prefers-reduced-motion:no-preference){.js:not([data-n="0"]) .chv i{animation-duration:2.8s}}
+/* 넓은 화면 장면 1 제목 상한(12/2, 두 줄 길이를 맞춘 제목 "흩어진 소식을"이 900~1100 폭에서 조각 열과 24px 안으로 붙음): 7.1vw(1280에서 3% 작아짐, 1440 이상은 그대로) */
+@media (min-width:900px){.s1 .big{font-size:min(calc(var(--T) * 1.15),7.1vw)}}

@@ -71,12 +71,12 @@ def test_about_copy_principles(site):
 
 
 def test_about_one_next_arrow(site):
-    """조작(12/2 fix-about) = 진행 점 넷(글자 없음) + 다음 장면 단추 하나(이름은 숨은 글자, 그림은 꺾쇠 셋 — 시작 화면에서만 보이는 스크롤 안내).
+    """조작(12/2 사용자 결정 e) = 다음 장면 단추 하나(이름은 숨은 글자, 그림은 꺾쇠 셋 — 시작 화면과 장면 1~4에 보이는 흘러내림), 진행 점 없음.
     이전 단추·장면 이름 글자 없음(이전은 위로 밀기·↑·워드마크)."""
     about = read(site, "about/index.html")
     nav = re.search(r'<nav class="ctl".*?</nav>', about, re.S)[0]
     assert re.findall(r"<button[^>]*>(.*?)</button>", about, re.S) == ['<span class="vh">다음 장면</span><span class="chv" aria-hidden="true"><i></i><i></i><i></i></span>']
-    assert nav.count("<i></i>") == 7 and not re.sub(r"<[^>]+>|다음 장면", "", nav).strip()
+    assert nav.count("<i></i>") == 3 and "dots" not in nav and not re.sub(r"<[^>]+>|다음 장면", "", nav).strip()
     assert "이전 장면" not in about and 'class="pv"' not in about
 
 
@@ -85,7 +85,7 @@ def test_about_glyphs_in_core_font():
 
     core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
     words = "".join(h + s + c for h, s, c in bl.SCENES)
-    words += "".join(bl.TTL_B) + "이번 주 브리핑 홈으로 지금 바로 열어 보세요 이번 주 브리핑이 도착했습니다 소개"
+    words += "".join(bl.TTL_B) + "".join(t + u for t, u in bl.TTL_D) + "이번 주 브리핑 홈으로 지금 바로 열어 보세요 이번 주 브리핑이 도착했습니다 소개"
     words += bl.lock_date(None) + "12월 7일 월요일" + bl.LOCK_TIME  # 잠금 화면 날짜·시각(숫자·콜론은 라틴 범위로 core에 있음)
     rest = {"둡", "읍"}  # 12/2 새 문구("둡니다"·"모읍니다")의 core 밖 글자 — rest 조각을 받는다. core에 넣을지는 메인 결정(넣으면 이 줄을 비운다)
     assert {c for c in words if "가" <= c <= "힣"} - rest <= core

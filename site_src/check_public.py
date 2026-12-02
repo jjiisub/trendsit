@@ -247,24 +247,24 @@ def judge_about(check, out):
         (is_list(t["end"]) and t["vt"], f"끝에서 목록 문서(전환 {t['vt']}) {t['end']}"), (is_list(t["listTop"]), f"목록에서 위로 {t['listTop']}"),
         (t["back"]["cur"] == 5 and t["back"]["s"] == "5", f"뒤로 = 장면 5 {t['back']}"), (t["intro"]["about"] and t["intro"]["cur"] == 0, f"목록의 소개 링크 = 시작 화면 {t['intro']}"),
         (d["inertia"] == 1 and d["notch"] == 2 and d["key"] == 3 and d["btn"] == 4, f"휠 관성·한 칸·키·포커스한 다음 장면 단추 {d['inertia']},{d['notch']},{d['key']},{d['btn']}"),
-        (d["btnHidden"] and d["btnFocus"] and d["cue0"] == 1, f"장면 1~4 단추 숨김 {d['btnHidden']}·포커스 때 보임(44) {d['btnFocus']}, 시작 화면 스크롤 안내 누르기 → {d['cue0']}"),
+        (d["btnHidden"] and d["btnFocus"] and d["cue0"] == 1, f"장면 1~4 꺾쇠 단추 보임·누를 수 있음(44) {d['btnHidden']}·포커스 {d['btnFocus']}, 시작 화면 꺾쇠 누르기 → {d['cue0']}"),
         (d["keyUp"] == d["keys3After"] - 1, f"↑ = 이전 장면 {d['keys3After']}→{d['keyUp']}"),
         (d["home"] == 0 and d["keys3Now"] == 1 and d["keys3After"] == 2, f"Home·키 셋 연타(하나만 줄 세움) {d['home']},{d['keys3Now']}→{d['keys3After']}"),
         (is_list(d["screenClick"]), f"장면 5 액자 누르기 → 목록 {d['screenClick']}"), (not t["errs"] and not d["errs"], f"스크립트 오류 {(t['errs'] + d['errs'])[:2]}")) if not ok]
-    check("A-1 소개(WebKit 390 터치·1280 휠/키/단추): 시작 화면(0) → 1 → 5 한 장면씩, 시작 화면 스크롤 안내 누르기 = 다음, 장면 1~4 다음 장면 단추는 숨김·포커스 때 보임, Home = 시작 화면, ↑ = 이전 장면, 연타 = 한 장면(키·단추는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
+    check("A-1 소개(WebKit 390 터치·1280 휠/키/단추): 시작 화면(0) → 1 → 5 한 장면씩, 시작 화면 꺾쇠 누르기 = 다음, 장면 1~4에도 꺾쇠 단추가 보이고 누르면·포커스 Enter = 다음, Home = 시작 화면, ↑ = 이전 장면, 연타 = 한 장면(키·단추는 하나 줄 세움), 액자 = 실제 목록, 끝에서 목록 문서(view transition), 목록에서 위로 소개 없음, 뒤로 = 장면 5, 소개 링크",
           not bad, "; ".join(bad[:4]))
     bad = []
     for k, r in out["layout"].items():
         bad += [f"{k} 장면 {s['n']} 넘침 {s['over']}" for s in r["scenes"] if s["over"] > 0]
         bad += [f"{k} 장면 {s['n']} 조작 줄 겹침(그림 {s['figBot']}·글 {s['txtBot']} > {s['ctlTop']})" for s in r["scenes"] if s["overlap"]]
-        # 시작 화면: 보이는 단추 = 스크롤 안내 하나, 누름 영역 44 이상, 하단 가운데(±1px). 장면 1~5: 보이는 단추 0(문서의 단추는 늘 하나 — 장면 1~4는 포커스 때만 보임)
-        bad += [f"{k} 장면 0 단추 {s['btns']}" for s in r["scenes"] if s["n"] == 0 and not (len(s["btns"]) == 1 and min(s["btns"][0]["w"], s["btns"][0]["h"]) >= 44 and abs(s["btns"][0]["cx"]) <= 1)]
-        bad += [f"{k} 장면 {s['n']} 보이는 단추 {s['btns']}" for s in r["scenes"] if s["n"] > 0 and s["btns"]]
+        # 장면 0~4: 보이는 단추 = 꺾쇠(다음 장면) 하나, 누름 영역 44 이상, 하단 가운데(±1px)(12/2 e). 장면 5: 보이는 단추 0(문서의 단추는 늘 하나)
+        bad += [f"{k} 장면 {s['n']} 단추 {s['btns']}" for s in r["scenes"] if s["n"] <= 4 and not (len(s["btns"]) == 1 and min(s["btns"][0]["w"], s["btns"][0]["h"]) >= 44 and abs(s["btns"][0]["cx"]) <= 1)]
+        bad += [f"{k} 장면 {s['n']} 보이는 단추 {s['btns']}" for s in r["scenes"] if s["n"] == 5 and s["btns"]]
         bad += [f"{k} 장면 {s['n']} 문서의 단추 {s['nbtn']}개" for s in r["scenes"] if s["nbtn"] != 1]
         bad += [f"{k} 끝 상태 ≠ 목록 첫 화면 {r['endDiff']}"] if r["endDiff"]["n"] or not r["endDiff"]["same"] else []
-        # 글씨 크기 규칙(2026-12-02): 장면 2~4 제목 한 가지, 장면 1 제목 = 그 1.15배, 덧붙임은 장면 1~4 한 가지
+        # 글씨 크기 규칙(2026-12-02): 장면 2~4 제목 한 가지, 장면 1 제목 = 그 1.15배(넓은 화면은 7.1vw 상한 — 1~1.15배), 덧붙임은 장면 1~4 한 가지
         sc = {s["n"]: s for s in r["scenes"]}
-        if not (sc[2]["big"] == sc[3]["big"] == sc[4]["big"] and abs(sc[1]["big"] / sc[2]["big"] - 1.15) < 0.01 and sc[1]["sub"] == sc[2]["sub"] == sc[3]["sub"] == sc[4]["sub"]):
+        if not (sc[2]["big"] == sc[3]["big"] == sc[4]["big"] and (abs(sc[1]["big"] / sc[2]["big"] - 1.15) < 0.01 or (int(k.split("x")[0]) >= 900 and abs(sc[1]["big"] - int(k.split("x")[0]) * .071) < .5 and 1 <= sc[1]["big"] / sc[2]["big"] <= 1.15)) and sc[1]["sub"] == sc[2]["sub"] == sc[3]["sub"] == sc[4]["sub"]):
             bad.append(f"{k} 글씨 크기 제목 {[sc[n]['big'] for n in (1, 2, 3, 4)]}·덧붙임 {[sc[n]['sub'] for n in (1, 2, 3, 4)]}")
     for w, n in e["nojs"].items():
         steps = [b - a for a, b in zip(n["secs"], n["secs"][1:])]
@@ -272,7 +272,7 @@ def judge_about(check, out):
             bad.append(f"스크립트 끔 {w}: {n}")
     bad += [f"움직임 줄임 장면 {n}: {v}" for n, v in e["rm"].items() if not v["still"] or v["cur"] != int(n)]
     bad += [] if is_list(e["rmLeave"]) else [f"움직임 줄임 끝 → 목록 {e['rmLeave']}"]
-    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0(시작 화면 포함), 글씨 크기 규칙(제목 한 가지 + 장면 1 ×1.15, 덧붙임 한 가지), 보이는 단추 = 시작 화면의 스크롤 안내 하나(하단 가운데, 누름 영역 44)·장면 1~5 0(문서에는 단추 하나), 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 시작 화면 + 다섯 장면 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림(시작 화면 포함)",
+    check("A-2 소개 배치(WebKit 390×844·390×664·1280×800·2000×1284): 넘침 0, 조작 줄 겹침 0(시작 화면 포함), 글씨 크기 규칙(제목 한 가지 + 장면 1 ×1.15·넓은 화면 7.1vw 상한, 덧붙임 한 가지), 보이는 단추 = 장면 0~4의 꺾쇠 하나(하단 가운데, 누름 영역 44)·장면 5 0(문서에는 단추 하나), 끝 상태 = 목록 첫 화면(픽셀 차이 0), 스크립트 끔 = 시작 화면 + 다섯 장면 세로 문서·스냅·링크, 움직임 줄임 = 멈춘 그림(시작 화면 포함)",
           not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))
     mo = out.get("motion") or {}
     bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
@@ -284,7 +284,7 @@ def judge_about_ctl(check, ctl):
     """A-4(2026-12-02): 여러 폭·높이(폰 가로·낮은 노트북 창·세로 긴 폰·아이패드 가로/세로 포함 16개)에서 장면 0~5마다
     진행 점·시작 화면 스크롤 안내(장면 5는 끝 안내)와 글·무대 그림(밤길은 사다리꼴 모양, 움직이는 것은 한 주기 전체)의 최소 간격 12px 이상"""
     bad = [f"{k}: {m}" for k, r in (ctl or {}).items() for m in r["worst"]]
-    check("A-4 소개 조작 줄 간격(WebKit 18개 크기 × 장면 0~5): 진행 점·스크롤 안내와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
+    check("A-4 소개 조작 줄 간격(WebKit 18개 크기 × 장면 0~5): 꺾쇠 단추와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
           bool(ctl) and not bad, "; ".join(bad[:4]) or f"{len(ctl)}개 크기, 가장 가까운 {min(min(v for n, v in r.items() if n != 'worst') for r in ctl.values())}px")
 
 

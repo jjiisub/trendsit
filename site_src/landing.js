@@ -10,17 +10,16 @@
   const fr = $('.screen iframe'), nx = $('.nx');
   let cur = 0, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
   R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
-  const nv = new URLSearchParams(location.search).get('nav'); if (/^[123bcde]$/.test(nv || '')) R.dataset.nav = nv;   // 진행 표시 비교용(12/2 fix-about2)
-  const tl = new URLSearchParams(location.search).get('ttl');   // 제목 비교용(12/2): b = 조금 긴 제목, c = 제목 작게·덧붙임 크게
-  if (tl === 'b') document.querySelectorAll('h2[data-b]').forEach((h) => { h.innerHTML = h.dataset.b; }); if (/^[bc]$/.test(tl || '')) R.dataset.ttl = tl;
+  const tl = new URLSearchParams(location.search).get('ttl');   // 제목 비교용(12/2): b = 조금 긴 제목, d = 두 줄 길이를 맞춘 제목 + 고친 덧붙임
+  if (/^[bd]$/.test(tl || '')) document.querySelectorAll(tl === 'b' ? 'h2[data-b]' : '[data-d]').forEach((h) => { h.innerHTML = h.dataset[tl]; });
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
   addEventListener('load', () => setTimeout(load, 1500));
   // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 폰 화면은 실제 아이폰 비율(폭:높이 = 9:19.5, 모서리 = 폭의 14%, 2026-12-02 fix-about).
   // 좁으면 글 아래 ~ 조작 줄 위 사이 가운데(높이가 모자라면 폭을 줄여 비율을 지킨다), 넓으면 오른쪽에 세로 폰
   const PR = 9 / 19.5;
-  // 조작 줄 윗변. 진행 표시 비교 e(쌓인 꺾쇠를 장면 1~4에도)는 꺾쇠 단추가 점 줄보다 16px 높아 그 윗변(12/2)
-  const ctlTop = () => (R.dataset.nav === 'e' ? $('.ctl').offsetTop - 16 : $('.ctl').offsetTop);
+  // 조작 줄 윗변: 장면 1~4에도 보이는 꺾쇠 단추가 옛 점 줄보다 16px 높아 그 윗변(12/2)
+  const ctlTop = () => $('.ctl').offsetTop - 16;
   function fit() {
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;

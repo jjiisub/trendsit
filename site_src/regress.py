@@ -61,7 +61,8 @@ ITEMS = [
     ("R28", "아주 넓은 화면에서 글은 왼쪽 끝·그림은 오른쪽으로 벌어짐(가운데 1600 상한을 뺌)", [("landing.css", ":root{--v:min(1vw,16px);--o:max(0px,calc(50vw - 800px))}", ":root{--v:1vw;--o:0px}")], "aboutmotion", ("A-3",), []),
     ("R29", "좁은 화면 1 → 2에서 올라오는 장면 2 글('내 기준으로')이 아직 위쪽에 있는 조각과 겹침(글을 조각이 비운 뒤로 미룸을 뺌)", [("landing.css", ".s2.on .tx{transition:opacity .5s var(--ease) .88s,translate .7s var(--ease) .84s}", ".s2.on .tx{transition:opacity .5s var(--ease) .34s,translate .7s var(--ease) .3s}")], "aboutmotion", ("A-3",), []),
     ("R30", "넓은 화면 장면 1 조각이 글 열로 들어옴(오른쪽 열 자리 식을 왼쪽으로)", [("landing.css", "--PC:calc(var(--o) + (51 + var(--CX) * .42) * var(--v))", "--PC:calc(var(--o) + (11 + var(--CX) * .42) * var(--v))")], "aboutmotion", ("A-3",), []),
-    ("R22", "장면 1~4에도 아래 화살표가 계속 보임(숨김 규칙 뺌)", [("landing.css", '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:none}', "")], "about", ("A-1", "A-2"), []),
+    ("R22", "장면 1~4에 꺾쇠(다음 장면)가 안 보임(12/2 e 이전 규칙: 시작 화면에만)", [("landing.css", '.js[data-n="5"] .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}', '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}')], "about", ("A-1", "A-2"), []),
+    ("R31", "장면 1~4 꺾쇠가 밤길·폰 아래 끝에 붙음(무대 아래 한계를 옛 점 줄 기준으로)", [("landing.css", ":root{--sb:calc(var(--ct) - 28px)}", ":root{--sb:calc(var(--ct) - 16px)}"), ("landing.js", "const ctlTop = () => $('.ctl').offsetTop - 16;", "const ctlTop = () => $('.ctl').offsetTop;")], "aboutctl", ("A-4",), []),
 ]
 
 

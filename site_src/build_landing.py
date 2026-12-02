@@ -6,7 +6,6 @@ import hashlib
 import html
 import random
 
-NAV = "3"  # 진행 표시(12/2 fix-about2 비교 nav.html): 1 오른쪽 세로 점 / 2 하단 세로 눈금 + 꺾쇠 / 3 가로 점 + 따라다니는 꺾쇠 / b 가로 점 + 가운데 꺾쇠 / c 꺾쇠만 / d 점만
 LOCK_DATE = True  # 잠금 화면 날짜(2026-12-02 사용자: 날짜까지가 낫다): True = "11월 30일 월요일", False = 요일만
 LOCK_TIME = "8:00"  # 장면 4 잠금 화면 시각 = 알림이 오는 대략의 시각(주간 발행 월요일 07시 시작). 12/7 실측 뒤 메인이 조정할 수 있다
 DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(build.DEFAULT_DESC와 같은 글)
@@ -106,7 +105,13 @@ SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 2026-12-02 사용�
     ("하나로<br>엮어서", "출처를 남기고<br> 관련된 소식은 한데 모읍니다.", "다음"),
     ("문 앞에<br>둡니다", "한 주에 한 번,<br> 알림과 함께.", "다음"),
 ]
-TTL_B = ["매일 곳곳에서<br>모으고", "내 취향대로<br>고르고", "하나로<br>엮어서", "문 앞에<br>가져다 둡니다"]  # 제목 길이 비교(?ttl=b, 12/2). 기본은 SCENES의 짧은 제목
+TTL_B = ["매일 곳곳에서<br>모으고", "내 취향대로<br>고르고", "하나로<br>엮어서", "문 앞에<br>가져다 둡니다"]
+TTL_D = [  # 두 줄 길이를 맞춘 제목 + 제목과 겹치지 않게 고친 덧붙임(?ttl=d, 12/2)
+    ("흩어진 소식을<br>매일 모으고", "공식 블로그와 커뮤니티,<br> YouTube, GitHub에서."),
+    ("내 취향대로<br>골라 담고", "주제도, 순서도<br> 전부 내 마음대로."),
+    ("관련된 것끼리<br>하나로 엮어", "여러 곳의 글을 한 편으로,<br> 출처는 문장마다."),
+    ("매주 한 번<br>문 앞에 둡니다", "준비되면<br> 알림으로 알려 드립니다."),
+]  # 제목 길이 비교(?ttl=b, 12/2). 기본은 SCENES의 짧은 제목
 
 
 WM = '<span>trends</span><i>:</i><b>IT</b>'  # 워드마크 글자(머리·시작 화면의 큰 로고가 같은 글자)
@@ -183,7 +188,7 @@ def body_html(date="12월 7일 월요일"):
             '<a class="cue" href="#s1">다음</a></div></section>\n')
     for i, (h, sub, cue) in enumerate(SCENES, 1):
         secs += (f'<section class="sc s{i}" id="s{i}" aria-labelledby="h{i}"><div class="in">\n'
-                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1" data-b="{html.escape(TTL_B[i - 1])}">{h}</h2>\n<p class="sub">{sub}</p></div>\n'
+                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1" data-b="{html.escape(TTL_B[i - 1])}" data-d="{html.escape(TTL_D[i - 1][0])}">{h}</h2>\n<p class="sub" data-d="{html.escape(TTL_D[i - 1][1])}">{sub}</p></div>\n'
                  f'<a class="cue" href="#s{i + 1}">{cue}</a></div></section>\n')
     secs += ('<section class="sc s5" id="s5" aria-labelledby="h5"><div class="in">\n'
              f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">이번 주<br>브리핑</h2>\n<a class="go" href="{LIST}">홈으로</a></div></div></section>\n')
@@ -195,7 +200,7 @@ def body_html(date="12월 7일 월요일"):
             f'<div class="lock"><p class="lk-d">{date}</p><p class="lk-t">{LOCK_TIME}</p><div class="nt"><span class="nt-i"><b>t:</b><i class="dot"></i></span>'
             '<span class="nt-t"><b>trends:IT</b><span>이번 주 브리핑이 도착했습니다</span></span></div></div></div>\n'
             f'<main class="doc">\n{secs}</main>\n'
-            '<nav class="ctl" aria-label="소개 장면"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+            '<nav class="ctl" aria-label="소개 장면">'
             '<button class="nx" type="button"><span class="vh">다음 장면</span><span class="chv" aria-hidden="true"><i></i><i></i><i></i></span></button></nav>\n'
             f'<a class="go5" href="{LIST}">지금 바로 열어 보세요</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
 
@@ -207,7 +212,7 @@ def render(B):
     B.write(f"assets/{name}", css)
     script = (B.SRC / "landing.js").read_text(encoding="utf-8")
     esc, title = B.esc, "소개 - trends:IT"
-    head = ('<!doctype html>\n<html lang="ko" class="a" data-v="x" data-f="bezel" data-r="beam2" data-u="1" data-nav="' + NAV + '"><head><meta charset="utf-8">\n'
+    head = ('<!doctype html>\n<html lang="ko" class="a" data-v="x" data-f="bezel" data-r="beam2" data-u="1"><head><meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             f"<title>{esc(title)}</title>\n"
             '<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
