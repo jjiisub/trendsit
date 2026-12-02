@@ -10,7 +10,7 @@
   const fr = $('.screen iframe'), nx = $('.nx');
   let cur = 0, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
   R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;
-  const nv = new URLSearchParams(location.search).get('nav'); if (/^[123]$/.test(nv || '')) R.dataset.nav = nv;   // 진행 표시 비교용(12/2 fix-about2)   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
+  const nv = new URLSearchParams(location.search).get('nav'); if (/^[123bcd]$/.test(nv || '')) R.dataset.nav = nv;   // 진행 표시 비교용(12/2 fix-about2)   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
   const later = (f, ms) => tm.push(setTimeout(f, ms));
   const load = () => { if (!fr.getAttribute('src')) fr.src = LIST; };   // 액자 안: 같은 출처의 실제 목록(누를 수 없음, 누르면 바깥이 목록으로)
   addEventListener('load', () => setTimeout(load, 1500));

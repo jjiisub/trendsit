@@ -128,7 +128,7 @@ h1:focus,h2:focus{outline:none}
 .dots i{flex:none;width:var(--dd);height:var(--dd);border-radius:50%;background:rgb(238 232 218 / .3);transition:background-color .4s,width .4s var(--ease),height .4s var(--ease)}
 .js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l);width:calc(var(--dd) * 2.2)}
 /* 진행 표시 비교(12/2 fix-about2, "아래로 넘어가는데 가로 점이라 이상함"): data-nav = 1 오른쪽 가장자리 세로 점 / 2 하단 가운데 세로 눈금 + 꺾쇠 / 3 가로 점 + 지금 점 아래 꺾쇠.
-   기본은 빌드가 정하고, 주소에 ?nav=1|2|3을 붙이면 바꿔 볼 수 있다(비교용) */
+   기본은 빌드가 정하고, 주소에 ?nav=1|2|3|b|c|d를 붙이면 바꿔 볼 수 있다(비교용) */
 .js[data-nav="1"] .dots{position:fixed;right:max(16px,env(safe-area-inset-right));top:50%;translate:0 -50%;flex-direction:column;height:auto;padding:0}
 @media (min-width:900px){.js[data-nav="1"] .dots{right:calc(var(--o) + max(28px,env(safe-area-inset-right)))}}
 .js[data-nav="1"][data-n] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){width:var(--dd)}
@@ -143,6 +143,13 @@ h1:focus,h2:focus{outline:none}
 .js[data-nav="3"] .dots{position:relative}
 .js[data-nav="3"] .dots::after{position:absolute;left:calc((var(--k,1) - 1) * (var(--dd) + var(--dg)) + var(--dd) * .6 - 2px);top:calc(var(--dd) + 5px);width:calc(var(--dd) * .8);height:calc(var(--dd) * .8);transition:left .4s var(--ease)}
 .js[data-nav="3"][data-n="2"]{--k:2}.js[data-nav="3"][data-n="3"]{--k:3}.js[data-nav="3"][data-n="4"]{--k:4}
+/* 12/2 비교 추가: b = 같은 크기 가로 점 넷(지금만 색) + 그 아래 가운데 ⌄ 하나 / c = ⌄ 하나만 / d = 가로 점 넷만 */
+.js:is([data-nav="b"],[data-nav="c"],[data-nav="d"])[data-n] .dots i:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){width:var(--dd)}
+.js[data-nav="b"] .dots{position:relative}
+.js:is([data-nav="b"],[data-nav="c"]) .dots::after{content:"";position:absolute;left:50%;top:calc(var(--dd) + 4px);width:calc(var(--dd) * .9);height:calc(var(--dd) * .9);margin-left:calc(var(--dd) * -.45);border-right:2px solid rgb(238 232 218 / .7);border-bottom:2px solid rgb(238 232 218 / .7);rotate:45deg}
+.js[data-nav="c"] .dots{position:relative}
+.js[data-nav="c"] .dots i{visibility:hidden}
+.js[data-nav="c"] .dots::after{top:0}
 /* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨는다(넘기기는 밀기·휠·키 그대로) */
 @media (max-height:459px){.js .dots{visibility:hidden}}
 /* 스크롤 안내: 누를 영역 44, 보이는 것은 꺾쇠 셋(세로 7px 간격). 자리는 옛 다음 화살표의 가운데와 같은 높이 */
