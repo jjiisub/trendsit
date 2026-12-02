@@ -278,6 +278,42 @@ def test_batch_preview_disable_and_exclude(app):
     assert app.store.history() == []  # 미리보기는 아무것도 쓰지 않는다
 
 
+def test_keyword_only_equals_preview_lose(app):
+    """기준 설정의 "단독 일치 n건"(= 확인 시트 "이 키워드만 일치 n건 제외")과 그 키워드를 끈 미리보기 "−n건"이 같은 계산(12/2 UX 재확인 A3:
+    통계는 저장된 일치 기록, 미리보기는 지금 규칙으로 다시 계산해 67 · 68처럼 어긋났다)."""
+    stats = {k["id"]: k["only"] for k in app.keyword_stats()["keywords"]}
+    _, _, effs = app._keywords()
+    on = [e.id for e in effs if e.enabled]
+    assert on and any(stats[k] for k in on)
+    for kid in on:
+        assert stats[kid] == app.keyword_batch_preview({"keywords": {kid: False}})["lose"], kid
+
+
+def test_preview_cut_is_next_setting(app):
+    """앞으로를 미리 보는 곳의 "상위 N" = 설정 max_candidates, 지난주 사실은 그 주 값(12/2 UX 재확인 A1)."""
+    cut = config.load("brief.yaml", overlay=False).select.max_candidates
+    assert app.week_items()["cut"] == cut and app.keyword_batch_preview({})["cut"] == cut
+    feats = [rank.Features(10, "c10", 3119, 0.5, 1, 1 / 3, 0.25, 1, 0.5, ["Simon"], "2026-11-28", {"text": 1}),
+             rank.Features(11, "c11", 3119, 0.4, 1, 1 / 3, 0, 1, 0.5, ["AI타임스"], "2026-11-28", {"text": 1})]
+    rank.save(WEEK, feats, {"limit": 20}, app.store.dir / "rank_features")
+    v = app.rank_view()
+    assert v["limit"] == cut and v["week_limit"] == 20
+    assert app.rank_preview({"weights": {"relevance": 10, "sources": 0, "interest": 0, "recency": 0, "priority": 0}})["limit"] == cut
+
+
+def test_topic_estimate_scales_with_candidates(app):
+    """예상 시간·비용 재료: 주간 실행을 고정 · 후보 수에 비례 · 토픽 수에 비례로 나눔(12/2 UX 재확인 A4)."""
+    sj = json.loads(app.site_json.read_text(encoding="utf-8"))
+    sj["runs"][0]["steps"] = [{"name": "cluster + decide", "duration_sec": 100, "cost_usd": 0.02},
+                              {"name": "editor_select", "duration_sec": 60, "cost_usd": 0.008},
+                              {"name": "writer ⇄ critic", "duration_sec": 1000, "cost_usd": 0.17},
+                              {"name": "weekly 끝", "duration_sec": 1160, "cost_usd": 0.198}]
+    app.site_json.write_text(json.dumps(sj), encoding="utf-8")
+    m = app.topics_view()["model"]
+    assert m == [{"cands": 2, "fixed_sec": 100, "fixed_usd": 0.02, "cand_sec": 30, "cand_usd": 0.004,
+                  "topic_sec": 100, "topic_usd": pytest.approx(0.017)}]
+
+
 def test_batch_preview_rejects_unknown(app):
     with pytest.raises(ApiError):
         app.keyword_batch_preview({"keywords": {"nope": False}})

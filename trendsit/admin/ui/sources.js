@@ -16,18 +16,30 @@ const srcs = D.sources.filter((s) => !s.fixed).map((s) => ({ ...s, on: s.enabled
 const PR = [['low', '낮음'], ['normal', '보통'], ['high', '높음']], PRN = Object.fromEntries(PR);
 const fixed = D.sources.filter((s) => s.fixed);
 const last = (s) => s.last_fetch ? `<span class="nb">${+s.last_fetch.day.slice(5, 7)}/${+s.last_fetch.day.slice(8, 10)} ${s.last_fetch.status === 'ok' ? '정상' : '오류'}</span>` : '';
-const cnt = (s) => s.week ? `지난주 ${s.week.n}건${s.week.late ? ` · 발행 후 수집 ${s.week.late}건` : ''} · 통과 ${s.week.pass}건` : '지난주 0건';
+const cnt = (s) => s.week ? `지난주 ${s.week.n}건${s.week.late ? `${dot}발행 후 수집 ${s.week.late}건` : ''}${dot}통과 ${s.week.pass}건` : s.last_fetch ? '지난주 0건' : '수집 전';
+// 갈래(설정 kind): 화면이 길어지지 않게 갈래마다 접음. 세 폭 같은 모양, 바꾼 줄이 있는 갈래는 펼침
+const GR = [['primary', '공식 블로그'], ['curation', '큐레이션·커뮤니티'], ['news', '뉴스'], ['video', '영상'], ['etc', '기타']];
+const gOf = (s) => s.channel === 'video' ? 'video' : GR.some(([k]) => k === s.kind) ? s.kind : 'etc';
+const opened = new Set();
+const grp = (k, l, sum, body, open) => `<li class="grp"><details class="fold sg" data-g="${k}"${open ? ' open' : ''}><summary><span class="sg-t"><span class="n">${l}</span><span class="m">${sum}</span></span><span class="chev" aria-hidden="true"></span></summary><ul class="lst">${body}</ul></details></li>`;
 function draw() {
-  $('#s-n').textContent = `${srcs.filter((s) => s.on).length}/${srcs.length}`;
-  keepFocus($('#srcs'), () => { $('#srcs').innerHTML = srcs.map((s, i) => `<li class="${s.on !== s.saved || s.pr !== s.prSaved ? 'held' : ''}"><div class="srow${s.on ? '' : ' off'}"><div><div class="n">${esc(s.name)}</div>
+  const on = srcs.filter((s) => s.on).length;
+  $('#s-n').textContent = on === srcs.length ? `${on}곳` : `사용 ${on}곳 / ${srcs.length}곳`;
+  const row = (s, i) => `<li class="${s.on !== s.saved || s.pr !== s.prSaved ? 'held' : ''}"><div class="srow${s.on ? '' : ' off'}"><div><div class="n">${esc(s.name)}</div>
       <div class="m">${esc(typeName(s.type))}${dot}${cnt(s)}${last(s) ? dot + last(s) : ''}</div></div>
       <button class="sw" type="button" role="switch" data-i="${i}" aria-checked="${s.on}" aria-label="${esc(s.name)}"><span class="t">${s.on ? '사용' : '사용 안 함'}</span><i></i></button>
-      <div class="prio" role="group" aria-label="${esc(s.name)} 우선순위"><span class="lbl">우선순위</span>${PR.map(([v, l]) => `<button type="button" data-p="${i}" data-v="${v}" aria-pressed="${s.pr === v}">${l}</button>`).join('')}</div></div></li>`).join('')
-    + fixed.map((s) => `<li><div class="srow"><div><div class="n">${esc(s.name)}</div><div class="m">${[s.tracked ? `추적 레포 ${s.tracked.length}개` : '', s.week ? `지난주 ${s.week.n}건` : '', last(s)].filter(Boolean).join(' · ') || '고정 소스'}</div></div></div></li>`).join(''); });
+      <div class="prio" role="group" aria-label="${esc(s.name)} 우선순위"><span class="lbl">우선순위</span>${PR.map(([v, l]) => `<button type="button" data-p="${i}" data-v="${v}" aria-pressed="${s.pr === v}">${l}</button>`).join('')}</div></div></li>`;
+  const groups = GR.map(([k, l]) => [k, l, srcs.map((s, i) => [s, i]).filter(([s]) => gOf(s) === k)]).filter((g) => g[2].length);
+  keepFocus($('#srcs'), () => { $('#srcs').innerHTML = groups.map(([k, l, xs]) => {
+    const off = xs.filter(([s]) => !s.on).length, wk = xs.reduce((a, [s]) => a + (s.week?.n || 0), 0), fresh = xs.every(([s]) => !s.week && !s.last_fetch);
+    const sum = [`${xs.length}곳`, off ? `사용 안 함 ${off}곳` : '', fresh ? '수집 전' : `지난주 ${wk}건`].filter(Boolean).join(dot);
+    return grp(k, l, sum, xs.map(([s, i]) => row(s, i)).join(''), opened.has(k) || xs.some(([s]) => s.on !== s.saved || s.pr !== s.prSaved));
+  }).join('') + (fixed.length ? grp('github', 'GitHub', `${fixed.length}곳`, fixed.map((s) => `<li><div class="srow"><div><div class="n">${esc(s.name)}</div><div class="m">${[s.tracked ? `추적 레포 ${s.tracked.length}개` : '', s.week ? `지난주 ${s.week.n}건` : '', last(s)].filter(Boolean).join(dot) || '고정 소스'}</div></div></div></li>`).join(''), opened.has('github')) : ''); });
   const off = srcs.filter((s) => !s.on && s.saved), lost = off.reduce((a, s) => a + (s.week?.n || 0), 0);
   $('#s-eff').textContent = off.length ? `지난주 기준 −${lost}건` : '';
   render?.();
 }
+$('#srcs').addEventListener('toggle', (e) => { const g = e.target.dataset?.g; if (g) { if (e.target.open) opened.add(g); else opened.delete(g); } }, true);
 $('#srcs').addEventListener('click', (e) => { const p = e.target.closest('[data-p]'); if (p) { srcs[+p.dataset.p].pr = p.dataset.v; draw(); return; }
   const s = e.target.closest('.sw'); if (!s) return; const x = srcs[+s.dataset.i]; x.on = !x.on; draw(); });
 

@@ -184,9 +184,9 @@ def register_html(mode: str, public_key: str, prefix: str = "/admin/push") -> st
 
 def claim_manifest(prefix: str = "/admin/push") -> dict[str, Any]:
     """홈 화면 앱의 시작 주소를 코드 입력 화면으로(등록 뒤에는 화면이 곧바로 / 로 넘김). scope는 사이트 전체."""
-    return {"id": "/", "name": "TrendsIT", "short_name": "TrendsIT", "lang": "ko",
+    return {"id": "/", "name": "trends:IT", "short_name": "trends:IT", "lang": "ko",
             "start_url": f"{prefix}/claim/", "scope": "/", "display": "standalone",
-            "background_color": "#ffffff", "theme_color": "#ffffff",
+            "background_color": "#e7e1d4", "theme_color": "#e7e1d4",
             "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
                       {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
                       {"src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}

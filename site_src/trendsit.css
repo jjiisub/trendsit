@@ -541,7 +541,8 @@ html.up #list{background:var(--floor)}
 /* ==========================================================
    관리 화면(소스·키워드·실행 기록, body.adm): v1 규칙 그대로, 색만 종이 계열(토큰 --c-*). 공개 화면에서는 링크하지 않는다
    ========================================================== */
-.adm{background:var(--lift);color:var(--c-text)}
+.adm{background:var(--floor);color:var(--c-text)}
+.adm .top a{text-decoration:none}.adm .top .crumb{font-size:15px;color:var(--muted)}.adm .wm-dot{color:var(--accent)}  /* 관리 화면 하위 머리와 같게(12/2) */
 .adm a{text-decoration:underline;text-decoration-color:var(--c-line-strong);text-underline-offset:3px;text-decoration-thickness:1px}
 .adm h1,.adm h2{font-weight:400}
 .wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter)}

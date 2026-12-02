@@ -6,6 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches;
 const n = (x) => Number(x).toLocaleString('ko-KR');
 const dot = '<span class="dot" aria-hidden="true"></span>';
+const dots = (s) => esc(s).split(' · ').join(dot);   // 서버·목록 문구의 " · "를 그린 점으로(DESIGN 5장)
 
 class ApiErr extends Error { constructor(status, body) { super(body.error || `오류 ${status}`); this.status = status; this.body = body; } }
 async function api(path, { method = 'GET', body } = {}) {
@@ -87,19 +88,38 @@ function saveFlow({ list, onSave, sum = null, note = null }) {
   document.body.append(sh);
   drag(sh);
   let saved = false;
+  // 막대가 처음 나타날 때 방금 누른 조작이 막대 밑에 깔리면 그만큼 올림(− / + 연타가 "저장"을 누르지 않게)
+  let hit = null;
+  const downs = [];   // 최근 누름 두 번(자리·시각): 같은 자리 연타 판별
+  addEventListener('pointerdown', (e) => { const t = e.target.closest?.('button, [role=slider], input, a'); hit = t && !bar.contains(t) ? { r: t.getBoundingClientRect(), at: Date.now() } : null;
+    downs.push({ x: e.clientX, y: e.clientY, t: Date.now(), el: e.target }); if (downs.length > 2) downs.shift(); }, true);
+  // 같은 자리 연타(1.2초 안, 24px 안)는 막대 "저장"과 시트 "저장"으로 받지 않음: 손가락이 그대로인 채 − / +를 계속 누르면
+  // 나타난 막대 → 열린 시트의 저장이 차례로 눌려 저장까지 되던 것(12/2). 다른 자리에서 누르거나 잠깐 쉬면 그대로 동작
+  // 손가락 누름(e.detail > 0)만 본다. 키보드로 누른 것은 그대로. box: 이 누름이 그 안에서 시작해야 함(−/+를 누르는 사이 막대가 떠서
+  // 손을 뗄 때 막대가 눌리는 경우 — Chromium 터치)
+  const repeatTap = (e, box) => { if (!e || e.detail === 0 || !downs.length) return false; const b = downs[downs.length - 1], a = downs[downs.length - 2];
+    if (!box.contains(b.el)) return true;
+    return !!a && Date.now() - b.t < 1000 && b.t - a.t < 1200 && Math.hypot(a.x - b.x, a.y - b.y) < 24; };
+  const unhide = () => {
+    const r = hit && Date.now() - hit.at < 1500 ? hit.r : document.activeElement && !bar.contains(document.activeElement) && document.activeElement !== document.body ? document.activeElement.getBoundingClientRect() : null;
+    const top = bar.firstElementChild.getBoundingClientRect().top;
+    if (r && r.bottom > top - 8 && r.top < innerHeight) scrollBy(0, r.bottom - top + 16);
+  };
+  bar.addEventListener('click', (e) => { if (repeatTap(e, bar)) { e.preventDefault(); e.stopPropagation(); } }, true);
   const render = () => {
-    const l = list();
+    const l = list(), was = bar.hidden;
     bar.hidden = !l.length; document.body.classList.toggle('has-bar', !!l.length);
+    if (was && !bar.hidden) unhide();
     $('#sb-c').textContent = `변경 ${l.length}건`;
     const ws = [...new Set(l.map((x) => x.when))];
     $('#sb-w').textContent = (sum && sum()) || ws.map((w) => WHEN[w]).join(', ') + ' 적용';
-    $('#cf-l').innerHTML = l.map((x) => `<li><span class="k">${esc(x.k)}</span><span class="v">${esc(x.v)}</span>${x.e ? `<span class="e">${esc(x.e)}</span>` : ''}</li>`).join('');
+    $('#cf-l').innerHTML = l.map((x) => `<li><span class="k">${esc(x.k)}</span><span class="v">${esc(x.v)}</span>${x.e ? `<span class="e">${dots(x.e)}</span>` : ''}</li>`).join('');
     $('#cf-w').innerHTML = ws.map((w) => w === 'night' ? `<b>${esc(when?.nightly || '다음 밤')}</b> 실행부터 적용`
       : `<b>${esc(when?.weekly || '다음 월요일')}</b> 발행부터 적용`).join('<br>');
     const nt = note && note(l); $('#cf-n').hidden = !nt; $('#cf-n').textContent = nt || '';
   };
-  $('#cf-ok').addEventListener('click', async () => {
-    const l = list(), b = $('#cf-ok'); if (b.disabled) return; b.disabled = true;
+  $('#cf-ok').addEventListener('click', async (ev) => {
+    const l = list(), b = $('#cf-ok'); if (b.disabled || repeatTap(ev, sh)) return; b.disabled = true;
     try { await onSave(l); saved = true; sh.hidePopover(); toast('저장 완료'); }
     catch (e) { toast(failMsg(e)); }
     finally { b.disabled = false; render(); }
@@ -125,5 +145,5 @@ function stepper(btn, dir, fn) {
 const debounce = (fn, ms = 250) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
 const md = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; };
 
-window.ADM = { failed, keepFocus, failMsg, stepper, api, ApiErr, esc, $, motion, n, dot, paint, toast, drag, saveFlow, debounce, md, loadWhen, get WHEN() { return WHEN; }, get when() { return when; } };
+window.ADM = { dots, failed, keepFocus, failMsg, stepper, api, ApiErr, esc, $, motion, n, dot, paint, toast, drag, saveFlow, debounce, md, loadWhen, get WHEN() { return WHEN; }, get when() { return when; } };
 })();

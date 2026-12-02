@@ -68,7 +68,7 @@ $('#devs').addEventListener('click', (e) => { const b = e.target.closest('[data-
 $('#code').addEventListener('click', async (e) => {
   const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
   try { const j = await api(`${P}/api/code`, { method: 'POST', body: {} });
-    $('#code-v').hidden = false; $('#code-v').textContent = `코드 ${j.code} · ${new Date(j.expires * 1000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}까지`; }
+    $('#code-v').hidden = false; $('#code-v').innerHTML = `코드 ${esc(j.code)}${dot}${new Date(j.expires * 1000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}까지`; }
   catch (err) { toast('발급 실패'); }
   finally { b.disabled = false; }
 });
