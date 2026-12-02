@@ -276,7 +276,7 @@ def judge_about(check, out):
           not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 끝 차이 {r['endDiff']['n']}" for k, r in out["layout"].items()))
     mo = out.get("motion") or {}
     bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]
-    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음, 시작 화면 로고 → 머리 워드마크 도착 자리 1px 안, 시작 화면 → 장면 1 로고·조각 겹침 0(40ms마다)·2초 이하, 장면 2 → 3(실제 넘기기) 더미가 한 걸음에 짧은 변 10% 안",
+    check("A-3 소개 움직임(WebKit 390×844·834×1194·1280×800·2000×1284·3440×1440): 장면 2 더미 끝 튐 ≤ 1px, 조각 안 줄이 상자 가운데(50% ± 4%), 빛의 띠 세로 자리(넓은 화면 50% ± 12%), 다발 → 알림 시간축 40ms마다 덜컹 없음, 시작 화면 로고 → 머리 워드마크 도착 글자 상자 0.5px 안·굵기 같음, 로고 도착 = 마지막 조각 ±60ms, 시작 화면 → 장면 1 로고·조각 겹침 0(40ms마다)·2초 이하, 장면 2 → 3(실제 넘기기) 더미가 한 걸음에 짧은 변 10% 안",
           bool(mo) and not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 튐 {r['pileJump']}·띠 {r['beamY']}·최대 걸음 {r['bundleWorst']}" for k, r in mo.items()))
 
 
@@ -284,7 +284,7 @@ def judge_about_ctl(check, ctl):
     """A-4(2026-12-02): 여러 폭·높이(폰 가로·낮은 노트북 창·세로 긴 폰·아이패드 가로/세로 포함 16개)에서 장면 0~5마다
     진행 점·시작 화면 스크롤 안내(장면 5는 끝 안내)와 글·무대 그림(밤길은 사다리꼴 모양, 움직이는 것은 한 주기 전체)의 최소 간격 12px 이상"""
     bad = [f"{k}: {m}" for k, r in (ctl or {}).items() for m in r["worst"]]
-    check("A-4 소개 조작 줄 간격(WebKit 16개 크기 × 장면 0~5): 진행 점·스크롤 안내와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
+    check("A-4 소개 조작 줄 간격(WebKit 18개 크기 × 장면 0~5): 진행 점·스크롤 안내와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
           bool(ctl) and not bad, "; ".join(bad[:4]) or f"{len(ctl)}개 크기, 가장 가까운 {min(min(v for n, v in r.items() if n != 'worst') for r in ctl.values())}px")
 
 

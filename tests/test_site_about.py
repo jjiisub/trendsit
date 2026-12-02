@@ -109,6 +109,14 @@ def test_next_arrows_point_down():
     assert "border-right" in re.search(r"\.chv i\{[^}]*\}", css).group(0)
 
 
+def test_logo_motion_has_no_percent_translate():
+    """사파리는 움직이는 translate의 %를 처음 크기로 한 번만 계산한다 — 글꼴이 줄어드는 로고의 이동은 px만(12/2 fix-about2, R27)"""
+    css = (SRC / "landing.css").read_text(encoding="utf-8")
+    for m in re.finditer(r"\.lg\{[^}]*\}", css):
+        t = re.search(r"translate:([^;}]*)", m.group(0))
+        assert not t or "%" not in t.group(1), m.group(0)[:120]
+
+
 sys.path.insert(0, str(SRC))
 
 

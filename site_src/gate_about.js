@@ -141,7 +141,7 @@ async function edge(wk, base, about) {
 // ④ 다발 → 알림(3 → 3b → 4)이 덜컹하지 않음 — 시간축 40ms마다 묶음(통과한 조각들)의 테두리 상자가 한 걸음에 화면 짧은 변의 20% 넘게 옮겨지거나 크기가 1.6배 넘게 바뀌지 않음, 단계 경계에서 2px 안
 // ⑦ 2 → 3(12/2 fix-about): 실제 넘기기로 들어가 40ms마다 묶음 상자 한 걸음 ≤ 짧은 변 10%·크기 1.6배 안
 // ⑥ 시작 화면 → 장면 1(12/2 fix-about): 로고 이동과 흩어짐이 같이 시작 — 시간축 40ms마다 로고 글자 상자와 모든 조각 상자 겹침 0, 전환 전체 2초 이하
-const MSIZES = [[390, 844, true], [834, 1194, true], [1280, 800, false], [2000, 1284, false]];
+const MSIZES = [[390, 844, true], [834, 1194, true], [1280, 800, false], [2000, 1284, false], [3440, 1440, false]];   // 3440: 아주 넓은 화면(12/2 fix-about2)
 const union = (p) => p.evaluate(() => { const rs = [...document.querySelectorAll('.p.k')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
   const l = Math.min(...rs.map((q) => q.left)), t = Math.min(...rs.map((q) => q.top)), r = Math.max(...rs.map((q) => q.right)), b = Math.max(...rs.map((q) => q.bottom)); return { cx: (l + r) / 2, cy: (t + b) / 2, w: r - l, h: b - t }; });
 async function scrubState(p, state, out) {   // 상태를 바꾸고 생긴 전환을 멈춰 40ms씩 옮기며 묶음 상자를 잰다. 바꾸기 직전 모습도 한 장(전환 없이 바뀌면 그 사이가 한 걸음)
@@ -196,11 +196,14 @@ async function aboutMotion(wk, base, about) {
       const set = (t) => window.__A.forEach((a) => { a.pause(); a.currentTime = t; });
       const op = (e) => (getComputedStyle(e).visibility === 'hidden' ? 0 : +getComputedStyle(e).opacity);
       const lg = document.querySelector('.lg'), wm = document.querySelector('.wm');
-      set(end - 20); const wPre = op(wm); set(end); const g1 = gl(lg), w = gl(wm); window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const fin = [op(lg), op(wm)];
+      set(end - 20); const wPre = op(wm); set(end); const g1 = gl(lg), w = gl(wm); set(end + 40); const fin = [op(lg), op(wm)];   // finish()로 끝내고 읽으면 WebKit이 가끔 옛 값을 돌려줘(12/2) 시간축으로 읽는다
       const fw = (root) => [...root.querySelectorAll('span:not(.gw), i, b')].map((e) => getComputedStyle(e).fontWeight).join();
       const mx = (u, v) => +Math.max(...u.map((x, k) => Math.abs(x - v[k]))).toFixed(2);
       return { n: A.length, box: mx(g1, w), wt: fw(lg) === fw(wm), wPre, fin }; });
     await p.evaluate(() => window.__A.forEach((a) => { try { a.finish(); } catch (e) { /* 무시 */ } }));
+    // ⑧(12/2 fix-about2): 아주 넓은 화면(1600 초과)은 가운데 1600px 안 — 머리 워드마크 왼쪽 = (폭 - 1600) / 2 + 88, 장면 1 글 왼쪽도 같은 자리(1px 안)
+    if (W > 1600) { r.wide = await p.evaluate(() => ({ wm: document.querySelector('.wm').getBoundingClientRect().left, tx: document.querySelector('#s1 .tx').getBoundingClientRect().left, W: innerWidth }));
+      const want = (r.wide.W - 1600) / 2 + 88; if (Math.abs(r.wide.wm - want) > 1 || Math.abs(r.wide.tx - want) > 1) r.bad.push(`넓은 화면 가운데 1600 ${JSON.stringify(r.wide)} 기대 ${want}`); }
     if (!r.logo.n || r.logo.box > .5 || !r.logo.wt || r.logo.wPre > 0 || r.logo.fin[0] || r.logo.fin[1] < 1) r.bad.push(`로고 → 워드마크 도착 ${JSON.stringify(r.logo)}`);
     await sleep(1400);
     // ① ③ 장면 2
@@ -245,7 +248,7 @@ async function aboutMotion(wk, base, about) {
 // A-4 조작 줄 간격(2026-12-02): 여러 폭·높이에서 장면 0~5마다, 진행 점·다음 화살표(장면 5는 끝 안내 글)와
 // (가) 글(실제 글자 줄) (나) 무대 그림(조각·빛의 띠·더미·다발·끈·밤길(사다리꼴 모양 그대로)·등불·흐르는 조각·폰·알림·액자)의 최소 간격.
 // 움직이는 것(등불·흐르는 조각·조각 흔들림)은 애니메이션을 멈추고 한 주기를 8번 옮겨 가며 모두 잰다. 겹침 = 음수
-const GRID = [[320, 568], [360, 640], [390, 844], [390, 664], [430, 932], [844, 500], [667, 560], [768, 1024], [834, 1194], [1194, 834], [1024, 600], [1280, 560], [1280, 800], [1440, 900], [1920, 1080], [2560, 1400]];
+const GRID = [[320, 568], [360, 640], [390, 844], [390, 664], [430, 932], [844, 500], [667, 560], [768, 1024], [834, 1194], [1194, 834], [1024, 600], [1280, 560], [1280, 800], [1440, 900], [1920, 1080], [2560, 1400], [3440, 1440], [3840, 2160]];
 const measureCtl = (p) => p.evaluate(() => {
   const R = document.documentElement, n = +R.dataset.n;
   const op = (e) => { let o = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };

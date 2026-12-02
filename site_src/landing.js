@@ -20,7 +20,8 @@
   function fit() {
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
-    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
+    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = Math.max(0, W / 2 - 800) + Math.min(W, 1600) * .72 - w / 2;   // 가운데 1600px 안의 72%(CSS --o·--v와 같은 식)
+      y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
     else { const top = tx.offsetTop + tx.offsetHeight + 24, av = $('.ctl').offsetTop - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
     const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .14, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
@@ -34,7 +35,7 @@
     const wm = $('.wm'), lg = $('.lg'), lc = getComputedStyle(lg), wc = getComputedStyle(wm);
     // 로고는 글꼴 크기를 워드마크 크기(--wmF)까지 줄인다(12/2 fix-about2). 자리는 워드마크 글자 상자의 가운데(소수점까지)
     if (lc.display !== 'none') { const ly = parseFloat(lc.top), wq = wm.getBoundingClientRect();
-      Object.assign(v, { lgdx: wq.left + wq.width / 2 - W / 2, lgdy: wq.top + wq.height / 2 - ly });
+      Object.assign(v, { lgdx: wq.left + wq.width / 2 - lg.offsetWidth / 2, lgdy: wq.top + wq.height / 2 - ly });   // 로고 줄은 화면 폭 전체(left 0·right 0)라 가운데 = 폭/2
       R.style.setProperty('--wmF', wc.fontSize); }
     for (const k in v) R.style.setProperty('--' + k, v[k].toFixed(1) + 'px');
     R.style.setProperty('--ss', s.toFixed(4)); R.style.setProperty('--fs', ((W - 2 * m) / W).toFixed(4));
