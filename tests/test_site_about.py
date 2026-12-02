@@ -90,6 +90,17 @@ def test_about_glyphs_in_core_font():
     assert {c for c in words if "가" <= c <= "힣"} <= core
 
 
+def test_lock_date_has_month_day():
+    """잠금 화면은 날짜까지("11월 30일 월요일", 12/2 사용자 — 요일만은 되돌림)"""
+    import types
+
+    import build_landing as bl  # noqa: PLC0415
+
+    b = types.SimpleNamespace(C=types.SimpleNamespace(d={"weeks": [{"published_at": "2026-11-30T08:00:00+09:00"}]}))
+    assert bl.LOCK_DATE is True
+    assert bl.lock_date(b) == "11월 30일 월요일"
+
+
 sys.path.insert(0, str(SRC))
 
 
