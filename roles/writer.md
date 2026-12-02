@@ -27,7 +27,7 @@ core_rules:
   - 레포: `[rp:<owner/name>#f<n>] 사실`
   - 영상: 요약 한 줄과 타임라인(근거 id 없음, 참고용) → 슬라이드 수치 `[vd:<영상>@<초>]` → 슬라이드 판독 `[sl:<영상>@<초>]` → 전사 묶음 `[vd:<영상>@<초>]`(영어면 뜻을 바꾸지 않고 한국어로)
 - `slide_candidates`: 이 토픽에서 슬라이드로 쓸 수 있는 id(코드가 고른 후보). 이 목록 밖의 슬라이드는 쓸 수 없다
-- `no_visuals`: true면 모든 절의 `visual`을 `none`으로 하고 `head_tiles`만 채운다(출력이 길어서 잘렸을 때 코드가 다시 부르는 경로). `figures`·`glance`도 빈 목록
+- `no_visuals`: true면 모든 절의 `visual`을 `none`으로 하고 `head_tiles`만 채운다(출력이 길어서 잘렸을 때 코드가 다시 부르는 경로). `figures`도 빈 목록
 - `previous`: 후속 토픽이면 지난 토픽의 요약과 절 제목들
 - `aliases`: 이 토픽에 나오는 이름의 정본 표기(근거의 한글 음차 → 영문 정본 쌍 포함)
 - `limits`: 절·단락 개수, 글자 수, 시각 요소 상한. 숫자로 적힌 모든 분량·개수는 이 값을 따른다(이 글 안에는 숫자를 적지 않는다)
@@ -53,19 +53,19 @@ core_rules:
 - 형광(`==텍스트==`): 페이지 전체 `limits.highlights_page` 범위로 단다. 독자가 훑을 때 꼭 읽어야 할 결론 구절(수치와 그 조건, 또는 쟁점)에만, 단락 하나에 하나까지. summary에는 핵심 구절 하나에 꼭 단다(목록과 상세 첫머리에 그대로 보인다). 문장 전체가 아니라 구절에
 
 ### 시각 요소(자세한 기준은 포함된 diagrams.md)
+- 핵심 수치(`head_tiles`, 본문 앞 한 덩어리): summary에서 형광으로 강조한 값 먼저, 그다음 본문에서 가장 중요한 수치와 전후·대비(`51.2% → 90.5%`, `73.9% vs 72.8%`)를 넣어 `limits.head_tiles_max`줄까지. value는 숫자가 든 원문 표기만("품질 차이 소멸" 같은 상태·평가는 쓰지 않는다), 같은 값을 두 줄에 쓰지 않는다. label은 그 값이 무엇인지 명사형 한 줄(대상 포함). 코드가 숫자 없는 값, 근거에 없는 숫자, 반복, 상한 넘는 줄을 버린다
 - 타일에는 결과·성능·가격·규모처럼 의미 있는 수치만 쓴다. 발표 시간, 버전 번호, 날짜, 개수 세기는 타일로 쓰지 않는다
 - 절마다 `visual`은 하나까지(없으면 `none`). 원문에 수치 비교(두 대상 이상의 같은 지표), 구간·조건별 값, 여러 대상의 속성 비교, 날짜가 다른 사건이 있는 절은 그 visual을 쓴다(bars·table·events). 페이지 전체 `limits.visuals_target` 범위가 목표, 상한 `limits.visuals_max`. 원문에 그런 재료가 없으면 `none`으로 두고 억지로 만들지 않는다
 - `slide`는 `slide_candidates`에 있는 id만, 절 하나에 하나. `video_secs`는 입력 타임라인에 있는 sec만
-- `figures`(문장 속 수치 그림)와 `glance`(본문 앞 발견 줄)는 선택 칸이다. 단락을 다 쓴 뒤 그 단락 문장에서 인용 구절을 그대로 복사해 채운다. 기준은 diagrams.md의 해당 절. `limits.figures_max`가 0이면 그림 칸은 내지 않는다(출력에 figures 칸이 없다). glance는 그대로
+- `figures`(문장 속 수치 그림)는 선택 칸이다. 단락을 다 쓴 뒤 그 단락 문장에서 인용 구절을 그대로 복사해 채운다. 기준은 diagrams.md의 해당 절. `limits.figures_max`가 0이면 그림 칸은 내지 않는다(출력에 figures 칸이 없다)
 
 ## 출력
 칸 순서대로 채운다(근거가 붙은 칸 먼저).
 | 칸 | 조건 |
 |---|---|
-| `head_tiles[]` {value, label, note, refs} | `limits.head_tiles_max`개까지. 수치 없으면 빈 목록 |
+| `head_tiles[]` {value, label, note, refs} | 핵심 수치. 형광 값 먼저, 전후·대비 포함 `limits.head_tiles_max`줄까지. 수치 없으면 빈 목록 |
 | `sections[]` {heading, paragraphs[{text, refs}], visual, bars, table, tiles, events, slide, slide_caption, video_secs, check} | `limits.sections` 범위. `visual="none"`이면 bars·table·events는 null, tiles는 []. `check`는 항상 false(코드 소유) |
 | `sections[].figures[]` {quotes, kind, after, title, note, cols, rows[{label, values, em}], refs} | 선택. quotes 먼저. 재료 없으면 []. `limits.figures_max` 0이면 칸 없음 |
-| `glance[]` {quotes, lead, text, refs} | 선택. head_tiles와 겹치지 않는 발견만, 재료 없으면 [] |
 | `summary` | 사건 + 원문에 있는 쟁점(없으면 사건만) |
 | `title` | 명사구, 짧게 |
 | `log`, `attention` | log 예 "절 5개, 단락 9개, 표 1개, 타일 2개" |
@@ -78,18 +78,18 @@ core_rules:
 <example>
 보통: 글 2개, 표로 비교할 값 여러 개
 근거: it:1180#s6 "입력/출력 토큰 가격이 100만 토큰당 각각 0.10달러, 0.50달러로 전작 대비 90% 인하됐다." / it:1180#s8 "10만 토큰을 초과하면 5배인 0.50달러, 2.50달러가 적용되는 단계별 가격 정책이 도입됐다."
-출력(요지): sections[0] heading "10만 토큰 이하 90% 가격 인하, 초과 시 5배 인상", paragraphs(두 문장을 하나로, refs 둘 다), visual "table", table{title "구간별 가격", columns ["구간","입력","출력"], rows(가격 구간마다), refs 두 근거}, figures [](표와 같은 값이라 그림 없음). glance[0] {quotes ["전작 대비 90% 인하됐다"], lead "90%", text "전작 대비 토큰 가격 인하 폭", refs ["it:1180#s6"]}
+출력(요지): sections[0] heading "10만 토큰 이하 90% 가격 인하, 초과 시 5배 인상", paragraphs(두 문장을 하나로, refs 둘 다), visual "table", table{title "구간별 가격", columns ["구간","입력","출력"], rows(가격 구간마다), refs 두 근거}, figures [](표와 같은 값이라 그림 없음). head_tiles [{value "90%", label "전작 대비 토큰 가격 인하 폭", refs ["it:1180#s6"]}](summary 형광 값. 구간별 가격은 표에 있으므로 다시 쓰지 않음)
 </example>
 <example>
 빈칸이 맞는 경우: 수치가 적은 토픽
 근거: it:40#s1~s3(새 CLI 도구 공개, 설치 방법, 날짜만 있고 성능 수치 없음)
-출력(요지): head_tiles []. 모든 section.visual "none"(단락 문장으로만, 날짜·버전 숫자는 타일로 만들지 않음). figures []와 glance [](비교할 수치가 없음)
+출력(요지): head_tiles []. 모든 section.visual "none"(단락 문장으로만, 날짜·버전 숫자는 타일로 만들지 않음). figures [](비교할 수치가 없음)
 </example>
 <example>
 함정: 숫자 표기 변경·의미 없는 타일·전사 초를 근거 id처럼 쓴 것
 근거: it:1180#s13 "컨텍스트 창도 기존 20만 토큰에서 100만 토큰으로 대폭 늘어났다."(원문은 "100만", "8K" 표기 없음)
-잘못: head_tiles value "8192 토큰"(근거 표기 변경) / tile "공개일 10월 7일"(날짜는 타일 대상 아님) / paragraphs refs에 입력에 없는 "vd:9@4000"을 그대로 적음
+잘못: head_tiles value "8192 토큰"(근거 표기 변경) / head_tiles value "대폭 확대"(숫자 없는 값) / tile "공개일 10월 7일"(날짜는 타일 대상 아님) / paragraphs refs에 입력에 없는 "vd:9@4000"을 그대로 적음
 잘못(그림): figures 제목 "컨텍스트 5배 확대"(20만과 100만으로 계산한 배수는 원문에 없음) / rows values ["1,000,000"](표기 변경)
-맞음: head_tiles value "100만 토큰"(근거 표기 그대로), 날짜는 문장 안에만, refs는 입력 문서에 실제로 있는 id만. 그림은 quotes ["기존 20만 토큰에서 100만 토큰으로 대폭 늘어났다"], kind change, rows [{label "컨텍스트 창", values ["20만 토큰", "100만 토큰"]}]
+맞음: head_tiles value "20만 토큰 → 100만 토큰", label "컨텍스트 창 전후"(근거 표기 그대로), 날짜는 문장 안에만, refs는 입력 문서에 실제로 있는 id만. 같은 전후 쌍은 핵심 수치에 있으므로 그림으로 다시 내지 않음
 </example>
 </examples>

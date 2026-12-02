@@ -175,6 +175,7 @@ def tile_order(t):
 
 def head_lines(t):
     """머리 핵심 수치 줄(2026-12-02): head_tiles(요약 형광 값 먼저) 뒤에 site.json glance 줄을 같은 모양(값 · 라벨 · 근거)으로 잇는다.
+    glance는 옛 데이터 호환(11월 4주차 7편). 새 글은 '한눈에'를 합친 head_tiles 한 칸(최대 5줄)만 갖는다.
     '한눈에'는 따로 그리지 않는다(값 + 설명이라 핵심 수치와 같은 종류). 값이 이미 핵심 수치에 있는 줄은 빼고 합쳐 5줄까지."""
     key = lambda v: re.sub(r"\s+", "", B.plain(v)).lstrip("~")  # noqa: E731
     out = tile_order(t)

@@ -148,7 +148,7 @@ def cmd_rescreen(args: argparse.Namespace) -> int:
     res = rr.rescreen_stage(_db(), args.week, args.run)
     save_json(_out(args.week) / "rescreen.json", res)
     for tid, v in res.items():
-        print(f"{tid}: 그림 {v['figures']}/{v['raw_figures']}, 한눈에 {v['glance']}/{v['raw_glance']}, 버림 {len(v['dropped'])}")
+        print(f"{tid}: 그림 {v['figures']}/{v['raw_figures']}, 핵심 수치 {v['head_tiles']}/{v['raw_head_tiles']}, 버림 {len(v['dropped'])}")
     return 0
 
 

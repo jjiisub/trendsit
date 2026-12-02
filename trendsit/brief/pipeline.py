@@ -114,9 +114,9 @@ def _log_topic(tr: Any, t: sel.Applied, res: wr.TopicResult) -> None:
 
 
 def _figure_counts(res: wr.TopicResult) -> dict[str, int]:
-    """선택 칸(그림·한눈에) 남은 수와 검사로 버린 수(2026-12-02 R 2단계)."""
+    """그림·핵심 수치 남은 수와 검사로 버린 수(2026-12-02 R 2단계, '한눈에'는 핵심 수치에 합침)."""
     p = res.page
-    return {"figures": sum(len(s.figures) for s in p.sections) if p else 0, "glance": len(p.glance) if p else 0,
+    return {"figures": sum(len(s.figures) for s in p.sections) if p else 0, "head_tiles": len(p.head_tiles) if p else 0,
             "dropped": len(res.dropped_figures)}
 
 

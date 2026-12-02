@@ -260,7 +260,6 @@ class WriterLimits(_Strict):
     video_secs_max: int
     max_refs_per_paragraph: int
     figures_max: int = Field(default=0, description="페이지 전체 figures 상한(0이면 쓰지 않음)")
-    glance_max: int = Field(default=0, description="glance 줄 상한(0이면 쓰지 않음)")
 
 
 class WriterInput(RoleInput):
@@ -274,9 +273,9 @@ class WriterInput(RoleInput):
 
 
 class TopicPage(RoleOutput):
-    head_tiles: list[Tile] = Field(default_factory=list, max_length=4)
+    head_tiles: list[Tile] = Field(default_factory=list)  # 상한은 limits.head_tiles_max(넘으면 figures.screen이 뒤에서 버림)
     sections: list[Section]
-    glance: list[GlanceLine] = Field(default_factory=list, description="본문 앞 '한눈에' 줄(선택). 코드가 검사해 통과 못 한 줄은 버림")
+    glance: SkipJsonSchema[list[GlanceLine]] = Field(default_factory=list)  # 옛 데이터 호환(11월 4주차 7편): 읽기만, 작성자 스키마에 없음
     summary: str = Field(description="1~2문장(사건+쟁점), 150자 안팎")
     title: str = Field(description="명사구 30자 안팎")
 
@@ -289,7 +288,7 @@ class TopicPage(RoleOutput):
 
 
 
-# 그림 상한 0일 때(2026-12-02 사용자 결정: 그림 끔, '한눈에'만) 작성자 출력 스키마: figures 칸을 스키마에서 뺀다(토큰 절약).
+# 그림 상한 0일 때(2026-12-02 사용자 결정: 그림 끔) 작성자 출력 스키마: figures 칸을 스키마에서 뺀다(토큰 절약).
 # 칸은 남아 있어 코드·빌드는 그대로 돌고, 모델이 그래도 내면 figures.screen(상한 0)이 버린다. 독스트링은 스키마 description이 되므로 주석으로
 class SectionNoFigures(Section):
     figures: SkipJsonSchema[list[Figure]] = Field(default_factory=list)

@@ -538,7 +538,7 @@ def test_writer_limits_follow_source_count_and_brief_yaml():
     assert writer_limits(CFG, 1).sections == (3, 5) and writer_limits(CFG, 2).sections == (4, 7)
     full = writer_limits(CFG, 2)
     assert full.summary_sentences == (1, 2) and full.summary_chars_max == 200
-    assert full.head_tiles_max == 4 and full.visuals_max == 4 and full.slides_max == 2
+    assert full.head_tiles_max == 5 and full.visuals_max == 4 and full.slides_max == 2
     tuned = CFG.model_copy(deep=True)  # 값이 md가 아니라 brief.yaml에서 옴
     tuned.write.sections.single_source = (1, 2)
     assert writer_limits(tuned, 1).sections == (1, 2)

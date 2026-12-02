@@ -92,7 +92,7 @@ def write_stage(ctx: Ctx, week: str, run_id: str, max_usd: float) -> dict[str, A
         p = res.page
         out["topics"].append({"topic_id": t.topic_id, "status": res.status, "round": res.final_round, "title": p.title if p else None,
                               "n_sources": res.n_sources, "cost_usd": round(ctx.budget.session_cost - before, 5),
-                              "figures": sum(len(s.figures) for s in p.sections) if p else 0, "glance": len(p.glance) if p else 0,
+                              "figures": sum(len(s.figures) for s in p.sections) if p else 0, "head_tiles": len(p.head_tiles) if p else 0,
                               "dropped_figures": res.dropped_figures, "attention": res.attention[:3], "checks": len(res.checks)})
         if ctx.stopped:
             out["stopped"] = ctx.stopped
@@ -102,11 +102,11 @@ def write_stage(ctx: Ctx, week: str, run_id: str, max_usd: float) -> dict[str, A
 
 
 def rescreen_stage(db: Any, week: str, run_id: str) -> dict[str, Any]:
-    """무료: 새로 쓴 토픽의 첫 작성 출력(topic_pages round 1 raw_json)에서 figures·glance를 다시 가져와 지금 검사 규칙으로 다시 거른다.
+    """무료: 새로 쓴 토픽의 첫 작성 출력(topic_pages round 1 raw_json)에서 figures를 다시 가져와 지금 검사 규칙으로 다시 거른다(핵심 수치도 다시 거름).
     검사 규칙을 고친 뒤 돈을 다시 쓰지 않고 다시 적용하는 경로(12/2 V1에 근거 원문 허용). 절은 제목이 같은 것끼리 맞춘다."""
     from ..core import config
     from ..core.artifacts_brief import TopicPage
-    from ..core.artifacts_figures import Figure, GlanceLine
+    from ..core.artifacts_figures import Figure
     from . import figures
     from .evidence import cap_pack, pack_index, week_evidence
 
@@ -124,14 +124,14 @@ def rescreen_stage(db: Any, week: str, run_id: str) -> dict[str, Any]:
         page = TopicPage.model_validate_json(last["page_json"])
         figs = {s.get("heading"): s.get("figures") or [] for s in r.get("sections", [])}
         secs = [s.model_copy(update={"figures": [Figure.model_validate(f) for f in figs.get(s.heading, [])]}) for s in page.sections]
-        page = page.model_copy(update={"sections": secs, "glance": [GlanceLine.model_validate(g) for g in r.get("glance") or []]})
+        page = page.model_copy(update={"sections": secs})  # 옛 glance(이미 걸러 저장된 값)는 그대로 둔다(옛 데이터 호환)
         kept, _ = cap_pack([ev.members[k] for k in info["new_members"][tid] if k in ev.members], cfg.evidence.max_tokens_per_topic)
-        page, dropped = figures.screen(page, cfg.write.figures.page_max, cfg.write.figures.glance_max, pack_index(kept))
+        page, dropped = figures.screen(page, cfg.write.figures.page_max, cfg.write.head_tiles_max, pack_index(kept))
         with db.conn:
             db.conn.execute("UPDATE topic_pages SET page_json=? WHERE run_id=? AND topic_id=? AND round=?",
                             (page.model_dump_json(), run_id, tid, last["round"]))
-        out[tid] = {"figures": sum(len(s.figures) for s in page.sections), "glance": len(page.glance), "dropped": dropped,
-                    "raw_figures": sum(len(v) for v in figs.values()), "raw_glance": len(r.get("glance") or [])}
+        out[tid] = {"figures": sum(len(s.figures) for s in page.sections), "head_tiles": len(page.head_tiles), "dropped": dropped,
+                    "raw_figures": sum(len(v) for v in figs.values()), "raw_head_tiles": len(r.get("head_tiles") or [])}
     return out
 
 

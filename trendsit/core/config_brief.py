@@ -144,9 +144,8 @@ class RetryFailedCfg(_Strict):
 
 
 class FiguresCfg(_Strict):
-    """작성자 선택 칸(2026-12-02 상세 본문 R 2단계): 페이지 그림 상한, '한눈에' 줄 상한. 0이면 칸을 쓰지 않음."""
+    """작성자 선택 칸(2026-12-02 상세 본문 R 2단계): 페이지 그림 상한. 0이면 칸을 쓰지 않음."""
     page_max: int = Field(default=0, ge=0)
-    glance_max: int = Field(default=0, ge=0)
 
 
 class WriteCfg(_Strict):

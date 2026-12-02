@@ -324,8 +324,7 @@ def _check_counts(page: TopicPage, cfg: BriefConfig, n_sources: int) -> list[Iss
                                      "그 단락을 받치는 근거 id만"))
     n_visual = sum(1 for s in page.sections if s.visual != "none")
     n_slides = sum(1 for s in page.sections if s.slide)
-    for loc3, label, n, hi, hint in (("head_tiles", "head_tiles", len(page.head_tiles), w.head_tiles_max, ""),
-                                      ("sections", "visual≠none", n_visual, w.visuals_max, "꼭 필요한 절만"),
+    for loc3, label, n, hi, hint in (("sections", "visual≠none", n_visual, w.visuals_max, "꼭 필요한 절만"),  # head_tiles 상한은 figures.screen이 뒤에서 버림
                                       ("sections", "slide", n_slides, w.slides_max, "")):
         if n > hi:
             issues.append(_issue(loc3, "format", f"{label} {n}개(최대 {hi})", hint))

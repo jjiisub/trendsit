@@ -1,6 +1,11 @@
-"""작성자 선택 칸 검사(2026-12-02, 상세 본문 추천안 R 2단계): `sections[].figures`·`glance` → V1~V5를 통과한 것만 남긴다.
+"""작성자 출력 검사(2026-12-02, 상세 본문 추천안 R 2단계): `sections[].figures` → V1~V5, 핵심 수치 `head_tiles` → T1~T3을 통과한 것만 남긴다.
 
 반드시 지켜져야 하는 것은 프롬프트가 아니라 여기서 지킨다. 통과 못 한 그림·줄은 버리고(글은 그대로 발행) 버린 이유를 돌려준다.
+핵심 수치('한눈에'를 합친 한 칸, 2026-12-02): 값의 수치가 근거에 있는지는 checks._value_mismatch가 이미 보고
+(_drop_code_bad_sections가 뺌) 여기서는 그 밖의 것만 본다.
+- T1 값에 숫자가 있음("품질 차이 소멸" 같은 줄은 버림)
+- T2 라벨·메모의 숫자가 본문(summary·단락) 또는 근거 원문에 있음
+- T3 같은 값 반복 금지(공백·형광·앞 `~` 무시), 상한(limits.head_tiles_max) 넘으면 뒤에서 버림
 - V1 인용 구절(quotes)은 이 페이지 summary·단락 문장(형광 == 제외) 또는 이 토픽 근거 원문(pack)의 부분 문자열
 - V2 그림·줄에 찍히는 모든 숫자(제목·메모·열 이름·행 이름·값, lead·text)가 인용 안에 있음. date는 "M월 D일"(또는 같은 날짜 표기)이 인용에 있음
 - V3 refs는 인용 구절이 든 단락의 근거 id 또는 인용이 든 근거 원문의 id 안(요약에만 있으면 페이지 단락 근거 안)
@@ -13,8 +18,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..core.artifacts_brief import Section, TopicPage
-from ..core.artifacts_figures import Figure, GlanceLine
+from ..core.artifacts_brief import Section, Tile, TopicPage
+from ..core.artifacts_figures import Figure
 
 NUM = re.compile(r"\d[\d.,]*")
 ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
@@ -128,27 +133,34 @@ def _visual_cells(sec: Section) -> list[str]:
     return out + [t.value for t in sec.tiles]
 
 
-def check_glance(g: GlanceLine, body: list[tuple[str, list[str]]], tiles: set[str]) -> list[str]:
-    bad, ok_refs = _quotes_ok(g.quotes, body)
-    errs = [f"V1 인용이 본문에 없음: {q[:40]}" for q in bad]
-    qs = " ".join(g.quotes)
-    errs += [f"V2 숫자 '{t}'가 인용에 없음 ({s[:30]})" for s in (g.lead, g.text) for t in numbers(s) if t not in qs]
-    parts = [x.strip() for x in re.split(r"→| vs | / ", g.lead)]  # 전후·대비 lead는 양쪽 각각 글자 그대로
-    if numbers(g.lead):
-        errs += [f"V5 lead '{x}'가 인용 글자 그대로가 아님" for x in parts if x and x not in qs]
-    errs += [f"V3 근거 {r}가 인용 단락의 근거 밖" for r in g.refs if r not in ok_refs]
-    if g.lead.strip() in tiles:
-        errs.append("V4 lead가 핵심 수치(head_tiles) 값과 같음")
-    if not g.lead.strip() or not g.text.strip():
-        errs.append("V4 빈 lead·text")
-    return errs
+def tile_key(v: str) -> str:
+    """같은 값 판정 키(빌드 head_lines와 같은 규칙: 공백·형광·앞 ~ 무시)."""
+    return re.sub(r"\s+", "", plain(v)).lstrip("~")
 
 
-def screen(page: TopicPage, figures_max: int, glance_max: int, pack: dict[str, Any] | None = None) -> tuple[TopicPage, list[dict[str, Any]]]:
-    """검사를 통과한 그림·줄만 남긴 페이지와 버린 내역({where, kind, title, errors}). 상한을 넘는 것은 앞에서부터 남긴다."""
+def check_tile(t: Tile, body: list[tuple[str, list[str]]]) -> list[str]:
+    if not numbers(t.value):
+        return ["T1 값에 숫자 없음"]
+    text = " ".join(txt for txt, _ in body)
+    return [f"T2 숫자 '{n}'가 본문·근거에 없음 ({s[:30]})" for s in (t.label, t.note) for n in numbers(s) if n not in text]
+
+
+def screen(page: TopicPage, figures_max: int, tiles_max: int, pack: dict[str, Any] | None = None) -> tuple[TopicPage, list[dict[str, Any]]]:
+    """검사를 통과한 그림·핵심 수치만 남긴 페이지와 버린 내역({where, kind, title, errors}). 상한을 넘는 것은 앞에서부터 남긴다."""
     body = _body(page, pack)
-    tiles = {t.value.strip() for t in page.head_tiles}
     dropped: list[dict[str, Any]] = []
+    head: list[Tile] = []
+    for k, t in enumerate(page.head_tiles):
+        errs = check_tile(t, body)
+        if not errs and any(tile_key(t.value) == tile_key(x.value) for x in head):
+            errs = ["T3 같은 값 중복"]
+        if not errs and len(head) >= tiles_max:
+            errs = [f"T3 핵심 수치 상한 {tiles_max}줄 넘음"]
+        if errs:
+            dropped.append({"where": f"head_tiles[{k}]", "kind": "head_tile", "title": t.value, "errors": errs})
+            continue
+        head.append(t)
+    tiles = {t.value.strip() for t in head}
     kept_n, seen = 0, set()
     secs = []
     for i, s in enumerate(page.sections):
@@ -168,17 +180,6 @@ def screen(page: TopicPage, figures_max: int, glance_max: int, pack: dict[str, A
             kept_n += 1
             keep.append(f)
         secs.append(s if keep == list(s.figures) else s.model_copy(update={"figures": keep}))
-    glance = []
-    for k, g in enumerate(page.glance):
-        errs = check_glance(g, body, tiles)
-        if not errs and len(glance) >= glance_max:
-            errs = [f"V4 한눈에 상한 {glance_max}줄 넘음"]
-        if not errs and any(g.lead.strip() == x.lead.strip() for x in glance):
-            errs = ["V4 같은 lead 중복"]
-        if errs:
-            dropped.append({"where": f"glance[{k}]", "kind": "glance", "title": g.lead, "errors": errs})
-            continue
-        glance.append(g)
     if not dropped:
         return page, []
-    return page.model_copy(update={"sections": secs, "glance": glance}), dropped
+    return page.model_copy(update={"sections": secs, "head_tiles": head}), dropped

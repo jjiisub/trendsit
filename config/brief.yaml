@@ -107,7 +107,7 @@ write:                              # S6-1: 절 구조(5.10)
   sections: {single_source: [3, 5], multi_source: [4, 7]}
   paragraphs: {per_section: [1, 2], sentences_max: 4, chars_max: 320}
   heading_chars_max: 70
-  head_tiles_max: 4
+  head_tiles_max: 5                 # 핵심 수치 줄 상한(2026-12-02 '한눈에'를 합쳐 4 → 5). 넘는 줄·숫자 없는 값은 코드가 버림(brief/figures.py)
   tiles_per_section: [2, 3]
   visuals_max: 4
   visuals_target: [2, 3]          # S6-1 v1.3: 페이지 시각 요소 목표(원문에 재료가 있을 때). 상한은 visuals_max
@@ -116,7 +116,7 @@ write:                              # S6-1: 절 구조(5.10)
   slides_max: 2
   video_secs_max: 3
   highlights: {summary: 1, per_paragraph: 1, page: [2, 4]}
-  figures: {page_max: 0, glance_max: 4}   # 2026-12-02 상세 본문 R 2단계: 문장 속 수치 그림·'한눈에'(코드 검사 V1~V5, brief/figures.py). 그림은 끔(사용자 결정: 운영 모델이 거의 못 채움, 7편 중 유효 0) — 0이면 작성자 스키마에서 figures 칸이 빠짐. 다시 켜려면 3
+  figures: {page_max: 0}   # 2026-12-02 상세 본문 R 2단계: 문장 속 수치 그림(코드 검사 V1~V5, brief/figures.py). 그림은 끔(사용자 결정: 운영 모델이 거의 못 채움, 7편 중 유효 0) — 0이면 작성자 스키마에서 figures 칸이 빠짐. 다시 켜려면 3
   retry_failed: {rounds: 2, wait_sec: 300}   # S9(015 흡수): 라운드 n의 대기 = wait_sec * n (5분, 10분)
 
 review:

@@ -185,6 +185,7 @@ def export_topic(db: DB, run_id: str, topic_id: str, sources_by_id: dict[str, di
             "title": page.title, "summary": page.summary, "relation": rel,
             "head_tiles": [{"value": x.value, "label": x.label, "note": x.note, "refs": refs(x.refs)} for x in page.head_tiles],
             "sections": sections, "sources": sources, "channels": sorted({s["channel"] for s in sources}),
+            # 옛 데이터 호환: 11월 4주차 7편의 '한눈에' 줄(새 글은 빈 목록). 빌드가 핵심 수치 뒤에 잇는다
             **({"glance": gl} if (gl := [{"lead": g.lead, "text": g.text, "refs": rs} for g in page.glance if (rs := refs_any(g.refs))]) else {}),
             # 공개: checks = 표시 위치(title·summary·sections[i].heading·sections[i].paragraphs[j]), critic_failed = 검수 못 거침.
             # 관리(실행 기록 화면만): check_admin = 이 판의 run과 사유 기록 전부(public 표시 포함)
