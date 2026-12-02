@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from .artifacts import Document, RoleInput, RoleOutput, register_schemas
 from .artifacts_figures import Figure, GlanceLine
@@ -286,6 +287,16 @@ class TopicPage(RoleOutput):
                             "check는 코드 소유(작성자 출력은 false)", owned=True)
         return self
 
+
+
+# 그림 상한 0일 때(2026-12-02 사용자 결정: 그림 끔, '한눈에'만) 작성자 출력 스키마: figures 칸을 스키마에서 뺀다(토큰 절약).
+# 칸은 남아 있어 코드·빌드는 그대로 돌고, 모델이 그래도 내면 figures.screen(상한 0)이 버린다. 독스트링은 스키마 description이 되므로 주석으로
+class SectionNoFigures(Section):
+    figures: SkipJsonSchema[list[Figure]] = Field(default_factory=list)
+
+
+class TopicPageNoFigures(TopicPage):
+    sections: list[SectionNoFigures]
 
 def loc_lines(page: TopicPage) -> list[str]:
     """위치 이름이 붙은 줄(번호 0부터, 5.3). 검수자·수정이 위치를 1부터 세던 문제를 입력에서 막는다."""

@@ -56,7 +56,7 @@ core_rules:
 - 타일에는 결과·성능·가격·규모처럼 의미 있는 수치만 쓴다. 발표 시간, 버전 번호, 날짜, 개수 세기는 타일로 쓰지 않는다
 - 절마다 `visual`은 하나까지(없으면 `none`). 원문에 수치 비교(두 대상 이상의 같은 지표), 구간·조건별 값, 여러 대상의 속성 비교, 날짜가 다른 사건이 있는 절은 그 visual을 쓴다(bars·table·events). 페이지 전체 `limits.visuals_target` 범위가 목표, 상한 `limits.visuals_max`. 원문에 그런 재료가 없으면 `none`으로 두고 억지로 만들지 않는다
 - `slide`는 `slide_candidates`에 있는 id만, 절 하나에 하나. `video_secs`는 입력 타임라인에 있는 sec만
-- `figures`(문장 속 수치 그림)와 `glance`(본문 앞 발견 줄)는 선택 칸이다. 단락을 다 쓴 뒤 그 단락 문장에서 인용 구절을 그대로 복사해 채운다. 기준은 diagrams.md의 해당 절
+- `figures`(문장 속 수치 그림)와 `glance`(본문 앞 발견 줄)는 선택 칸이다. 단락을 다 쓴 뒤 그 단락 문장에서 인용 구절을 그대로 복사해 채운다. 기준은 diagrams.md의 해당 절. `limits.figures_max`가 0이면 그림 칸은 내지 않는다(출력에 figures 칸이 없다). glance는 그대로
 
 ## 출력
 칸 순서대로 채운다(근거가 붙은 칸 먼저).
@@ -64,7 +64,7 @@ core_rules:
 |---|---|
 | `head_tiles[]` {value, label, note, refs} | `limits.head_tiles_max`개까지. 수치 없으면 빈 목록 |
 | `sections[]` {heading, paragraphs[{text, refs}], visual, bars, table, tiles, events, slide, slide_caption, video_secs, check} | `limits.sections` 범위. `visual="none"`이면 bars·table·events는 null, tiles는 []. `check`는 항상 false(코드 소유) |
-| `sections[].figures[]` {quotes, kind, after, title, note, cols, rows[{label, values, em}], refs} | 선택. quotes 먼저. 재료 없으면 [] |
+| `sections[].figures[]` {quotes, kind, after, title, note, cols, rows[{label, values, em}], refs} | 선택. quotes 먼저. 재료 없으면 []. `limits.figures_max` 0이면 칸 없음 |
 | `glance[]` {quotes, lead, text, refs} | 선택. head_tiles와 겹치지 않는 발견만, 재료 없으면 [] |
 | `summary` | 사건 + 원문에 있는 쟁점(없으면 사건만) |
 | `title` | 명사구, 짧게 |

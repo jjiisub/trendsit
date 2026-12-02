@@ -159,10 +159,41 @@ def test_write_topic_drops_bad_figure_and_keeps_good_one(tmp_path):
     raw = {"head_tiles": [], "sections": [sec(P0, figures=[compare(), bad]), sec("둘째 요점이다.", figures=[]),
                                           sec("셋째 요점이다.")],
            "glance": [], "summary": "ShellBench 결과가 나왔다.", "title": "t", "log": "l", "attention": False}
-    cfg = config.load("brief.yaml")
-    cfg = cfg.model_copy(update={"review": cfg.review.model_copy(update={"max_rounds": 1})})
+    # 그림을 켠 경우의 코드 경로(운영 설정은 2026-12-02부터 그림 끔 page_max 0이라 여기서 3으로 켠다)
+    cfg = _cfg(page_max=3)
     ctx = make_ctx(tmp_path, FakeTransport([response(json.dumps(raw, ensure_ascii=False))]), spec_cap=1.0)
     ctx.no_cache = True
     res = wr.write_topic(ctx, topic, {"it:1": member}, al.AliasTable([]), cfg, review=False)
     assert res.page is not None and len(res.page.sections[0].figures) == 1
     assert len(res.dropped_figures) == 1 and res.dropped_figures[0]["where"] == "sections[0].figures[1]"
+
+
+def _cfg(page_max: int | None = None):
+    cfg = config.load("brief.yaml")
+    cfg = cfg.model_copy(update={"review": cfg.review.model_copy(update={"max_rounds": 1})})
+    if page_max is not None:
+        w = cfg.write
+        cfg = cfg.model_copy(update={"write": w.model_copy(update={"figures": w.figures.model_copy(update={"page_max": page_max})})})
+    return cfg
+
+
+def test_figures_off_by_config_keeps_glance_and_drops_figures_from_schema(tmp_path):
+    """운영 설정(그림 상한 0, 한눈에 4): 작성자 요청 스키마에 figures 칸이 없고, 모델이 그래도 낸 그림은 받지 않으며, 한눈에는 남는다."""
+    cfg = _cfg()
+    assert cfg.write.figures.page_max == 0 and cfg.write.figures.glance_max == 4
+    src = {"site": "Blog", "title": "글", "date": "2026-11-25"}
+    member = Member("it:1", "text", "글", "", "", "high", [], [], src,
+                    items=[EvidenceItem("it:1#s1", "it:1", "text", "claim", P0, src)])
+    topic = Applied("t1", 1, True, [1], ["it:1"], "new", None, "", "비용")
+    gl = {"quotes": ["GPT-6 Astra는 성공률 62.5%, 작업당 비용 1.10달러였고"], "lead": "1.10달러", "text": "GPT-6 Astra 작업당 비용", "refs": ["it:1#s1"]}
+    raw = {"head_tiles": [], "sections": [sec(P0, figures=[compare()]), sec("둘째 요점이다."), sec("셋째 요점이다.")],
+           "glance": [gl], "summary": "ShellBench 결과가 나왔다.", "title": "t", "log": "l", "attention": False}
+    tr = FakeTransport([response(json.dumps(raw, ensure_ascii=False))])
+    ctx = make_ctx(tmp_path, tr, spec_cap=1.0)
+    ctx.no_cache = True
+    res = wr.write_topic(ctx, topic, {"it:1": member}, al.AliasTable([]), cfg, review=False)
+    schema = json.dumps(tr.bodies[0]["response_format"], ensure_ascii=False)
+    assert '"figures"' not in schema and '"glance"' in schema
+    assert '"figures_max": 0' in tr.bodies[0]["messages"][1]["content"] or "figures_max: 0" in tr.bodies[0]["messages"][1]["content"]
+    assert res.page is not None and all(not s.figures for s in res.page.sections)
+    assert [g.lead for g in res.page.glance] == ["1.10달러"], res.dropped_figures

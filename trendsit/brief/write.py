@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..core.artifacts_brief import (
@@ -17,6 +17,7 @@ from ..core.artifacts_brief import (
     Relation,
     ReviewVerdict,
     TopicPage,
+    TopicPageNoFigures,
     WriterInput,
     WriterLimits,
     WriterReviseInput,
@@ -384,19 +385,25 @@ def _writer_call_count(ctx: Ctx, before_sid: int) -> int:
     return row["n"]
 
 
+def _writer_role(ctx: Ctx, winp: WriterInput) -> Any:
+    """작성자 역할. 그림 상한 0이면 figures 칸을 뺀 출력 스키마로(2026-12-02 그림 끔: 모델이 그 칸에 토큰을 쓰지 않게)."""
+    role = load_role("writer", ctx.models)
+    return replace(role, output_cls=TopicPageNoFigures) if winp.limits.figures_max == 0 else role
+
+
 def _initial_page(ctx: Ctx, winp: WriterInput, res: TopicResult, draft: TopicPage | None) -> tuple[TopicPage | None, str | None, int | None, WriterInput]:
     """초안을 부르거나(draft 주면 그대로) 잘림이면 no_visuals로 1회 더(D-42·C-5, winp도 갈아 끼워 돌려줌)."""
     if draft is not None:
         draft = draft.model_copy(update={"sections": [s.model_copy(update={"check": False}) for s in draft.sections]})
         return draft, None, None, winp
     before_sid = ctx.last_step_id or 0
-    page, err, sid = _call(load_role("writer", ctx.models), winp, ctx, res.costs, "writer")
+    page, err, sid = _call(_writer_role(ctx, winp), winp, ctx, res.costs, "writer")
     used = _writer_call_count(ctx, before_sid)  # 이번 토픽이 쓴 writer LLM 호출 수(스키마 재시도 포함)
     if page is None and err and "출력 잘림" in err and used <= 2:  # D-42·C-5: 기본 호출이 2회 안이었을 때만 no_visuals 1회 더
         res.attention.append("작성 잘림, no_visuals로 재시도")
         res.no_visuals = True  # 시도했음을 바로 기록(detail.no_visuals, 성공 여부와 무관)
         winp2 = winp.model_copy(update={"no_visuals": True})
-        page, err2, sid = _call(load_role("writer", ctx.models), winp2, ctx, res.costs, "writer")
+        page, err2, sid = _call(_writer_role(ctx, winp2), winp2, ctx, res.costs, "writer")
         # v1.2 C-5: 상한은 토픽당 최대 5회(기본 ≤2 + no_visuals 쪽 run_role 1회 ≤3)이고, 성공한 판은 횟수 때문에 버리지 않는다
         if page is not None:
             winp = winp2
