@@ -111,8 +111,24 @@ RC = 34
 
 
 def _gear_path(n, shape):
-    """톱니 바깥선(닫힌 다각형). shape: sq 네모난 이(사다리꼴) / rd 둥근 이 / wv 얕은 물결"""
+    """톱니 바깥선(닫힌 다각형). shape: sq 네모난 이(사다리꼴) / sr 네모난 이의 모서리만 둥글림(이 폭 그대로, 2026-12-02 fix-about) / rd 둥근 이 / wv 얕은 물결"""
     import math
+    if shape == "sr":  # sq보다 이를 양쪽 0.01씩 넓힌 꼭짓점(깎인 모서리만큼 보이는 폭을 되찾음), 꼭짓점마다 이끝 4.5·이뿌리 3.5(viewBox 단위)만큼 깎아 2차 곡선으로 둥글림
+        V, rr = [], []
+        for t in range(n):
+            for (f, r), c in zip([(.22, RC), (.30, 50), (.70, 50), (.78, RC)], (3.5, 4.5, 4.5, 3.5)):
+                a = 2 * math.pi * (t + f) / n
+                V.append((50 + r * math.sin(a), 50 - r * math.cos(a)))
+                rr.append(c)
+        out = []
+        for i, (vx, vy) in enumerate(V):
+            cut = []
+            for qx, qy in (V[i - 1], V[(i + 1) % len(V)]):
+                d = math.hypot(qx - vx, qy - vy)
+                k = min(rr[i] / d, .5)
+                cut.append(f"{vx + (qx - vx) * k:.2f} {vy + (qy - vy) * k:.2f}")
+            out.append(f"{'M' if not out else 'L'}{cut[0]}Q{vx:.2f} {vy:.2f} {cut[1]}")
+        return "".join(out) + "Z"
     if shape == "sq":  # 이 하나에 꼭짓점 넷: 이뿌리 → 이끝 → 이끝 → 이뿌리
         fr = [(.23, RC), (.31, 50), (.69, 50), (.77, RC)]
     elif shape == "rd":
@@ -135,7 +151,7 @@ def gear_svg(k, n, shape, hole):
             f'<svg class="gr" viewBox="0 0 100 100"><use class="gt" href="#gp{k}"/>{body}</svg>')
 
 
-GEAR = (8, "sq", True)  # 이 수, 모양, 구멍(2026-12-02 비교에서 고름. 크기·속도·방향은 landing.css)
+GEAR = (8, "sr", True)  # 이 수, 모양, 구멍(2026-12-02 비교에서 네모난 이를 고름 → 같은 날 "전체 테마가 둥글둥글하니 톱니도 조금 동글게"로 모서리만 둥글림. 크기·속도·방향은 landing.css)
 
 
 def big_logo():
