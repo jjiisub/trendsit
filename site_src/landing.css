@@ -74,7 +74,7 @@ h1:focus,h2:focus{outline:none}
 .stage{position:absolute;left:0;top:0;width:100%;height:100vh;height:100svh;overflow:hidden;z-index:1;pointer-events:none}
 .bits{position:absolute;inset:0}
 .p{position:absolute;left:0;top:0;width:calc(var(--w) * var(--m));height:calc(var(--h) * var(--m));
-  translate:calc(var(--x) * 1vw) calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5);rotate:var(--r);
+  translate:calc(var(--x) * 1vw) calc(60px + (var(--y) - 8.5) * (100svh - 430px) / 47.5);rotate:var(--r);
   transition-property:translate,rotate,scale,opacity,width,height;transition-duration:var(--td,.9s);transition-delay:var(--tl,0s);transition-timing-function:var(--te,var(--ease))}
 .p>b{display:block;width:100%;height:100%;border-radius:5px;background:var(--pc,var(--pp-1));box-shadow:var(--sh-dark);position:relative;overflow:hidden;
   transition:opacity .6s var(--ease),background-color .6s var(--ease),border-radius .6s var(--ease)}
@@ -120,11 +120,7 @@ h1:focus,h2:focus{outline:none}
    장면 1~4는 하단 가운데 진행 점 넷만(표시일 뿐 누르는 것 아님). 장면 1~4의 다음 장면 단추는 화면에 보이지 않고 키보드 포커스가 가면 보인다(스크린리더·스위치용).
    이전 = 위로 밀기·휠·↑·PageUp, 처음 = 워드마크. 장면 이름·번호는 화면에 쓰지 않고 #live로 읽어 준다 */
 .js .ctl{display:flex;justify-content:center;position:fixed;left:0;right:0;z-index:7;top:var(--ct);pointer-events:none;transition:opacity .35s var(--ease),visibility 0s}  /* 변형 없음: 안의 단추가 화면 기준 fixed */
-.dots{display:flex;gap:7px;height:5px;padding-top:2px;box-sizing:content-box}
-.dots i{width:5px;height:5px;border-radius:50%;background:rgb(238 232 218 / .24);transition:background-color .4s}
-.js[data-n="1"] .dots i:nth-child(1),.js[data-n="2"] .dots i:nth-child(2),.js[data-n="3"] .dots i:nth-child(3),.js[data-n="4"] .dots i:nth-child(4){background:var(--oli-l)}
-/* 아주 낮은 화면(높이 460 미만 — 폰 가로): 그림과 점이 함께 들어갈 자리가 없어 진행 점은 숨는다(넘기기는 밀기·휠·키 그대로) */
-@media (max-height:459px){.js .dots{visibility:hidden}}
+@media (max-height:459px){.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none}}
 /* 스크롤 안내: 누를 영역 44, 보이는 것은 꺾쇠 셋(세로 7px 간격). 자리는 옛 다음 화살표의 가운데와 같은 높이 */
 .nx{position:fixed;left:50%;translate:-50% 0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-1);color:var(--on-dark);
   pointer-events:auto;transition:opacity .3s var(--ease)}
@@ -133,8 +129,8 @@ h1:focus,h2:focus{outline:none}
 .chv i:first-child{margin-top:-6px}
 .nx:active{opacity:.5}
 /* 장면 1~4(와 5): 보이지 않음(누를 수도 없음), 포커스가 가면 시작 화면과 같은 자리에 어두운 바탕으로 보인다(점을 잠깐 덮음 — 글과 겹치지 않게) */
-.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}
-.js:not([data-n="0"]) .nx:focus-visible{background:rgb(31 33 25 / .94)}
+.js[data-n="5"] .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}
+.js[data-n="5"] .nx:focus-visible{background:rgb(31 33 25 / .94)}
 @media (hover:hover){.skip:hover{color:var(--on-dark)}}
 @media (min-width:900px){.nx{bottom:30px}}
 
@@ -142,7 +138,8 @@ h1:focus,h2:focus{outline:none}
 .js .go5{display:flex;align-items:center;gap:8px;position:fixed;left:50%;translate:-50% 0;z-index:9;top:calc(100svh - 64px - env(safe-area-inset-bottom));min-height:44px;padding:0 20px;
   border-radius:var(--r-1);background:rgb(36 33 28 / .88);color:var(--floor);text-decoration:none;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px -8px rgb(36 33 28 / .5);
   opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
-.go5::before{content:"";width:8px;height:8px;border-left:1.6px solid currentColor;border-top:1.6px solid currentColor;rotate:45deg;translate:0 2px}
+/* 12/2 fix-about2: 시작 화면 스크롤 안내와 같은 방향·모양(아래 꺾쇠). 전에는 위 꺾쇠라 같은 동작을 반대 그림으로 말했다 */
+.go5::before{content:"";width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;rotate:45deg;translate:0 -2px}
 .js[data-n="5"] .go5{opacity:1;visibility:visible;transition:opacity .45s .95s}
 .js[data-n="5"] .hd,.js[data-n="5"] .ctl{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 .js.out .go5{opacity:0;translate:-50% -10px;transition:opacity .16s,translate .16s}
@@ -260,10 +257,10 @@ h1:focus,h2:focus{outline:none}
     55%{opacity:.9;translate:calc(var(--gx) - 14px * var(--m) + var(--o)) calc(var(--bar-y) + 4px)}
     100%{opacity:0;translate:calc(var(--gx) - 14px * var(--m) + var(--o)) calc(var(--bar-y) + 20svh)}}
   @keyframes bounce{
-    0%{opacity:0;translate:calc(var(--gx) + var(--dir) * 22vw) calc(var(--bar-y) - var(--fl0,13svh));rotate:0deg}
+    0%{opacity:0;translate:calc(var(--gx) + var(--dir) * 22 * var(--v)) calc(var(--bar-y) - var(--fl0,13svh));rotate:0deg}
     12%{opacity:.9}
-    50%{opacity:.9;translate:calc(var(--gx) + var(--dir) * 22vw) calc(var(--bar-y) - 20px * var(--m));rotate:0deg;animation-timing-function:cubic-bezier(.2,.7,.4,1)}
-    100%{opacity:0;translate:calc(var(--gx) + var(--dir) * 40vw) calc(var(--bar-y) - 60px);rotate:calc(var(--dir) * 50deg)}}
+    50%{opacity:.9;translate:calc(var(--gx) + var(--dir) * 22 * var(--v)) calc(var(--bar-y) - 20px * var(--m));rotate:0deg;animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+    100%{opacity:0;translate:calc(var(--gx) + var(--dir) * 40 * var(--v)) calc(var(--bar-y) - 60px);rotate:calc(var(--dir) * 50deg)}}
   /* 3: 선로 침목이 흘러가고 묶음은 실려 가듯 조금씩 흔들린다 */
   .js[data-s="3"] .rail{animation:sleepers .9s linear infinite}
   .js[data-s="3"] .p.k>b{animation:ride 1.8s ease-in-out calc(var(--i) * -.18s) infinite}
@@ -279,9 +276,9 @@ h1:focus,h2:focus{outline:none}
   .js .chv i:nth-child(2){animation-delay:.2s}
   .js .chv i:nth-child(3){animation-delay:.4s}
   @keyframes chv{0%,60%,100%{opacity:.25}25%{opacity:.95}}
-  /* 5: 올리라는 표시가 살짝 */
+  /* 5: 다음 표시가 아래로 살짝 */
   .js[data-n="5"] .go5::before{animation:nudge 2.2s ease-in-out 1.6s infinite}
-  @keyframes nudge{0%,60%,100%{translate:0 2px}30%{translate:0 -2px}}
+  @keyframes nudge{0%,60%,100%{translate:0 -2px}30%{translate:0 2px}}   /* 아래로 살짝(시작 화면 꺾쇠가 흘러내리는 방향) */
 }
 /* 움직임 줄임: 연출 없이 상태만 바로 바뀐다 */
 @media (prefers-reduced-motion:reduce){
@@ -290,17 +287,17 @@ h1:focus,h2:focus{outline:none}
 
 /* ═════ 넓은 화면: 글은 왼쪽, 무대는 오른쪽 ═════ */
 @media (min-width:900px){
-  :root{--pad:min(6vw,88px);--hd:72px;--m:1.5;--bar-y:54svh;--gx:72vw;--kw:76px;--kh:26px;--bt:16svh;--bb:86svh;--cx:59vw;--cw:26vw}
+  :root{--pad:calc(var(--o) + min(6vw,88px));--hd:72px;--m:1.5;--bar-y:54svh;--gx:calc(var(--o) + 72 * var(--v));--kw:76px;--kh:26px;--bt:16svh;--bb:86svh;--cx:calc(var(--o) + 59 * var(--v));--cw:calc(26 * var(--v))}
   .hd{padding:0 var(--pad)}
   .wm{font-size:21px}
   :root{--T:min(6.4vw,11svh,92px);--S:21px}
   .big{letter-spacing:-.04em;line-height:1.06}
-  .s1 .tx{right:auto;width:58vw;bottom:15svh}
-  .s2 .tx,.s3 .tx,.s4 .tx,.s5 .tx{top:30svh;right:auto;width:40vw}
-  .p{translate:calc(var(--X) * 1vw) calc(var(--Y) * 1svh)}
+  .s1 .tx{right:auto;width:calc(58 * var(--v));bottom:15svh}
+  .s2 .tx,.s3 .tx,.s4 .tx,.s5 .tx{top:30svh;right:auto;width:calc(40 * var(--v))}
+  .p{translate:calc(var(--o) + var(--X) * var(--v)) calc(var(--Y) * 1svh)}
   .p.wd{display:block}
-  .js[data-s="2"] .p.o{translate:calc(var(--X2) * 1vw) calc(var(--bar-y) + var(--y2) * 1.5)}
-  .js:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.o{translate:calc(var(--X2) * 1vw) 112svh}
+  .js[data-s="2"] .p.o{translate:calc(var(--o) + var(--X2) * var(--v)) calc(var(--bar-y) + var(--y2) * 1.5)}
+  .js:is([data-s="3"],[data-s="3b"],[data-s="4"],[data-s="4p"],[data-s="5"],[data-s="6"]) .p.o{translate:calc(var(--o) + var(--X2) * var(--v)) 112svh}
   .bar{height:16px;border-radius:8px}
   .bar.l{left:46vw;width:calc(var(--gx) - 46vw - 6vw)}
   .bar.r{left:calc(var(--gx) + 6vw);width:calc(100vw - var(--gx) - 6vw)}
@@ -312,6 +309,9 @@ h1:focus,h2:focus{outline:none}
 /* ═════════ H2: 장면 1~3 변형(data-v)과 미리 보기 틀(data-f) ═════════
    v=h 지금 판(선로·끈) / v=x 신문 다발 배달(묶음 + 밤길) / v=y 우편 분류(분류함 칸 → 봉투)
    f=bezel 폰 테두리가 화면 가장자리에 남음 / f=mat 종이 액자(여백 + 안쪽 선) / f=blur 가장자리가 흐려짐 */
+/* 아주 넓은 화면(12/2 fix-about2, 3400px 창에서 글은 왼쪽 끝·그림은 오른쪽 끝으로 벌어져 휑함): 무대·글·머리를 가운데 1600px 안에 둔다(폭이 커지면 여백만 늘어남).
+   --v = 상한이 있는 1vw(1600px에서 멈춤), --o = 1600px 바깥 왼쪽 여백. 1600px 이하는 --v = 1vw, --o = 0이라 지금과 같다 */
+:root{--v:min(1vw,16px);--o:max(0px,calc(50vw - 800px))}
 :root{--bx:50vw;--fm:0;--fb:0}
 .road,.cr{display:none}
 [data-v="x"] .road,[data-v="x"] .cr{display:block}
@@ -370,9 +370,9 @@ h1:focus,h2:focus{outline:none}
   @keyframes lamp{0%{opacity:0;translate:calc(var(--rc) + var(--ls) * var(--rw) * .1) 0;scale:.4}25%{opacity:.9}90%{opacity:.9}100%{opacity:0;translate:calc(var(--rc) + var(--ls) * var(--rw)) var(--rH);scale:1.2}}
     }
 @media (min-width:900px){
-  :root{--bx:72vw}
-  [data-v="x"]{--bw:24vw;--bh:14vw;--oy:52svh}
-  .road{--rc:22vw;--rw:21vw;--rH:calc(var(--sb) - 14svh);left:calc(var(--bx) - 22vw);width:44vw;top:14svh;bottom:calc(100svh - var(--sb))}
+  :root{--bx:calc(var(--o) + 72 * var(--v))}
+  [data-v="x"]{--bw:calc(24 * var(--v));--bh:calc(14 * var(--v));--oy:52svh}
+  .road{--rc:calc(22 * var(--v));--rw:calc(21 * var(--v));--rH:calc(var(--sb) - 14svh);left:calc(var(--bx) - 22 * var(--v));width:calc(44 * var(--v));top:14svh;bottom:calc(100svh - var(--sb))}
   [data-f="bezel"]{--fm:30;--fb:96}
   .js:is([data-f="bezel"],[data-f="mat"],[data-f="blur"]) .go5{top:calc(100svh - 74px)}
   .lamp{width:11px;height:11px}
@@ -382,7 +382,7 @@ h1:focus,h2:focus{outline:none}
 .js:not([data-r="bar"])[data-s="2"] .p.o{translate:calc(var(--x2) * 1vw) 108svh;opacity:0;--te:var(--drop)}
 .js:not([data-r="bar"]) .flow{--fl0:6svh}
 @media (min-width:900px){
-  .js:not([data-r="bar"])[data-s="2"] .p.o{translate:calc(var(--X2) * 1vw) 108svh}
+  .js:not([data-r="bar"])[data-s="2"] .p.o{translate:calc(var(--o) + var(--X2) * var(--v)) 108svh}
 }
 /* 화면 풀림(u=1): 알림이 눌리고(4p) → 잠금 화면이 위로 걷히며 → 아래 목록이 커진다 */
 .js.js[data-s="4p"] .nt{scale:.95;background:rgb(235 230 216 / .96);transition:scale .14s ease-out,background-color .14s}
@@ -393,7 +393,7 @@ h1:focus,h2:focus{outline:none}
 :root{--kw2:min(42vw,170px);--p5:calc((100svh - var(--bar-y) - 112px) / 5)}
 .js:not([data-r="bar"])[data-s="2"] .p.k{width:var(--kw2);height:min(calc(var(--p5) - 8px),30px);rotate:0deg;
   translate:calc(var(--gx) - 6px - var(--kw2) + var(--col) * (var(--kw2) + 12px)) calc(var(--bar-y) + 26px + var(--row) * var(--p5))}
-@media (min-width:900px){:root{--kw2:11vw}}
+@media (min-width:900px){:root{--kw2:calc(11 * var(--v))}}
 
 /* ═════ H4: 장면 2를 글자 없는 그림으로 — data-r = light(빛의 띠) | layers(겹친 거름판) | funnel(깔때기) ═════
    공통: 많은 조각 → 무언가를 지나 → 적고 가지런한 종이 두 줄. 그림 안 글자 0(칩·꼬리표·"내 규칙" 꼬리말 없음) */
@@ -412,10 +412,10 @@ h1:focus,h2:focus{outline:none}
   --F0:max(300px,42svh);--F1:calc(var(--py) - 92px);--fo1:24vw;--fo2:9vw;
   --B:max(330px,45svh);--L:calc(var(--py) - 104px);--bl0:4vw;--bl1:96vw}
 .p.k{width:64px !important;height:42px !important;--s1:var(--s1n);
-  --p1x:calc(var(--x) * 1vw + var(--w0) / 2 - 32px);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5 + var(--h0) / 2 - 21px);
+  --p1x:calc(var(--x) * 1vw + var(--w0) / 2 - 32px);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 430px) / 47.5 + var(--h0) / 2 - 21px);
   --pkx:calc(var(--gx) - 32px + var(--j) * .25);--pky:calc(var(--py) - 21px - var(--i) * 3px);
   translate:var(--p1x) var(--p1y);scale:var(--s1)}
-.p.o{--p1x:calc(var(--x) * 1vw);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 400px) / 47.5)}
+.p.o{--p1x:calc(var(--x) * 1vw);--p1y:calc(60px + (var(--y) - 8.5) * (100svh - 430px) / 47.5)}
 /* 안의 표시: 상자가 고정이니 기본 규칙 그대로(H4의 장면 3용 덮어쓰기를 되돌림) */
 .js.js[data-v="x"] .p.k:not(.v)>b::before{left:12%;right:16%;top:22%;height:9%;min-height:3px;width:auto;border:0;border-radius:2px;opacity:1;background:rgb(70 62 46 / .32);
   box-shadow:0 calc(var(--h) * .2) 0 rgb(70 62 46 / .22),0 calc(var(--h) * .4) 0 rgb(70 62 46 / .18)}
@@ -452,17 +452,17 @@ h1:focus,h2:focus{outline:none}
   @keyframes f-beam-in{0%{opacity:0;translate:calc(var(--gx) - 14px) calc(var(--L) - 150px);filter:brightness(.7)}15%{opacity:.8}
     55%{translate:calc(var(--gx) - 14px) calc(var(--L) - 9px);filter:brightness(.7)}62%{filter:brightness(1.4);opacity:1}100%{opacity:0;translate:calc(var(--gx) - 14px) calc(var(--py) - 70px);filter:brightness(1.4)}}
   @keyframes f-beam-off{0%{opacity:0;translate:calc(var(--gx) - 14px) calc(var(--L) - 150px)}15%{opacity:.7}
-    50%{opacity:.7;translate:calc(var(--gx) - 14px + var(--dir) * 4vw) calc(var(--L) - 60px)}100%{opacity:0;translate:calc(var(--gx) + var(--dir) * 30vw) calc(var(--L) - 40px)}}
+    50%{opacity:.7;translate:calc(var(--gx) - 14px + var(--dir) * 4 * var(--v)) calc(var(--L) - 60px)}100%{opacity:0;translate:calc(var(--gx) + var(--dir) * 30 * var(--v)) calc(var(--L) - 40px)}}
   .js.js[data-r="beam2"][data-s="2"] .beam2::after{animation:shimmer 3.2s ease-in-out infinite}
 }
 @media (min-width:900px){
   :root{--ks:1.6;--py:calc(100svh - 160px);--qd:36ms;--F0:24svh;--fo1:13vw;--fo2:5vw;--B:40svh;--bl0:46vw;--bl1:98vw}
-  .p.k{--s1:var(--s1w);--p1x:calc(var(--X) * 1vw + var(--w0) * .75 - 32px);--p1y:calc(var(--Y) * 1svh + var(--h0) * .75 - 21px)}
-  .p.o{--p1x:calc(var(--X) * 1vw);--p1y:calc(var(--Y) * 1svh)}
+  .p.k{--s1:var(--s1w);--p1x:calc(var(--o) + var(--X) * var(--v) + var(--w0) * .75 - 32px);--p1y:calc(var(--Y) * 1svh + var(--h0) * .75 - 21px)}
+  .p.o{--p1x:calc(var(--o) + var(--X) * var(--v));--p1y:calc(var(--Y) * 1svh)}
   .js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"]) .p{--q:var(--Q);--sd:var(--SD)}
-  .beam2{left:calc(var(--gx) - 20vw);width:40vw}
+  .beam2{left:calc(var(--gx) - 20 * var(--v));width:calc(40 * var(--v))}
   [data-v="x"]{--kb:4.8}
-  .js.js[data-r="beam2"][data-s="2"] .p.o{translate:calc(var(--gx) + var(--sd) * 17vw - var(--w) * .75) calc(var(--L) - 70px + var(--lv) * 20px)}
+  .js.js[data-r="beam2"][data-s="2"] .p.o{translate:calc(var(--gx) + var(--sd) * 17 * var(--v) - var(--w) * .75) calc(var(--L) - 70px + var(--lv) * 20px)}
 }
 /* 머무는 동안 흐르는 조각도 통과하는 종이와 비슷한 크기로 */
 .js.js:is([data-r="belt"],[data-r="funnel2"],[data-r="beam2"]) .fl{width:calc(40px * var(--m));height:calc(26px * var(--m))}
@@ -504,7 +504,7 @@ h1:focus,h2:focus{outline:none}
   [data-r="beam2"]{--L:calc(50svh - 6px);--py:calc(var(--L) + 104px)}
   [data-v="x"]{--oy:calc(50svh - 6px)}
   /* 장면 1: 흩어진 조각을 머리 아래 ~ 조작 줄 위 안으로(세로 8~65svh) */
-  .p{translate:calc(var(--X) * 1vw) calc((8 + (var(--Y) - 11) * .72) * 1svh)}
+  .p{translate:calc(var(--o) + var(--X) * var(--v)) calc((8 + (var(--Y) - 11) * .72) * 1svh)}
   .p.k{--p1y:calc((8 + (var(--Y) - 11) * .72) * 1svh + var(--h0) * .75 - 21px)}
   .p.o{--p1y:calc((8 + (var(--Y) - 11) * .72) * 1svh)}
 }
@@ -521,11 +521,11 @@ h1:focus,h2:focus{outline:none}
   border-left-width:calc(var(--hh) * .3);border-top-width:calc(var(--hh) * .19);border-bottom-width:calc(var(--hh) * .19)}
 
 /* ═════ v5(2026-12-02): 시작 화면(장면 0) — 큰 로고가 한 번 밀면 머리 워드마크 자리로 줄어 들어간다 ═════
-   큰 로고(.lg)는 글꼴 글자(추가 전송 없음). 자리는 CSS로 정해져 첫 그림부터 가운데에 있고, 줄어들 목표(머리 워드마크 자리·비율)는 스크립트가 잰다(--lgdx·--lgdy·--lgs).
+   큰 로고(.lg)는 글꼴 글자(추가 전송 없음). 자리는 CSS로 정해져 첫 그림부터 가운데에 있고, 줄어들 목표(머리 워드마크 자리·글꼴 크기)는 스크립트가 잰다(--lgdx·--lgdy·--wmF).
    도착하는 순간 큰 로고는 사라지고 같은 자리·같은 크기의 머리 워드마크가 보인다(바꿔 끼움). 진행 점은 장면 1~4만(0번은 점에 넣지 않음) */
 .lg{display:none}
 :root{--LG:min(17vw,9svh);--lgy:42svh}
-.js .lg{display:block;position:fixed;left:50%;top:var(--lgy);z-index:8;translate:-50% -50%;font-size:var(--LG);line-height:1;letter-spacing:-.01em;white-space:nowrap;pointer-events:none;color:var(--on-dark);
+.js .lg{display:flex;justify-content:center;align-items:center;height:0;position:fixed;left:0;right:0;top:var(--lgy);z-index:8;translate:0 0;font-size:var(--LG);line-height:1;letter-spacing:-.01em;white-space:nowrap;pointer-events:none;color:var(--on-dark);
   transition:translate .85s var(--swing),scale .85s var(--swing)}
 /* 도착(2026-12-02 고침): 끝이 길게 풀리는 감속(1.05초, 마지막 0.2초에 0.5px 안쪽만 움직임). 도착한 순간 같은 자리·같은 크기의 머리 워드마크와 바꿔 낀다
    (겹쳐 옅어지게 해 보니 겹친 0.1초 동안 글자가 두 겹으로 굵어 보여 바로 바꿈으로 둠) */
@@ -534,12 +534,18 @@ h1:focus,h2:focus{outline:none}
 :root{--arr:cubic-bezier(.45,0,.2,1);--lgT:1.4s}
 .lg i,.lgt i{font-style:normal;color:var(--oli-l);font-weight:500;margin:0 .04em;display:inline-block;translate:0 -.06em}
 .lg b,.lgt b{font-weight:500}
-.js:not([data-n="0"]) .lg{translate:calc(-50% + var(--lgdx,0px)) calc(-50% + var(--lgdy,0px));scale:var(--lgs,.25);opacity:0;visibility:hidden;
-  transition:translate var(--lgT) var(--arr),scale var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
+/* 도착(12/2 fix-about2, "도착해서 덜컥"): 큰 로고를 scale로 줄이지 않고 글꼴 크기 자체를 머리 워드마크 크기(--wmF)까지 줄인다.
+   scale로 줄인 글자는 사파리가 큰 글자를 줄여 그려(옅고 흐림) 제 크기 글자로 바꿔 끼우는 순간 굵기·자리가 튀었다(실기 녹화: 2.5px 옆으로, 잉크 +14%).
+   글꼴 크기로 줄이면 도착한 순간의 로고가 워드마크와 같은 크기·같은 자리의 같은 글자라 바꿔 껴도 달라지는 것이 없다.
+   겹쳐 옅어지게(0.2초)도 해 봤으나 겹친 동안 글자가 굵어지거나(+16%) 옅어져(-24%) 바로 바꿈 */
+/* 가운데 맞춤은 배치로(가로 flex 가운데·높이 0 줄의 세로 가운데), 움직임은 px 이동만(12/2 fix-about2): 사파리는 움직이는 translate의 %를 처음 크기로 한 번만 계산해,
+   글꼴이 줄어드는 동안 -50%가 큰 글자 폭의 절반으로 남아 로고가 왼쪽 위로 크게 빗나갔다가(넓은 창에서 화면 밖까지) 끝에 제자리로 튀었다 */
+.js:not([data-n="0"]) .lg{translate:var(--lgdx,0px) var(--lgdy,0px);font-size:var(--wmF,19px);opacity:0;visibility:hidden;
+  transition:translate var(--lgT) var(--arr),font-size var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
+.js .lg{transition:translate .85s var(--swing),font-size .85s var(--swing)}
+.js:not([data-n="0"]) .lg{transition:translate var(--lgT) var(--arr),font-size var(--lgT) var(--arr),opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js .wm{transition:opacity 0s var(--lgT),visibility 0s var(--lgT)}
 .js[data-n="0"] .wm{opacity:0;visibility:hidden;transition:none}
-.js[data-n="0"] .dots{opacity:0}
-.dots{transition:opacity .4s}
 .js .s0 .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* 스크립트 끔: 첫 화면 = 큰 로고 한 장, 흩어진 조각은 다음 화면(장면 1) 자리에 */
 .s0 .tx{top:0;bottom:0;display:flex;align-items:center;justify-content:center}
@@ -589,9 +595,17 @@ html:not(.js) .stage{top:100vh;top:100lvh}
    조각마다 출발 지연(--tl0)은 스크립트(landing.js scatter)가 로고가 지나는 길(가운데 → 머리 워드마크)과 그 시점에 겹치지 않게 고른다:
    로고 길을 비켜 가는 조각은 바로, 길 위(좌상단 쪽)에 앉는 조각은 로고가 지나간 뒤에 도착. 장면 1 글은 조각이 자리 잡을 즈음(--tx1).
    되감기는 곧게(지연 없음), 움직임 줄임이면 바로 끝 상태. 재기(.meas)는 전환 없이 끝 자리를 읽을 때만 */
-.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:.8s;--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
+.js[data-from="0"][data-s="1"] .p{--tl:var(--tl0,calc(var(--d) * .2));--td:var(--td0,.8s);--te:var(--swing)}  /* 처음과 끝이 완만한 곡선(가만히 있던 더미가 한 번에 튀어 나가지 않게) */
 .js.meas .p{transition:none !important}
 .js.step[data-from="0"][data-n="1"] .s1.on .tx{transition:opacity .5s var(--ease) var(--tx1,1.2s),translate .7s var(--ease) calc(var(--tx1,1.2s) - .05s)}
+/* 좁은 화면 1 → 2(12/2 fix-about2, "'내 기준으로' 글과 조각이 겹침"): 장면 1 조각이 화면 위쪽(= 장면 2 글 자리)에서 출발해 0.8초쯤에야 글 자리를 비운다 → 장면 2 글은 그 뒤에 올라온다.
+   나가는 글은 빨리(0.14초) 지워 지나가는 조각과 겹치지 않게, 2 → 1 되감기는 장면 2 글을 바로 지우고, 돌아오는 조각이 지나간 뒤(0.66초) 장면 1 글 */
+@media (max-width:899px){
+  .js.step[data-from="1"][data-n="2"][data-dir] .s2.on .tx{transition:opacity .5s var(--ease) .88s,translate .7s var(--ease) .84s}
+  .js.step[data-from="2"][data-n="1"][data-dir] .s1.on .tx{transition:opacity .5s var(--ease) .66s,translate .7s var(--ease) .62s}
+  .js.step[data-from="2"][data-n="1"] .s2 .tx,.js.step[data-from="1"][data-n="2"] .s1 .tx{transition:opacity .03s,translate .5s var(--ease)}
+}
+.js.step .sc:not(.on) .tx{transition:opacity .14s,translate .5s var(--ease)}
 /* 고른 톱니(2026-12-02 비교 1~6 중 1): 네모난 이 8개 + 가운데 구멍, 점 지름의 1.6배, 위아래가 반대로, 한 바퀴 20초.
    두 톱니는 떨어져 있다(점 사이가 지름의 2.8배라 맞물리려면 3배 넘게 키워야 해 글자 사이가 벌어짐) */
 .gw{display:block;position:absolute;inset:0}
@@ -604,3 +618,24 @@ html:not(.js) .stage{top:100vh;top:100lvh}
 @media (min-width:900px){
   .js .s1 .tx{top:var(--hd);bottom:84px;display:flex;flex-direction:column;justify-content:center;padding-top:12svh}
 }
+
+/* ═════ 넓은 화면 장면 1 = 장면 2~4와 같은 배치(2026-12-02 fix-about2, "PC도 왼쪽 가운데 문구 / 오른쪽 그림으로 통일") ═════
+   글: 장면 2~4와 같은 왼쪽 열·같은 세로 가운데(1 → 2에서 글 자리가 그대로). 조각: 오른쪽 열(조각 가운데가 내용 폭 51~93%, 가운데 약 72% — 빛의 띠·다발·폰 자리)에 22개(열 안 자리 --CX·--CY, 빌드가 뽑음)
+   세로로는 머리 아래 ~ 조작 줄 위 영역의 가운데 80%에 퍼진다. 자리 식은 --PX·--PY 하나로 두고 머무는 자리·1 → 2 경로 출발점(--p1x·--p1y)이 같이 쓴다 */
+@media (min-width:900px){
+  .js .s1 .tx{padding-top:0;width:calc(40 * var(--v))}
+  .p.wd{display:none}   /* 넓은 화면 전용 조각은 오른쪽 열에 다 들어가지 않아 뺀다(22개) */
+  .p{--PC:calc(var(--o) + (51 + var(--CX) * .42) * var(--v));--PX:calc(var(--PC) - var(--w) * var(--m) / 2);--PY:calc(72px + (100svh - 124px) * (.1 + var(--CY) * .008) - var(--h) * var(--m) / 2);
+    translate:var(--PX) var(--PY)}
+  .p.k{--PX:calc(var(--PC) - var(--w0) * .75);--PY:calc(72px + (100svh - 124px) * (.1 + var(--CY) * .008) - 21px);--p1x:calc(var(--PX) + var(--w0) * .75 - 32px);--p1y:calc(var(--PY) + var(--h0) * .75 - 21px)}
+  .p.o{--p1x:var(--PX);--p1y:var(--PY)}
+}
+
+/* 진행 표시(12/2 사용자 결정 e): 점 없이 시작 화면의 쌓인 꺾쇠(흘러내림)를 장면 1~4에도 같은 자리에 — 누르면 다음 장면. 장면 1~4에서는 더 옅고 느리게(시선을 붙잡지 않게).
+   꺾쇠 단추가 옛 점 줄보다 키가 커 무대 아래 한계(--sb)를 그만큼 올린다(장면 4 폰 자리는 landing.js ctlTop) */
+:root{--sb:calc(var(--ct) - 28px)}
+@media (min-width:900px){:root{--sb:calc(var(--ct) - 32px)}}
+.js:not([data-n="0"]) .nx{opacity:.6}
+@media (prefers-reduced-motion:no-preference){.js:not([data-n="0"]) .chv i{animation-duration:2.8s}}
+/* 넓은 화면 장면 1 제목 상한(12/2, 두 줄 길이를 맞춘 제목 "흩어진 소식을"이 900~1100 폭에서 조각 열과 24px 안으로 붙음): 7.1vw(1280에서 3% 작아짐, 1440 이상은 그대로) */
+@media (min-width:900px){.s1 .big{font-size:min(calc(var(--T) * 1.15),7.1vw)}}

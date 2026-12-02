@@ -5,10 +5,10 @@
 import hashlib
 import random
 
-LOCK_DATE = False  # 잠금 화면 날짜(2026-12-02): False = 요일만("월요일"), True = "11월 30일 월요일"처럼 날짜까지(되돌리기 한 줄)
+LOCK_DATE = True  # 잠금 화면 날짜(2026-12-02 사용자: 날짜까지가 낫다): True = "11월 30일 월요일", False = 요일만
 LOCK_TIME = "8:00"  # 장면 4 잠금 화면 시각 = 알림이 오는 대략의 시각(주간 발행 월요일 07시 시작). 12/7 실측 뒤 메인이 조정할 수 있다
 DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(build.DEFAULT_DESC와 같은 글)
-LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·바로 목록이 모두 이 주소
+LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·머리의 "홈으로"가 모두 이 주소
 
 
 def f1(v):
@@ -33,6 +33,8 @@ def _bits(R):
     통과 순서 = 줄 서는 순서(왼쪽부터). 수는 그림의 밀도일 뿐 화면에 숫자로 나오지 않는다(개수 표현 없음)."""
     mob = _place(R, 22, {"x": (-6, 84), "y": (8.5, 56), "dx": 15, "dy": 6.2})
     wide = _place(R, 30, {"x": (-3, 95), "y": (11, 90), "dx": 9, "dy": 10, "ex": lambda x, y: (x < 60 and y > 30) or (x > 78 and y > 80)})
+    # 넓은 화면 장면 1 = 오른쪽 열 안의 자리(열 안 0~100, 12/2 fix-about2). 씨앗을 따로 둬 위의 자리·크기 뽑기 순서는 그대로
+    col = _place(random.Random(20261202), 22, {"x": (0, 100), "y": (0, 100), "dx": 17, "dy": 14})
     bits = []
     for i in range(30):
         z = R.choices([1, 2, 3], [3, 4, 3])[0]
@@ -41,9 +43,10 @@ def _bits(R):
         v = R.random() < .2
         x, y = mob[i] if i < len(mob) else (R.uniform(0, 80), R.uniform(10, 50))
         X, Y = wide[i]
+        CX, CY = col[i] if i < len(col) else (50, 50)
         fx = (x - 40) * R.uniform(1.4, 2.2)
         fy = (y - 30) * R.uniform(2.0, 3.0) - 10
-        bits.append(dict(i=i, z=z, w=w, h=h, v=v, x=x, y=y, X=X, Y=Y, wd=i >= len(mob), r=R.uniform(-24, 24),
+        bits.append(dict(i=i, z=z, w=w, h=h, v=v, x=x, y=y, X=X, Y=Y, CX=CX, CY=CY, wd=i >= len(mob), r=R.uniform(-24, 24),
                          fx=fx, fy=fy, d=R.uniform(0, .55), t=R.uniform(5.5, 9.5), d2=R.uniform(0, 8),
                          dx=R.uniform(-9, 9), dy=R.uniform(-12, 6), dr=R.uniform(-5, 5)))
     narrow = [b for b in bits if not b["wd"]]
@@ -52,7 +55,7 @@ def _bits(R):
         b["k"] = k
     for q, b in enumerate(sorted(narrow, key=lambda b: b["x"])):
         b["q"] = q
-    for q, b in enumerate(sorted(bits, key=lambda b: b["X"])):
+    for q, b in enumerate(sorted(bits, key=lambda b: (b["wd"], b["CX"]))):  # 넓은 화면 줄 서는 순서 = 열 안 왼쪽부터(넓은 화면 전용 조각은 장면 1에 안 나옴)
         b["Q"] = q
     for j, b in enumerate(b for b in bits if "k" not in b):  # 걸러지는 것: 옆에 얹히거나(셋 중 둘) 밖으로 떨어져 사라진다
         left = j % 2 == 0
@@ -69,10 +72,10 @@ def _bits(R):
 def _bit_html(R, b):
     k = "k" in b
     cls = ["p", f'z{b["z"]}'] + (["v"] if b["v"] else []) + (["wd"] if b["wd"] else []) + (["k"] if k else ["o"])
-    st = (f'--x:{f1(b["x"])};--y:{f1(b["y"])};--X:{f1(b["X"])};--Y:{f1(b["Y"])};' + ("" if k else f'--w:{b["w"]:.0f}px;--h:{b["h"]:.0f}px;')
+    st = (f'--x:{f1(b["x"])};--y:{f1(b["y"])};--X:{f1(b["X"])};--Y:{f1(b["Y"])};--CX:{f1(b["CX"])};--CY:{f1(b["CY"])};' + ("" if k else f'--w:{b["w"]:.0f}px;--h:{b["h"]:.0f}px;')
           + f'--r:{b["r"]:.0f}deg;--fx:{b["fx"]:.0f}vw;--fy:{b["fy"]:.0f}vh;--d:{b["d"]:.2f}s;--t:{b["t"]:.1f}s;--d2:-{b["d2"]:.1f}s;'
           f'--dx:{b["dx"]:.0f}px;--dy:{b["dy"]:.0f}px;--dr:{b["dr"]:.0f}deg'
-          f';--q:{b.get("q", 0)};--Q:{b["Q"]};--sd:{-1 if b["x"] < 40 else 1};--SD:{-1 if b["X"] < 72 else 1}')
+          f';--q:{b.get("q", 0)};--Q:{b["Q"]};--sd:{-1 if b["x"] < 40 else 1};--SD:{-1 if b["CX"] < 50 else 1}')
     if k:  # 통과하는 종이는 장면 내내 64x42 한 상자, 크기는 비율을 지키는 scale로만
         st += (f';--w0:{b["w"]:.0f}px;--h0:{b["h"]:.0f}px;--w:64px;--h:42px;--s1n:{b["w"] / 64:.3f};--s1w:{b["w"] * 1.5 / 64:.3f}'
                f';--col:{b["k"] % 2};--row:{b["k"] // 2};--i:{b["k"]};--j:{R.uniform(-7, 7):.0f}px;--rj:{R.uniform(-4, 4):.0f}deg')
@@ -95,11 +98,11 @@ def stage_html():
             f'<div class="fx"><i class="beam2"></i></div><div class="flow">{flow}</div>\n<i class="rail"></i><i class="ph"></i>\n</div>\n')
 
 
-SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 문구는 확정 시안 그대로(개수 표현 없음)
-    ("흩어진<br>기술 소식을,", "<em>내 기준</em>으로 추려, 월요일 아침<br> 한 묶음으로 가져다 놓습니다.", "어떻게 오나"),
-    ("내 기준으로<br>추리고", "넣을 말·뺄 말은 내가 정하고,<br> 언제든 바꿉니다.", "다음"),
-    ("한 다발로 묶어<br>밤새 실어 오고", "같은 이야기는 한 장으로 묶고,<br> 출처를 달아 싣습니다.", "다음"),
-    ("월요일 아침,<br>알림 하나로", "묶음이 도착하면<br> 휴대폰 알림으로 알려 드립니다.", "다음"),
+SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 2026-12-02 사용자 확정 문구(d안, 개수 표현 없음)
+    ("흩어진 소식을<br>매일 모으고", "공식 블로그와 커뮤니티,<br> YouTube, GitHub에서.", "다음"),
+    ("내 취향대로<br>골라 담고", "주제도, 순서도<br> 전부 내 마음대로.", "다음"),
+    ("관련된 것끼리<br>하나로 엮어", "여러 곳의 글을 한 편으로,<br> 출처는 문장마다.", "다음"),
+    ("매주 한 번<br>문 앞에 둡니다", "준비되면<br> 알림으로 알려 드립니다.", "다음"),
 ]
 
 
@@ -180,18 +183,18 @@ def body_html(date="12월 7일 월요일"):
                  f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1">{h}</h2>\n<p class="sub">{sub}</p></div>\n'
                  f'<a class="cue" href="#s{i + 1}">{cue}</a></div></section>\n')
     secs += ('<section class="sc s5" id="s5" aria-labelledby="h5"><div class="in">\n'
-             f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">열면 바로<br>이번 주 목록</h2>\n<a class="go" href="{LIST}">이번 주 목록 보기</a></div></div></section>\n')
+             f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">이번 주<br>브리핑</h2>\n<a class="go" href="{LIST}">홈으로</a></div></div></section>\n')
     return (f'<header class="hd"><a class="wm" href="#s0" aria-label="trends:IT 소개 처음으로">{WM}</a>'
-            f'<a class="skip" href="{LIST}">바로 목록</a></header>\n<div class="sky" aria-hidden="true"><i class="glow"></i></div>\n'
+            f'<a class="skip" href="{LIST}">홈으로</a></header>\n<div class="sky" aria-hidden="true"><i class="glow"></i></div>\n'
             + stage_html()
             + f'<div class="lg" aria-hidden="true">{big_logo()}</div>\n'
             + '<div class="screen" aria-hidden="true"><div class="scr-in"><iframe tabindex="-1" loading="eager"></iframe></div><i class="frm"></i>\n'
             f'<div class="lock"><p class="lk-d">{date}</p><p class="lk-t">{LOCK_TIME}</p><div class="nt"><span class="nt-i"><b>t:</b><i class="dot"></i></span>'
             '<span class="nt-t"><b>trends:IT</b><span>이번 주 브리핑이 도착했습니다</span></span></div></div></div>\n'
             f'<main class="doc">\n{secs}</main>\n'
-            '<nav class="ctl" aria-label="소개 장면"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+            '<nav class="ctl" aria-label="소개 장면">'
             '<button class="nx" type="button"><span class="vh">다음 장면</span><span class="chv" aria-hidden="true"><i></i><i></i><i></i></span></button></nav>\n'
-            f'<a class="go5" href="{LIST}">한 번 더 올리면 이 목록으로 들어갑니다</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
+            f'<a class="go5" href="{LIST}">지금 바로 열어 보세요</a>\n<p class="vh" id="live" aria-live="polite"></p>\n')
 
 
 def render(B):

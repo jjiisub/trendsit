@@ -52,14 +52,20 @@ ITEMS = [
     ("R17b", "도착한 출처가 칠한 채 그대로(움직임 뺌)", [("trendsit.css", "animation:src-hl 1.8s var(--ease-p)", "animation:none")], "srcflash", ("P-6",), []),
     ("R18", "'한눈에' 줄이 핵심 수치에 안 붙음(모의 회귀: glance 줄 버림)", [("build_figs.py", "    return out[:5]", "    return tile_order(t)")], "static", ("A9 '한눈에'",), []),
     ("R19", "단추가 판보다 둥긂(모의 회귀: 단추 알약)", [("../trendsit/admin/ui/admin.css", "padding:0 18px;border:0;border-radius:var(--r-1);cursor:pointer;", "padding:0 18px;border:0;border-radius:999px;cursor:pointer;")], "static", ("A9 반경",), []),
-    ("R20", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 비율 대신 고정)", [("landing.css", "scale:var(--lgs,.25);opacity:0", "scale:.25;opacity:0")], "aboutmotion", ("A-3",), []),
+    ("R20", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 글꼴 크기 대신 고정)", [("landing.css", "font-size:var(--wmF,19px);opacity:0", "font-size:15px;opacity:0")], "aboutmotion", ("A-3",), []),
     ("R21", "진행 점이 밤길 모서리에 걸침(넓은 화면, 길 아래 끝을 옛 8svh로)", [("landing.css", "top:14svh;bottom:calc(100svh - var(--sb))}", "top:14svh;bottom:8svh}")], "aboutctl", ("A-4",), []),
-    ("R23", "시작 화면 → 장면 1에서 흩어지는 조각이 움직이는 로고를 덮음(출발 지연 고르기를 뺌)", [("landing.js", "let dl = d0; while (dl < 1200 && hit(dl)) dl += 20;", "let dl = d0;")], "aboutmotion", ("A-3",), []),
+    ("R23", "시작 화면 → 장면 1에서 흩어지는 조각이 움직이는 로고를 덮음(출발 지연 고르기를 뺌)", [("landing.js", "let dl = d0[i]; while (dl < 1200 && hit(a[i], z[i], dl, td, T)) dl += 20; return dl;", "return d0[i];")], "aboutmotion", ("A-3",), []),
     ("R24", "장면 2 → 3에서 더미가 전환 없이 다발 자리로 순간 이동(넘기기 안에서 방향을 먼저 바꾸고 스타일을 읽음)", [("landing.js", "    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;\n    if (!back", "    if (!back"), ("landing.js", "    // 시작 화면의 톱니: 떠날 때", "    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;\n    // 시작 화면의 톱니: 떠날 때")], "aboutmotion", ("A-3",), []),
     ("R25", "PC 짧은 글: 올라오는 층에서만 종이가 화면 아래까지 늘었다 줄어듦(층 안 최소 높이 되살림)", [("trendsit.css", ".sh-in,.ov.fly .sh-in{min-height:0;", ".sh-in{min-height:0;")], "paper", ("P-2",), []),
     ("R26", "폰 맨 위 고무줄 자리에 밝은 띠(앉은 동안 배경을 위 틈만)", [("paper.js", 'const OS = "30lvh";', 'const OS = "0px";')], "paper", ("P-1",), []),
     ("R27", "관리 링크가 일반 브라우저에도 보임(기본 숨김 뺌)", [("trendsit.css", ".to-adm{display:none}\n", "")], "paper", ("P-2",), []),
-    ("R22", "장면 1~4에도 아래 화살표가 계속 보임(숨김 규칙 뺌)", [("landing.css", '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:none}', "")], "about", ("A-1", "A-2"), []),
+    ("R32", "시작 화면 → 장면 1: 로고가 마지막 조각보다 늦게 도착(조각 길이를 로고에 맞추지 않음)", [("landing.js", "const td = Math.min(1300, Math.max(700, T - Math.max(...D)));", "const td = 800;")], "aboutmotion", ("A-3",), []),
+    ("R33", "시작 화면 로고가 워드마크와 0.8px 어긋난 자리에 도착해 바꿔 낄 때 덜컥(모의 회귀)", [("landing.js", "lgdx: wq.left + wq.width / 2 - lg.offsetWidth / 2,", "lgdx: wq.left + wq.width / 2 - lg.offsetWidth / 2 + .8,")], "aboutmotion", ("A-3",), []),
+    ("R35", "아주 넓은 화면에서 글은 왼쪽 끝·그림은 오른쪽으로 벌어짐(가운데 1600 상한을 뺌)", [("landing.css", ":root{--v:min(1vw,16px);--o:max(0px,calc(50vw - 800px))}", ":root{--v:1vw;--o:0px}")], "aboutmotion", ("A-3",), []),
+    ("R36", "좁은 화면 1 → 2에서 올라오는 장면 2 글('내 기준으로')이 아직 위쪽에 있는 조각과 겹침(글을 조각이 비운 뒤로 미룸을 뺌)", [("landing.css", ".s2.on .tx{transition:opacity .5s var(--ease) .88s,translate .7s var(--ease) .84s}", ".s2.on .tx{transition:opacity .5s var(--ease) .34s,translate .7s var(--ease) .3s}")], "aboutmotion", ("A-3",), []),
+    ("R37", "넓은 화면 장면 1 조각이 글 열로 들어옴(오른쪽 열 자리 식을 왼쪽으로)", [("landing.css", "--PC:calc(var(--o) + (51 + var(--CX) * .42) * var(--v))", "--PC:calc(var(--o) + (11 + var(--CX) * .42) * var(--v))")], "aboutmotion", ("A-3",), []),
+    ("R22", "장면 1~4에 꺾쇠(다음 장면)가 안 보임(12/2 e 이전 규칙: 시작 화면에만)", [("landing.css", '.js[data-n="5"] .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}', '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}')], "about", ("A-1", "A-2"), []),
+    ("R38", "장면 1~4 꺾쇠가 밤길·폰 아래 끝에 붙음(무대 아래 한계를 옛 점 줄 기준으로)", [("landing.css", ":root{--sb:calc(var(--ct) - 28px)}", ":root{--sb:calc(var(--ct) - 16px)}"), ("landing.js", "const ctlTop = () => $('.ctl').offsetTop - 16;", "const ctlTop = () => $('.ctl').offsetTop;")], "aboutctl", ("A-4",), []),
 ]
 
 

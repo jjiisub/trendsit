@@ -64,19 +64,19 @@ def test_about_copy_principles(site):
     assert not re.sub(r"<[^>]+>", "", stage).strip()  # 그림 안 글자 없음
     text = re.sub(r"<script>.*?</script>|<[^>]+>", " ", about.split("<body>")[1], flags=re.S)
     assert not re.search(r"열\s*장|열\s*개|\d+\s*(?:개|장|건)", text)  # 개수 표현 없음(조작 줄의 장면 번호 n/4만)
-    for s in ("흩어진", "내 기준으로", "한 다발로 묶어", "월요일 아침,", "이번 주 브리핑이 도착했습니다", "한 번 더 올리면 이 목록으로 들어갑니다"):
+    for s in ("흩어진 소식을<br>매일 모으고", "내 취향대로<br>골라 담고", "관련된 것끼리<br>하나로 엮어", "매주 한 번<br>문 앞에 둡니다", "이번 주<br>브리핑", "이번 주 브리핑이 도착했습니다", "지금 바로 열어 보세요", ">홈으로</a>"):
         assert s in about
-    # 목록으로 가는 길(바로 목록·장면 5·끝 안내)은 모두 기본 주소, 액자 iframe은 스크립트가 채운다
+    # 목록으로 가는 길(머리 "홈으로"·장면 5·끝 안내)은 모두 기본 주소, 액자 iframe은 스크립트가 채운다
     assert set(re.findall(r'<a [^>]*href="([^"#][^"]*)"', about)) == {"/"} and re.search(r"<iframe(?![^>]*src=)", about)
 
 
 def test_about_one_next_arrow(site):
-    """조작(12/2 fix-about) = 진행 점 넷(글자 없음) + 다음 장면 단추 하나(이름은 숨은 글자, 그림은 꺾쇠 셋 — 시작 화면에서만 보이는 스크롤 안내).
+    """조작(12/2 사용자 결정 e) = 다음 장면 단추 하나(이름은 숨은 글자, 그림은 꺾쇠 셋 — 시작 화면과 장면 1~4에 보이는 흘러내림), 진행 점 없음.
     이전 단추·장면 이름 글자 없음(이전은 위로 밀기·↑·워드마크)."""
     about = read(site, "about/index.html")
     nav = re.search(r'<nav class="ctl".*?</nav>', about, re.S)[0]
     assert re.findall(r"<button[^>]*>(.*?)</button>", about, re.S) == ['<span class="vh">다음 장면</span><span class="chv" aria-hidden="true"><i></i><i></i><i></i></span>']
-    assert nav.count("<i></i>") == 7 and not re.sub(r"<[^>]+>|다음 장면", "", nav).strip()
+    assert nav.count("<i></i>") == 3 and "dots" not in nav and not re.sub(r"<[^>]+>|다음 장면", "", nav).strip()
     assert "이전 장면" not in about and 'class="pv"' not in about
 
 
@@ -85,9 +85,36 @@ def test_about_glyphs_in_core_font():
 
     core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
     words = "".join(h + s + c for h, s, c in bl.SCENES)
-    words += "열면 바로 이번 주 목록 보기 바로 목록 월요일 아침 이번 주 브리핑이 도착했습니다 한 번 더 올리면 이 목록으로 들어갑니다 소개"
-    words += bl.lock_date(None) + "12월 7일 월요일" + bl.LOCK_TIME  # 잠금 화면 날짜·시각(숫자·콜론은 라틴 범위로 core에 있음)
+    words += "이번 주 브리핑 홈으로 지금 바로 열어 보세요 이번 주 브리핑이 도착했습니다 소개"
+    words += bl.lock_date(None) + "12월 7일 월화수목금토일요일" + bl.LOCK_TIME  # 잠금 화면 날짜·요일·시각(숫자·콜론은 라틴 범위로 core에 있음)
     assert {c for c in words if "가" <= c <= "힣"} <= core
+
+
+def test_lock_date_has_month_day():
+    """잠금 화면은 날짜까지("11월 30일 월요일", 12/2 사용자 — 요일만은 되돌림)"""
+    import types
+
+    import build_landing as bl  # noqa: PLC0415
+
+    b = types.SimpleNamespace(C=types.SimpleNamespace(d={"weeks": [{"published_at": "2026-11-30T08:00:00+09:00"}]}))
+    assert bl.LOCK_DATE is True
+    assert bl.lock_date(b) == "11월 30일 월요일"
+
+
+def test_next_arrows_point_down():
+    """다음으로 가는 표시는 모두 아래 꺾쇠(12/2 fix-about2): 시작 화면 스크롤 안내·장면 5 안내·진행 표시가 같은 방향"""
+    css = (SRC / "landing.css").read_text(encoding="utf-8")
+    go5 = re.search(r"\.go5::before\{[^}]*\}", css).group(0)
+    assert "border-right" in go5 and "border-bottom" in go5 and "border-top" not in go5
+    assert "border-right" in re.search(r"\.chv i\{[^}]*\}", css).group(0)
+
+
+def test_logo_motion_has_no_percent_translate():
+    """사파리는 움직이는 translate의 %를 처음 크기로 한 번만 계산한다 — 글꼴이 줄어드는 로고의 이동은 px만(12/2 fix-about2, R34)"""
+    css = (SRC / "landing.css").read_text(encoding="utf-8")
+    for m in re.finditer(r"\.lg\{[^}]*\}", css):
+        t = re.search(r"translate:([^;}]*)", m.group(0))
+        assert not t or "%" not in t.group(1), m.group(0)[:120]
 
 
 sys.path.insert(0, str(SRC))

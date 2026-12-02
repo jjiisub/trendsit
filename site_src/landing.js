@@ -16,23 +16,28 @@
   // 폰 화면 자리(4)와 미리 보기 틀 자리(5). 폰 화면은 실제 아이폰 비율(폭:높이 = 9:19.5, 모서리 = 폭의 14%, 2026-12-02 fix-about).
   // 좁으면 글 아래 ~ 조작 줄 위 사이 가운데(높이가 모자라면 폭을 줄여 비율을 지킨다), 넓으면 오른쪽에 세로 폰
   const PR = 9 / 19.5;
+  // 조작 줄 윗변: 장면 1~4에도 보이는 꺾쇠 단추가 옛 점 줄보다 16px 높아 그 윗변(12/2)
+  const ctlTop = () => $('.ctl').offsetTop - 16;
   function fit() {
     const W = innerWidth, H = secs[0].firstElementChild.offsetHeight, tx = $('#s4 .tx'), wide = W >= 900;
     let x, y, w, h;
-    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = W * .72 - w / 2; y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
-    else { const top = tx.offsetTop + tx.offsetHeight + 24, av = $('.ctl').offsetTop - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
+    if (wide) { const av = H - 72 - 100; h = Math.min(H * .74, av); w = h * PR; x = Math.max(0, W / 2 - 800) + Math.min(W, 1600) * .72 - w / 2;   // 가운데 1600px 안의 72%(CSS --o·--v와 같은 식)
+      y = 72 + (av - h) / 2 + 6; }   // 머리와 조작 줄 사이 가운데
+    else { const top = tx.offsetTop + tx.offsetHeight + 24, av = ctlTop() - 24 - top; w = Math.min(av * PR, W * .62); h = w / PR; x = (W - w) / 2; y = top + (av - h) / 2; }
     const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .14, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
     Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
     // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
-    if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = $('.ctl').offsetTop;
+    if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = ctlTop();
       v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 152); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
     else { R.style.removeProperty('--L'); R.style.removeProperty('--oy'); }
     // 큰 로고 → 머리 워드마크: 큰 로고의 놓인 자리(변형 전)에서 워드마크 자리·비율까지
     const wm = $('.wm'), lg = $('.lg'), lc = getComputedStyle(lg), wc = getComputedStyle(wm);
-    if (lc.display !== 'none') { const ly = parseFloat(lc.top); Object.assign(v, { lgdx: wm.offsetLeft + wm.offsetWidth / 2 - W / 2, lgdy: wm.offsetTop + wm.offsetHeight / 2 - ly });
-      R.style.setProperty('--lgs', (parseFloat(wc.fontSize) / parseFloat(lc.fontSize)).toFixed(4)); }
+    // 로고는 글꼴 크기를 워드마크 크기(--wmF)까지 줄인다(12/2 fix-about2). 자리는 워드마크 글자 상자의 가운데(소수점까지)
+    if (lc.display !== 'none') { const ly = parseFloat(lc.top), wq = wm.getBoundingClientRect();
+      Object.assign(v, { lgdx: wq.left + wq.width / 2 - lg.offsetWidth / 2, lgdy: wq.top + wq.height / 2 - ly });   // 로고 줄은 화면 폭 전체(left 0·right 0)라 가운데 = 폭/2
+      R.style.setProperty('--wmF', wc.fontSize); }
     for (const k in v) R.style.setProperty('--' + k, v[k].toFixed(1) + 'px');
     R.style.setProperty('--ss', s.toFixed(4)); R.style.setProperty('--fs', ((W - 2 * m) / W).toFixed(4));
   }
@@ -45,20 +50,23 @@
     const P = [...document.querySelectorAll('.bits .p')].filter((e) => e.offsetWidth), box = (q) => [q.left, q.top, q.right, q.bottom];
     const a = P.map((e) => box(e.getBoundingClientRect()));
     R.classList.add('meas'); R.dataset.s = 1; const z = P.map((e) => box(e.getBoundingClientRect())); R.dataset.s = 0; void R.offsetHeight; R.classList.remove('meas');
-    const cs = getComputedStyle(R), ms = (v) => parseFloat(v) * (/ms/.test(v) ? 1 : 1000), T = ms(cs.getPropertyValue('--lgT')), LE = bez(cs.getPropertyValue('--arr')), PE = bez(cs.getPropertyValue('--swing'));
+    const cs = getComputedStyle(R), LE = bez(cs.getPropertyValue('--arr')), PE = bez(cs.getPropertyValue('--swing'));
     const L = [...document.querySelectorAll('.lg span:not(.gw), .lg b, .lg .gr')].map((e) => box(e.getBoundingClientRect())).reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])]);
-    const dx = parseFloat(R.style.getPropertyValue('--lgdx')) || 0, dy = parseFloat(R.style.getPropertyValue('--lgdy')) || 0, k = parseFloat(R.style.getPropertyValue('--lgs')) || .25;
-    const cx = (L[0] + L[2]) / 2, cy = (L[1] + L[3]) / 2, hw = (L[2] - L[0]) / 2 + 6, hh = (L[3] - L[1]) / 2 + 6, TD = 800, G = 12;   // 여유: 로고 6px, 조각 12px(안의 흔들림)
-    let last = 0;
-    P.forEach((e, i) => {
-      const d0 = parseFloat(getComputedStyle(e).getPropertyValue('--d')) * 200 || 0, A = a[i], Z = z[i];
-      const hit = (dl) => { for (let t = 0; t <= T; t += 20) { const p = LE(t / T), s = 1 + (k - 1) * p, x = cx + dx * p, y = cy + dy * p, q = PE((t - dl) / TD);
-        const l = A[0] + (Z[0] - A[0]) * q - G, tp = A[1] + (Z[1] - A[1]) * q - G, r = A[2] + (Z[2] - A[2]) * q + G, b = A[3] + (Z[3] - A[3]) * q + G;
-        if (l < x + hw * s && r > x - hw * s && tp < y + hh * s && b > y - hh * s) return true; } return false; };
-      let dl = d0; while (dl < 1200 && hit(dl)) dl += 20;
-      e.style.setProperty('--tl0', dl + 'ms'); last = Math.max(last, dl + TD);
-    });
-    R.style.setProperty('--tx1', Math.max(600, last - 300) + 'ms');
+    const dx = parseFloat(R.style.getPropertyValue('--lgdx')) || 0, dy = parseFloat(R.style.getPropertyValue('--lgdy')) || 0, k = parseFloat(getComputedStyle($('.wm')).fontSize) / parseFloat(getComputedStyle($('.lg')).fontSize);   // 장면 0에서 재므로 로고는 큰 크기
+    const cx = (L[0] + L[2]) / 2, cy = (L[1] + L[3]) / 2, hw = (L[2] - L[0]) / 2 + 6, hh = (L[3] - L[1]) / 2 + 6, G = 12;   // 여유: 로고 6px, 조각 12px(안의 흔들림)
+    // 로고 도착 = 마지막 조각이 자리 잡는 때(12/2 fix-about2, "로고 도착이 더 오래 걸려 어색"): 로고는 1.4초 그대로("로고가 너무 빠름"), 조각 쪽을 늦춰
+    // 조각 길이 TD를 (로고 길이 - 가장 늦은 출발)로 맞춘다(0.7~1.3초). 길이가 바뀌면 겹치지 않는 지연도 바뀌므로 몇 번 되풀이한다
+    const hit = (A, Z, dl, td, T) => { for (let t = 0; t <= T; t += 20) { const p = LE(t / T), s = 1 + (k - 1) * p, x = cx + dx * p, y = cy + dy * p, q = PE((t - dl) / td);
+      const l = A[0] + (Z[0] - A[0]) * q - G, tp = A[1] + (Z[1] - A[1]) * q - G, r = A[2] + (Z[2] - A[2]) * q + G, b = A[3] + (Z[3] - A[3]) * q + G;
+      if (l < x + hw * s && r > x - hw * s && tp < y + hh * s && b > y - hh * s) return true; } return false; };
+    const d0 = P.map((e) => parseFloat(getComputedStyle(e).getPropertyValue('--d')) * 200 || 0);
+    const plan = (T, td) => P.map((e, i) => { let dl = d0[i]; while (dl < 1200 && hit(a[i], z[i], dl, td, T)) dl += 20; return dl; });
+    let T = 1400, TD = 800, D = plan(T, TD);
+    for (let n = 0; n < 5; n++) { const td = Math.min(1300, Math.max(700, T - Math.max(...D))); if (td === TD) break; TD = td; D = plan(T, TD); }
+    T = Math.min(1400, Math.max(T, Math.max(...D) + TD));
+    P.forEach((e, i) => e.style.setProperty('--tl0', D[i] + 'ms'));
+    R.style.setProperty('--lgT', T + 'ms'); R.style.setProperty('--td0', TD + 'ms');
+    R.style.setProperty('--tx1', Math.max(600, T - 300) + 'ms');
   }   // 첫 그림 뒤에 잰다(배치 강제가 글꼴 기다림을 앞당기지 않게)
   function show(n, how) {
     if (n === cur || n < 0 || n > N) return;
