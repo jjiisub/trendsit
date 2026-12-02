@@ -3,7 +3,6 @@
 # 무대의 종이 조각은 시안과 같은 씨앗으로 만든다(같은 배치). 기본 주소 /는 지금처럼 최신 주차 목록이고, 소개는 /about/에만 있다.
 # CSS(landing.css)·스크립트(landing.js)는 이 쪽에만 실린다: 목록·상세의 전송량은 그대로.
 import hashlib
-import html
 import random
 
 LOCK_DATE = True  # 잠금 화면 날짜(2026-12-02 사용자: 날짜까지가 낫다): True = "11월 30일 월요일", False = 요일만
@@ -99,19 +98,12 @@ def stage_html():
             f'<div class="fx"><i class="beam2"></i></div><div class="flow">{flow}</div>\n<i class="rail"></i><i class="ph"></i>\n</div>\n')
 
 
-SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 2026-12-02 사용자 문구(개수 표현 없음)
-    ("매일<br>모으고", "공식 블로그와 커뮤니티,<br> YouTube, GitHub에서.", "다음"),
-    ("취향대로<br>고르고", "주제도, 순서도<br> 전부 내 마음대로.", "다음"),
-    ("하나로<br>엮어서", "출처를 남기고<br> 관련된 소식은 한데 모읍니다.", "다음"),
-    ("문 앞에<br>둡니다", "한 주에 한 번,<br> 알림과 함께.", "다음"),
+SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 2026-12-02 사용자 확정 문구(d안, 개수 표현 없음)
+    ("흩어진 소식을<br>매일 모으고", "공식 블로그와 커뮤니티,<br> YouTube, GitHub에서.", "다음"),
+    ("내 취향대로<br>골라 담고", "주제도, 순서도<br> 전부 내 마음대로.", "다음"),
+    ("관련된 것끼리<br>하나로 엮어", "여러 곳의 글을 한 편으로,<br> 출처는 문장마다.", "다음"),
+    ("매주 한 번<br>문 앞에 둡니다", "준비되면<br> 알림으로 알려 드립니다.", "다음"),
 ]
-TTL_B = ["매일 곳곳에서<br>모으고", "내 취향대로<br>고르고", "하나로<br>엮어서", "문 앞에<br>가져다 둡니다"]
-TTL_D = [  # 두 줄 길이를 맞춘 제목 + 제목과 겹치지 않게 고친 덧붙임(?ttl=d, 12/2)
-    ("흩어진 소식을<br>매일 모으고", "공식 블로그와 커뮤니티,<br> YouTube, GitHub에서."),
-    ("내 취향대로<br>골라 담고", "주제도, 순서도<br> 전부 내 마음대로."),
-    ("관련된 것끼리<br>하나로 엮어", "여러 곳의 글을 한 편으로,<br> 출처는 문장마다."),
-    ("매주 한 번<br>문 앞에 둡니다", "준비되면<br> 알림으로 알려 드립니다."),
-]  # 제목 길이 비교(?ttl=b, 12/2). 기본은 SCENES의 짧은 제목
 
 
 WM = '<span>trends</span><i>:</i><b>IT</b>'  # 워드마크 글자(머리·시작 화면의 큰 로고가 같은 글자)
@@ -188,7 +180,7 @@ def body_html(date="12월 7일 월요일"):
             '<a class="cue" href="#s1">다음</a></div></section>\n')
     for i, (h, sub, cue) in enumerate(SCENES, 1):
         secs += (f'<section class="sc s{i}" id="s{i}" aria-labelledby="h{i}"><div class="in">\n'
-                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1" data-b="{html.escape(TTL_B[i - 1])}" data-d="{html.escape(TTL_D[i - 1][0])}">{h}</h2>\n<p class="sub" data-d="{html.escape(TTL_D[i - 1][1])}">{sub}</p></div>\n'
+                 f'<div class="tx"><h2 class="big" id="h{i}" tabindex="-1">{h}</h2>\n<p class="sub">{sub}</p></div>\n'
                  f'<a class="cue" href="#s{i + 1}">{cue}</a></div></section>\n')
     secs += ('<section class="sc s5" id="s5" aria-labelledby="h5"><div class="in">\n'
              f'<div class="tx"><h2 class="big" id="h5" tabindex="-1">이번 주<br>브리핑</h2>\n<a class="go" href="{LIST}">홈으로</a></div></div></section>\n')

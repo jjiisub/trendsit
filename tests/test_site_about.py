@@ -64,7 +64,7 @@ def test_about_copy_principles(site):
     assert not re.sub(r"<[^>]+>", "", stage).strip()  # 그림 안 글자 없음
     text = re.sub(r"<script>.*?</script>|<[^>]+>", " ", about.split("<body>")[1], flags=re.S)
     assert not re.search(r"열\s*장|열\s*개|\d+\s*(?:개|장|건)", text)  # 개수 표현 없음(조작 줄의 장면 번호 n/4만)
-    for s in ("매일<br>모으고", "취향대로<br>고르고", "하나로<br>엮어서", "문 앞에<br>둡니다", "이번 주<br>브리핑", "이번 주 브리핑이 도착했습니다", "지금 바로 열어 보세요", ">홈으로</a>"):
+    for s in ("흩어진 소식을<br>매일 모으고", "내 취향대로<br>골라 담고", "관련된 것끼리<br>하나로 엮어", "매주 한 번<br>문 앞에 둡니다", "이번 주<br>브리핑", "이번 주 브리핑이 도착했습니다", "지금 바로 열어 보세요", ">홈으로</a>"):
         assert s in about
     # 목록으로 가는 길(머리 "홈으로"·장면 5·끝 안내)은 모두 기본 주소, 액자 iframe은 스크립트가 채운다
     assert set(re.findall(r'<a [^>]*href="([^"#][^"]*)"', about)) == {"/"} and re.search(r"<iframe(?![^>]*src=)", about)
@@ -85,10 +85,9 @@ def test_about_glyphs_in_core_font():
 
     core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
     words = "".join(h + s + c for h, s, c in bl.SCENES)
-    words += "".join(bl.TTL_B) + "".join(t + u for t, u in bl.TTL_D) + "이번 주 브리핑 홈으로 지금 바로 열어 보세요 이번 주 브리핑이 도착했습니다 소개"
-    words += bl.lock_date(None) + "12월 7일 월요일" + bl.LOCK_TIME  # 잠금 화면 날짜·시각(숫자·콜론은 라틴 범위로 core에 있음)
-    rest = {"둡", "읍"}  # 12/2 새 문구("둡니다"·"모읍니다")의 core 밖 글자 — rest 조각을 받는다. core에 넣을지는 메인 결정(넣으면 이 줄을 비운다)
-    assert {c for c in words if "가" <= c <= "힣"} - rest <= core
+    words += "이번 주 브리핑 홈으로 지금 바로 열어 보세요 이번 주 브리핑이 도착했습니다 소개"
+    words += bl.lock_date(None) + "12월 7일 월화수목금토일요일" + bl.LOCK_TIME  # 잠금 화면 날짜·요일·시각(숫자·콜론은 라틴 범위로 core에 있음)
+    assert {c for c in words if "가" <= c <= "힣"} <= core
 
 
 def test_lock_date_has_month_day():
