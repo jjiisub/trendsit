@@ -45,6 +45,7 @@ ITEMS = [
     ("R14", "소개 장면 2 세로 자리(PC, 모의 회귀: 고정 px)", [("landing.css", '[data-r="beam2"]{--L:calc(50svh - 6px);', '[data-r="beam2"]{--L:330px;')], "aboutmotion", ("A-3",), []),
     ("R15", "다발 → 알림 덜컹(모의 회귀: 다발이 알림으로 작아지는 전환을 즉시)", [("landing.css", "--td:.62s;--tl:calc(var(--i) * .028s);", "--td:0s;--tl:0s;")], "aboutmotion", ("A-3",), []),
     ("R16", "시작 화면 로고가 머리 워드마크 자리와 다른 크기로 도착(모의 회귀: 잰 비율 대신 고정)", [("landing.css", "scale:var(--lgs,.25);opacity:0", "scale:.25;opacity:0")], "aboutmotion", ("A-3",), []),
+    ("R17", "진행 점이 밤길 모서리에 걸침(넓은 화면, 길 아래 끝을 옛 8svh로)", [("landing.css", "top:14svh;bottom:calc(100svh - var(--sb))}", "top:14svh;bottom:8svh}")], "aboutctl", ("A-4",), []),
 ]
 
 
@@ -66,6 +67,8 @@ def judge(out, only, data):
         b = out["behavior"]
         collect("A10 Chromium 탭", b["tabScroll"]["keep"]["y"] == 60 and b["tabScroll"]["keep"]["grew"] == 0, str(b["tabScroll"]["keep"]))
         check._check_mobile_tab_scroll(out["tabScrollMobile"])
+    if only == "aboutctl":
+        cp.judge_about_ctl(cp_check, out["about"].get("ctl"))
     if only == "aboutmotion":
         mo = out["about"]["motion"]
         bad = [f"{k}: {m}" for k, r in mo.items() for m in r["bad"]]

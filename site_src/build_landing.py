@@ -5,6 +5,7 @@
 import hashlib
 import random
 
+LOCK_TIME = "8:00"  # 장면 4 잠금 화면 시각 = 알림이 오는 대략의 시각(주간 발행 월요일 07시 시작). 12/7 실측 뒤 메인이 조정할 수 있다
 DESC = "흩어진 기술 소식을 내 기준으로 추린 월요일 아침 한 묶음"  # 서비스 한 줄(build.DEFAULT_DESC와 같은 글)
 LIST = "/"  # 이어질 목록 = 최신 주차 목록(기본 주소). 액자 안·끝 장면·바로 목록이 모두 이 주소
 
@@ -103,8 +104,56 @@ SCENES = [  # (제목, 덧붙임 글, 다음 장면 단서). 문구는 확정 �
 
 WM = '<span>trends</span><i>:</i><b>IT</b>'  # 워드마크 글자(머리·시작 화면의 큰 로고가 같은 글자)
 
+# 시작 화면 큰 로고의 ":" = 톱니 둘(2026-12-02). 톱니는 viewBox 100 안에서 바깥 반지름 50, 몸통(이뿌리) 원 반지름 RC.
+# 넘기면 이가 몸통 속으로 들어가고 몸통이 ":" 글자의 점 크기로 줄어 그대로 점이 된다(landing.css v6)
+RC = 34
 
-def body_html():
+
+def _gear_path(n, shape):
+    """톱니 바깥선(닫힌 다각형). shape: sq 네모난 이(사다리꼴) / rd 둥근 이 / wv 얕은 물결"""
+    import math
+    if shape == "sq":  # 이 하나에 꼭짓점 넷: 이뿌리 → 이끝 → 이끝 → 이뿌리
+        fr = [(.23, RC), (.31, 50), (.69, 50), (.77, RC)]
+    elif shape == "rd":
+        fr = [(k / 12, RC + (50 - RC) * max(0.0, math.cos(2 * math.pi * (k / 12 - .5))) ** .7) for k in range(12)]
+    else:
+        fr = [(k / 8, 46 + 4 * math.cos(2 * math.pi * k / 8)) for k in range(8)]
+    pts = []
+    for t in range(n):
+        for f, r in fr:
+            a = 2 * math.pi * (t + f) / n
+            pts.append(f"{50 + r * math.sin(a):.1f} {50 - r * math.cos(a):.1f}")
+    return "M" + "L".join(pts) + "Z"
+
+
+def gear_svg(k, n, shape, hole):
+    """톱니 하나: 이(.gt) + 몸통 원(.gc) + 가운데 구멍(.gh, 무대 바탕색). 바깥선은 한 번만 쓰고 둘째는 use로. 글자 없음"""
+    h = '<circle class="gh" cx="50" cy="50" r="11"/>' if hole else ""
+    body = f'<circle class="gc" cx="50" cy="50" r="{RC if shape != "wv" else 44}"/>{h}'
+    return (f'<svg class="gr" viewBox="0 0 100 100"><path class="gt" id="gp{k}" d="{_gear_path(n, shape)}"/>{body}</svg>'
+            f'<svg class="gr" viewBox="0 0 100 100"><use class="gt" href="#gp{k}"/>{body}</svg>')
+
+
+GEAR = (8, "sq", True)  # 이 수, 모양, 구멍(2026-12-02 비교에서 고름. 크기·속도·방향은 landing.css)
+
+
+def big_logo():
+    g = f'<span class="gw">{gear_svg(1, *GEAR)}</span>'
+    return f'<span>trends</span><i>:{g}</i><b>IT</b>'
+
+
+def lock_date(B):
+    """잠금 화면 날짜 한 줄: 가장 최근 발행 주의 월요일(액자 안 목록과 같은 주). 발행 시각이 없으면 빌드 날 기준 다음 월요일"""
+    import datetime as dt
+    w = (getattr(B, "C", None) and B.C.d["weeks"] or [{}])[0]
+    try:
+        d = dt.date.fromisoformat(w["published_at"][:10])
+    except (KeyError, TypeError, ValueError):
+        d = dt.date.today() + dt.timedelta(days=(7 - dt.date.today().weekday()) % 7)
+    return f'{d.month}월 {d.day}일 {"월화수목금토일"[d.weekday()]}요일'
+
+
+def body_html(date="12월 7일 월요일"):
     # 장면 0 = 시작 화면(큰 로고). 스크립트가 켜지면 큰 로고(.lg)가 한 번 밀 때 머리 워드마크 자리로 줄어 들어간다
     secs = (f'<section class="sc s0 on" id="s0" aria-labelledby="h0"><div class="in">\n<div class="tx"><h1 class="big lgt" id="h0" tabindex="-1">{WM}</h1></div>\n'
             '<a class="cue" href="#s1">다음</a></div></section>\n')
@@ -117,9 +166,9 @@ def body_html():
     return (f'<header class="hd"><a class="wm" href="#s0" aria-label="trends:IT 소개 처음으로">{WM}</a>'
             f'<a class="skip" href="{LIST}">바로 목록</a></header>\n<div class="sky" aria-hidden="true"><i class="glow"></i></div>\n'
             + stage_html()
-            + f'<div class="lg" aria-hidden="true">{WM}</div>\n'
+            + f'<div class="lg" aria-hidden="true">{big_logo()}</div>\n'
             + '<div class="screen" aria-hidden="true"><div class="scr-in"><iframe tabindex="-1" loading="eager"></iframe></div><i class="frm"></i>\n'
-            '<div class="lock"><p class="lk-d">월요일 아침</p><div class="nt"><span class="nt-i"><b>t:</b><i class="dot"></i></span>'
+            f'<div class="lock"><p class="lk-d">{date}</p><p class="lk-t">{LOCK_TIME}</p><div class="nt"><span class="nt-i"><b>t:</b><i class="dot"></i></span>'
             '<span class="nt-t"><b>trends:IT</b><span>이번 주 브리핑이 도착했습니다</span></span></div></div></div>\n'
             f'<main class="doc">\n{secs}</main>\n'
             '<nav class="ctl" aria-label="소개 장면"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
@@ -148,4 +197,4 @@ def render(B):
             f'<link rel="stylesheet" href="/assets/{name}">\n'
             + "".join(f'<link rel="preload" href="/assets/fonts/Pretendard-{w}.core.woff2" as="font" type="font/woff2" crossorigin>\n' for w in ("Medium", "Regular"))
             + "</head>")
-    B.write("about/index.html", f"{head}\n<body>\n{body_html()}<script>{script}</script>\n</body></html>\n")
+    B.write("about/index.html", f"{head}\n<body>\n{body_html(lock_date(B))}<script>{script}</script>\n</body></html>\n")

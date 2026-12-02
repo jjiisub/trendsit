@@ -409,6 +409,7 @@ def browser_checks(site, data):
     cp.judge_paper(check, out["paper"])
     cp.judge_band(check, out["paper"].get("band"))
     cp.judge_about(check, out["about"])
+    cp.judge_about_ctl(check, out["about"].get("ctl"))
 
 
 def _check_mobile_tab_scroll(tm):

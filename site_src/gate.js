@@ -579,7 +579,7 @@ const ONLY = (process.env.GATE_ONLY || '').split(',').filter(Boolean), want = (k
   out.paper = await paperAll(pw.webkit, pages, want);
   if (want('cite')) out.paper.citeCr = await paperAll(pw.chromium, pages, (k) => k === 'cite').then((o) => o.cite);   // 인용 번호는 Chromium에서도
   if (want('band')) out.paper.band = await paperBands(pw);
-  if (want('about') || ONLY.includes('aboutmotion')) out.about = await require('./gate_about.js').aboutAll(pw.webkit, base, pages[0].path);
+  if (want('about') || ONLY.includes('aboutmotion') || ONLY.includes('aboutctl')) out.about = await require('./gate_about.js').aboutAll(pw.webkit, base, pages[0].path);
   await webkit.close();
   out.tokens = TOKENS;
   process.stdout.write(JSON.stringify(out));

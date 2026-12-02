@@ -85,6 +85,7 @@ def test_about_glyphs_in_core_font():
     core = set((SRC / "fonts_src" / "core-hangul.txt").read_text(encoding="utf-8").strip())
     words = "".join(h + s + c for h, s, c in bl.SCENES)
     words += "열면 바로 이번 주 목록 보기 바로 목록 월요일 아침 이번 주 브리핑이 도착했습니다 한 번 더 올리면 이 목록으로 들어갑니다 소개"
+    words += bl.lock_date(None) + "12월 7일 월요일" + bl.LOCK_TIME  # 잠금 화면 날짜·시각(숫자·콜론은 라틴 범위로 core에 있음)
     assert {c for c in words if "가" <= c <= "힣"} <= core
 
 
@@ -145,8 +146,24 @@ def test_about_start_screen(site):
     secs = re.findall(r'<section class="sc (s\d)', body)
     assert secs == ["s0", "s1", "s2", "s3", "s4", "s5"]
     assert re.findall(r"<h1[^>]*>(.*?)</h1>", body, re.S) == ["<span>trends</span><i>:</i><b>IT</b>"]
-    assert '<div class="lg" aria-hidden="true"><span>trends</span><i>:</i><b>IT</b></div>' in body
+    lg = re.search(r'<div class="lg" aria-hidden="true">(.*?)</div>', body, re.S)[1]
+    assert re.sub(r"<span class=\"gw\">.*?</span>", "", lg) == "<span>trends</span><i>:</i><b>IT</b>"  # 큰 로고 = 워드마크 + ":" 자리의 톱니 둘(그림)
+    assert lg.count('<svg class="gr"') == 2 and not re.sub(r"<[^>]+>", "", re.search(r'<span class="gw">(.*?)</span>', lg, re.S)[1]).strip()
     assert 'class="wm" href="#s0"' in body
-    assert "<img" not in body and "<svg" not in body
+    assert "<img" not in body and body.count("<svg") == 2  # 그림은 인라인 톱니 둘뿐(추가 전송 없음)
     pre = re.findall(r'<link rel="preload" href="([^"]+)"', about)
     assert len(pre) == 2 and all(h.endswith(".core.woff2") for h in pre)  # 큰 로고도 목록과 같은 글꼴 조각(추가 전송 없음)
+
+
+def test_icons_paper_theme():
+    """파비콘·앱 아이콘(2026-12-02): 올리브 타일 + "t:"(소개 장면 4 알림 아이콘과 같음). 옛 테마 색(흰 바탕·살구색·검정 T) 없음, ICO = 16·32·48 PNG 셋."""
+    st = SRC / "static"
+    for f in ("favicon.svg", "favicon-16.svg", "apple-touch-icon.svg"):
+        t = (st / f).read_text(encoding="utf-8")
+        assert "#4d5c2c" in t and not re.search(r"#ffd5c0|#1a1c20|#ffffff", t, re.I), f
+    ico = (st / "favicon.ico").read_bytes()
+    assert ico[:4] == b"\0\0\1\0" and int.from_bytes(ico[4:6], "little") == 3
+    assert [ico[6 + 16 * i] for i in range(3)] == [16, 32, 48]
+    for f, size in (("favicon-16.png", 16), ("favicon-32.png", 32), ("favicon-48.png", 48), ("apple-touch-icon.png", 180), ("icon-192.png", 192), ("icon-512.png", 512), ("og-image.png", 1200)):
+        b = (st / f).read_bytes()
+        assert b[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(b[16:20], "big") == size, f

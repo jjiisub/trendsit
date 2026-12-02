@@ -6,7 +6,7 @@
   const R = document.documentElement, $ = (s) => document.querySelector(s), LIST = $('.go5').href;   // 이어질 목록 = 최신 주차 목록(기본 주소)
   const secs = [...document.querySelectorAll('.sc')], N = secs.length - 1, rm = matchMedia('(prefers-reduced-motion: reduce)');
   // 장면별 연출 시간. 4·5는 경유 상태를 먼저 거친다: 더미가 다발 가운데로 모인 뒤(3b) 알림으로, 알림이 눌린 뒤(4p, 0.2초) 잠금 화면이 위로 걷힌다
-  const T = { 1: 1100, 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
+  const T = { 1: 1750, 2: 2100, 3: 1300, 4: 1400, 5: 1300 }, VIA = { 4: ['3b', 430], 5: ['4p', 200] }, LIFT = 520;
   const fr = $('.screen iframe'), nx = $('.nx');
   let cur = 0, busy = 0, t0 = 0, dur = 0, queued = 0, tm = [], seq = 0;
   R.classList.add('js', 'step'); R.dataset.s = R.dataset.n = 0;   // 장면 0 = 시작 화면(큰 로고), 1~5 = 소개
@@ -25,7 +25,7 @@
     Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
     // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
     if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = $('.ctl').offsetTop;
-      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 150); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 84); }
+      v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 150); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }
     else { R.style.removeProperty('--L'); R.style.removeProperty('--oy'); }
     // 큰 로고 → 머리 워드마크: 큰 로고의 놓인 자리(변형 전)에서 워드마크 자리·비율까지
     const wm = $('.wm'), lg = $('.lg'), lc = getComputedStyle(lg), wc = getComputedStyle(wm);
@@ -41,7 +41,11 @@
     tm.forEach(clearTimeout); tm = [];
     document.getAnimations().forEach((a) => a.animationName === 'land' && a.finish()); R.classList.add('landed');   // 첫 진입 연출은 한 번만(중이면 끝 상태에서 이어 간다)
     if (n >= 3) load();
-    R.dataset.dir = back ? 'b' : 'f';
+    R.dataset.dir = back ? 'b' : 'f'; R.dataset.from = cur;   // 시작 화면에서 장면 1로 갈 때만 차례 연출(landing.css)
+    // 시작 화면의 톱니: 떠날 때 0.4초 동안 감속해 멈추고, 돌아오면 다시 돈다
+    const spins = document.getAnimations().filter((a) => a.animationName === 'spin');
+    if (cur === 0 && spins.length) { const s0 = performance.now(), slow = () => { const k = Math.max(0, 1 - (performance.now() - s0) / 400); spins.forEach((a) => a.updatePlaybackRate(k)); if (k > 0 && R.dataset.n !== '0') requestAnimationFrame(slow); }; requestAnimationFrame(slow); }
+    if (n === 0) spins.forEach((a) => a.updatePlaybackRate(1));
     if (!back && !rm.matches && VIA[n] && n - cur === 1) { R.dataset.s = VIA[n][0]; later(() => { R.dataset.s = n; }, VIA[n][1]); } else R.dataset.s = n;
     cur = n; R.dataset.n = n;
     secs.forEach((s, i) => { s.classList.toggle('on', i === n); s.inert = i !== n; });

@@ -242,6 +242,14 @@ def judge_about(check, out):
           bool(mo) and not bad, "; ".join(bad[:4]) or "; ".join(f"{k} 튐 {r['pileJump']}·띠 {r['beamY']}·최대 걸음 {r['bundleWorst']}" for k, r in mo.items()))
 
 
+def judge_about_ctl(check, ctl):
+    """A-4(2026-12-02): 여러 폭·높이(폰 가로·낮은 노트북 창·세로 긴 폰·아이패드 가로/세로 포함 16개)에서 장면 0~5마다
+    진행 점·다음 화살표(장면 5는 끝 안내)와 글·무대 그림(밤길은 사다리꼴 모양, 움직이는 것은 한 주기 전체)의 최소 간격 12px 이상"""
+    bad = [f"{k}: {m}" for k, r in (ctl or {}).items() for m in r["worst"]]
+    check("A-4 소개 조작 줄 간격(WebKit 16개 크기 × 장면 0~5): 진행 점·다음 화살표와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
+          bool(ctl) and not bad, "; ".join(bad[:4]) or f"{len(ctl)}개 크기, 가장 가까운 {min(min(v for n, v in r.items() if n != 'worst') for r in ctl.values())}px")
+
+
 def check_detail_figs(check, site, data, page_url):
     """상세 본문 1단계(2026-12-02): 막대는 값 큰 순서(전후 쌍 = 기준 막대가 있는 묶음은 원래 순서), 영상 구간은 한 쪽에서 한 번만."""
     unsorted, dup = [], []

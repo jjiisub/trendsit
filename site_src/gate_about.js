@@ -193,9 +193,76 @@ async function aboutMotion(wk, base, about) {
   return out;
 }
 
+// A-4 조작 줄 간격(2026-12-02): 여러 폭·높이에서 장면 0~5마다, 진행 점·다음 화살표(장면 5는 끝 안내 글)와
+// (가) 글(실제 글자 줄) (나) 무대 그림(조각·빛의 띠·더미·다발·끈·밤길(사다리꼴 모양 그대로)·등불·흐르는 조각·폰·알림·액자)의 최소 간격.
+// 움직이는 것(등불·흐르는 조각·조각 흔들림)은 애니메이션을 멈추고 한 주기를 8번 옮겨 가며 모두 잰다. 겹침 = 음수
+const GRID = [[320, 568], [360, 640], [390, 844], [390, 664], [430, 932], [844, 500], [667, 560], [768, 1024], [834, 1194], [1194, 834], [1024, 600], [1280, 560], [1280, 800], [1440, 900], [1920, 1080], [2560, 1400]];
+const measureCtl = (p) => p.evaluate(() => {
+  const R = document.documentElement, n = +R.dataset.n;
+  const op = (e) => { let o = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };
+  const box = (q) => ({ l: q.left, t: q.top, r: q.right, b: q.bottom });
+  const inView = (q) => q.r - q.l > 0.5 && q.b - q.t > 0.5 && q.b > 0 && q.t < innerHeight && q.r > 0 && q.l < innerWidth;
+  // 조작: 점 상자, 화살표의 보이는 꺾쇠(11px를 45도 돌린 것 + 까딱 3px), 장면 5는 끝 안내 글자
+  const ctl = [];
+  if (n < 5) {
+    const d = document.querySelector('.dots'); if (op(d) > .15) ctl.push({ k: '점', ...box(d.getBoundingClientRect()) });
+    const nx = document.querySelector('.nx').getBoundingClientRect(), cx = (nx.left + nx.right) / 2, cy = (nx.top + nx.bottom) / 2 - 3;
+    ctl.push({ k: '화살표', l: cx - 8, r: cx + 8, t: cy - 8, b: cy + 9 });
+  } else { const g = document.querySelector('.go5'), rg = document.createRange(); rg.selectNodeContents(g); for (const q of rg.getClientRects()) ctl.push({ k: '끝 안내', ...box(q) }); }
+  // 글: 지금 장면의 글자 줄(Range의 줄 상자)
+  const txt = [];
+  const tx = document.querySelector('.sc.on .tx');
+  if (tx && n > 0 && n < 5 && op(tx) > .15) { const w = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (!t.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(t); for (const q of rg.getClientRects()) txt.push({ k: '글', ...box(q) }); } }
+  // 그림
+  const sel = n === 0 ? '.bits .p>b, .lg span, .lg i, .lg b' : n === 1 ? '.bits .p>b' : n === 2 ? '.p.k>b, .p.o>b, .beam2, .fl>b' : n === 3 ? '.p.k>b, .str, .lamp' : n === 4 ? '.ph, .nt, .lock' : '.frm, .ph';
+  const fig = [...document.querySelectorAll(sel)].filter((e) => op(e) > .1).map((e) => ({ k: e.className || e.parentElement.className, ...box(e.getBoundingClientRect()) })).filter(inView);
+  const poly = [];
+  if (n === 3) { const r = document.querySelector('.road'); if (op(r) > .1) { const q = r.getBoundingClientRect(), w = q.width; poly.push([[q.left + .44 * w, q.top], [q.left + .56 * w, q.top], [q.right, q.bottom], [q.left, q.bottom]]); } }
+  return { n, ctl, txt, fig, poly };
+});
+function gapRR(a, b) { const dx = Math.max(0, a.l - b.r, b.l - a.r), dy = Math.max(0, a.t - b.b, b.t - a.b); return dx === 0 && dy === 0 ? -1 : Math.hypot(dx, dy); }
+function gapRP(a, P) {   // 사각형과 볼록 다각형: 겹치면 -1, 아니면 가장 가까운 거리
+  const pts = [[a.l, a.t], [a.r, a.t], [a.r, a.b], [a.l, a.b]];
+  const inside = (x, y, Q) => { let s = 0; for (let i = 0; i < Q.length; i++) { const [x1, y1] = Q[i], [x2, y2] = Q[(i + 1) % Q.length], c = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1); if (c !== 0) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; };
+  if (pts.some(([x, y]) => inside(x, y, P)) || P.some(([x, y]) => x >= a.l && x <= a.r && y >= a.t && y <= a.b)) return -1;
+  const seg = (px, py, [x1, y1], [x2, y2]) => { const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - x1 - t * dx, py - y1 - t * dy); };
+  let m = Infinity;
+  for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; for (const [x, y] of pts) m = Math.min(m, seg(x, y, A, B)); for (const [x, y] of [A]) m = Math.min(m, gapRR({ l: x, r: x, t: y, b: y }, a)); }
+  for (let i = 0; i < 4; i++) for (const Q of P) m = Math.min(m, seg(Q[0], Q[1], pts[i], pts[(i + 1) % 4]));
+  return m;
+}
+async function ctlGrid(wk, base, about, sizes = GRID) {
+  const out = {};
+  for (const [W, H] of sizes) {
+    const touch = W < 900 && H > W * .9 || W < 600;
+    const ctx = await wk.newContext({ viewport: { width: W, height: H }, isMobile: touch, hasTouch: touch }), p = await ctx.newPage(), r = out[`${W}x${H}`] = { worst: [] };
+    await p.goto(base + about); await p.evaluate(() => document.fonts.ready); await sleep(700);
+    for (const n of [0, 1, 2, 3, 4, 5]) {
+      if (n) await p.evaluate((n) => window.__h.show(n), n);
+      await sleep(n === 4 || n === 5 ? 520 : 80);   // 경유 상태(3b·4p)가 끝나 data-s = n이 되게
+      // 전환·한 번짜리 경로는 끝으로, 계속 도는 것은 멈춰 두고 한 주기를 8번 옮겨 가며 잰다
+      const loops = await p.evaluate(() => { const L = []; for (const a of document.getAnimations()) { const t = a.effect.getComputedTiming(); if (t.iterations === Infinity || t.iterations > 1) { a.pause(); L.push(a); } else { try { a.finish(); } catch (e) { /* 무시 */ } } } window.__L = L; return L.length; });
+      let best = { d: Infinity };
+      for (let k = 0; k < (loops ? 8 : 1); k++) {
+        await p.evaluate((k) => { for (const a of window.__L) { const t = a.effect.getComputedTiming(); a.currentTime = (t.delay || 0) + t.duration * k / 8 + (a.currentTime < 0 ? 0 : 0); } }, k);
+        const m = await measureCtl(p);
+        for (const c of m.ctl) {
+          for (const f of [...m.txt, ...m.fig]) { const d = gapRR(c, f); if (d < best.d) best = { d, ctl: c.k, what: f.k, k }; }
+          for (const P of m.poly) { const d = gapRP(c, P); if (d < best.d) best = { d, ctl: c.k, what: '밤길', k }; }
+        }
+      }
+      await p.evaluate(() => { for (const a of window.__L) a.play(); });
+      r[n] = Math.round(best.d === Infinity ? 999 : best.d);
+      if (best.d < 12) r.worst.push(`장면 ${n} ${best.ctl}↔${best.what} ${Math.round(best.d)}px`);
+    }
+    await ctx.close();
+  }
+  return out;
+}
+
 async function aboutAll(wk, base, list) {
   const about = list + 'about/', b = await wk.launch(), out = { list };
-  const only = (process.env.GATE_ONLY || '').split(',').includes('aboutmotion');   // 되돌림 시험(regress.py)에서 움직임만
+  const only = (process.env.GATE_ONLY || '').split(',').some((k) => k === 'aboutmotion' || k === 'aboutctl');   // 되돌림 시험(regress.py)에서 움직임만
   try {
     if (!only) {
       out.touch = await touchFlow(b, base, about);
@@ -204,7 +271,8 @@ async function aboutAll(wk, base, list) {
       out.edge = await edge(b, base, about);
     }
     out.motion = await aboutMotion(b, base, about);
+    if (!only || (process.env.GATE_ONLY || '').split(',').includes('aboutctl')) out.ctl = await ctlGrid(b, base, about);
   } finally { await b.close(); }
   return out;
 }
-module.exports = { aboutAll };
+module.exports = { aboutAll, ctlGrid };
