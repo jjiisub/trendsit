@@ -34,6 +34,8 @@ def _bits(R):
     통과 순서 = 줄 서는 순서(왼쪽부터). 수는 그림의 밀도일 뿐 화면에 숫자로 나오지 않는다(개수 표현 없음)."""
     mob = _place(R, 22, {"x": (-6, 84), "y": (8.5, 56), "dx": 15, "dy": 6.2})
     wide = _place(R, 30, {"x": (-3, 95), "y": (11, 90), "dx": 9, "dy": 10, "ex": lambda x, y: (x < 60 and y > 30) or (x > 78 and y > 80)})
+    # 넓은 화면 장면 1 = 오른쪽 열 안의 자리(열 안 0~100, 12/2 fix-about2). 씨앗을 따로 둬 위의 자리·크기 뽑기 순서는 그대로
+    col = _place(random.Random(20261202), 22, {"x": (0, 100), "y": (0, 100), "dx": 17, "dy": 14})
     bits = []
     for i in range(30):
         z = R.choices([1, 2, 3], [3, 4, 3])[0]
@@ -42,9 +44,10 @@ def _bits(R):
         v = R.random() < .2
         x, y = mob[i] if i < len(mob) else (R.uniform(0, 80), R.uniform(10, 50))
         X, Y = wide[i]
+        CX, CY = col[i] if i < len(col) else (50, 50)
         fx = (x - 40) * R.uniform(1.4, 2.2)
         fy = (y - 30) * R.uniform(2.0, 3.0) - 10
-        bits.append(dict(i=i, z=z, w=w, h=h, v=v, x=x, y=y, X=X, Y=Y, wd=i >= len(mob), r=R.uniform(-24, 24),
+        bits.append(dict(i=i, z=z, w=w, h=h, v=v, x=x, y=y, X=X, Y=Y, CX=CX, CY=CY, wd=i >= len(mob), r=R.uniform(-24, 24),
                          fx=fx, fy=fy, d=R.uniform(0, .55), t=R.uniform(5.5, 9.5), d2=R.uniform(0, 8),
                          dx=R.uniform(-9, 9), dy=R.uniform(-12, 6), dr=R.uniform(-5, 5)))
     narrow = [b for b in bits if not b["wd"]]
@@ -53,7 +56,7 @@ def _bits(R):
         b["k"] = k
     for q, b in enumerate(sorted(narrow, key=lambda b: b["x"])):
         b["q"] = q
-    for q, b in enumerate(sorted(bits, key=lambda b: b["X"])):
+    for q, b in enumerate(sorted(bits, key=lambda b: (b["wd"], b["CX"]))):  # 넓은 화면 줄 서는 순서 = 열 안 왼쪽부터(넓은 화면 전용 조각은 장면 1에 안 나옴)
         b["Q"] = q
     for j, b in enumerate(b for b in bits if "k" not in b):  # 걸러지는 것: 옆에 얹히거나(셋 중 둘) 밖으로 떨어져 사라진다
         left = j % 2 == 0
@@ -70,10 +73,10 @@ def _bits(R):
 def _bit_html(R, b):
     k = "k" in b
     cls = ["p", f'z{b["z"]}'] + (["v"] if b["v"] else []) + (["wd"] if b["wd"] else []) + (["k"] if k else ["o"])
-    st = (f'--x:{f1(b["x"])};--y:{f1(b["y"])};--X:{f1(b["X"])};--Y:{f1(b["Y"])};' + ("" if k else f'--w:{b["w"]:.0f}px;--h:{b["h"]:.0f}px;')
+    st = (f'--x:{f1(b["x"])};--y:{f1(b["y"])};--X:{f1(b["X"])};--Y:{f1(b["Y"])};--CX:{f1(b["CX"])};--CY:{f1(b["CY"])};' + ("" if k else f'--w:{b["w"]:.0f}px;--h:{b["h"]:.0f}px;')
           + f'--r:{b["r"]:.0f}deg;--fx:{b["fx"]:.0f}vw;--fy:{b["fy"]:.0f}vh;--d:{b["d"]:.2f}s;--t:{b["t"]:.1f}s;--d2:-{b["d2"]:.1f}s;'
           f'--dx:{b["dx"]:.0f}px;--dy:{b["dy"]:.0f}px;--dr:{b["dr"]:.0f}deg'
-          f';--q:{b.get("q", 0)};--Q:{b["Q"]};--sd:{-1 if b["x"] < 40 else 1};--SD:{-1 if b["X"] < 72 else 1}')
+          f';--q:{b.get("q", 0)};--Q:{b["Q"]};--sd:{-1 if b["x"] < 40 else 1};--SD:{-1 if b["CX"] < 50 else 1}')
     if k:  # 통과하는 종이는 장면 내내 64x42 한 상자, 크기는 비율을 지키는 scale로만
         st += (f';--w0:{b["w"]:.0f}px;--h0:{b["h"]:.0f}px;--w:64px;--h:42px;--s1n:{b["w"] / 64:.3f};--s1w:{b["w"] * 1.5 / 64:.3f}'
                f';--col:{b["k"] % 2};--row:{b["k"] // 2};--i:{b["k"]};--j:{R.uniform(-7, 7):.0f}px;--rj:{R.uniform(-4, 4):.0f}deg')

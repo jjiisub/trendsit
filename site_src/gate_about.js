@@ -206,8 +206,8 @@ async function aboutMotion(wk, base, about) {
       const want = (r.wide.W - 1600) / 2 + 88; if (Math.abs(r.wide.wm - want) > 1 || Math.abs(r.wide.tx - want) > 1) r.bad.push(`넓은 화면 가운데 1600 ${JSON.stringify(r.wide)} 기대 ${want}`); }
     if (!r.logo.n || r.logo.box > .5 || !r.logo.wt || r.logo.wPre > 0) r.bad.push(`로고 → 워드마크 도착 ${JSON.stringify(r.logo)}`);
     await sleep(1400);
-    // ⑨(12/2 fix-about2, "'내 기준으로' 글과 조각이 겹침"): 좁은 화면 1 → 2와 2 → 1 — 40ms마다 보이는 장면 글(줄 상자)과 조각 상자 겹침 0
-    if (!touch || W >= 900) {} else { r.txOv = [];
+    // ⑨(12/2 fix-about2, "'내 기준으로' 글과 조각이 겹침"): 모든 폭 1 → 2와 2 → 1 — 40ms마다 보이는 장면 글(줄 상자)과 조각 상자 겹침 0
+    { r.txOv = [];   // 넓은 화면도(장면 1을 장면 2~4와 같은 배치로 바꾼 뒤, 12/2)
       for (const n of [2, 1]) {
         await p.evaluate((n) => { window.__B = new Set(document.getAnimations()); window.__h.show(n); window.__A = document.getAnimations().filter((a) => !window.__B.has(a)); window.__A.forEach((a) => a.pause()); }, n);
         const end = await p.evaluate(() => Math.max(0, ...window.__A.map((a) => { const e = a.effect.getComputedTiming().endTime; return Number.isFinite(e) ? e : 0; })));

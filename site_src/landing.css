@@ -651,3 +651,15 @@ html:not(.js) .stage{top:100vh;top:100lvh}
 @media (min-width:900px){
   .js .s1 .tx{top:var(--hd);bottom:84px;display:flex;flex-direction:column;justify-content:center;padding-top:12svh}
 }
+
+/* ═════ 넓은 화면 장면 1 = 장면 2~4와 같은 배치(2026-12-02 fix-about2, "PC도 왼쪽 가운데 문구 / 오른쪽 그림으로 통일") ═════
+   글: 장면 2~4와 같은 왼쪽 열·같은 세로 가운데(1 → 2에서 글 자리가 그대로). 조각: 오른쪽 열(조각 가운데가 내용 폭 51~93%, 가운데 약 72% — 빛의 띠·다발·폰 자리)에 22개(열 안 자리 --CX·--CY, 빌드가 뽑음)
+   세로로는 머리 아래 ~ 조작 줄 위 영역의 가운데 80%에 퍼진다. 자리 식은 --PX·--PY 하나로 두고 머무는 자리·1 → 2 경로 출발점(--p1x·--p1y)이 같이 쓴다 */
+@media (min-width:900px){
+  .js .s1 .tx{padding-top:0;width:calc(40 * var(--v))}
+  .p.wd{display:none}   /* 넓은 화면 전용 조각은 오른쪽 열에 다 들어가지 않아 뺀다(22개) */
+  .p{--PC:calc(var(--o) + (51 + var(--CX) * .42) * var(--v));--PX:calc(var(--PC) - var(--w) * var(--m) / 2);--PY:calc(72px + (100svh - 124px) * (.1 + var(--CY) * .008) - var(--h) * var(--m) / 2);
+    translate:var(--PX) var(--PY)}
+  .p.k{--PX:calc(var(--PC) - var(--w0) * .75);--PY:calc(72px + (100svh - 124px) * (.1 + var(--CY) * .008) - 21px);--p1x:calc(var(--PX) + var(--w0) * .75 - 32px);--p1y:calc(var(--PY) + var(--h0) * .75 - 21px)}
+  .p.o{--p1x:var(--PX);--p1y:var(--PY)}
+}
