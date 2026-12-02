@@ -153,6 +153,9 @@ def judge_paper(check, out):
                            (e["fail"]["want"].endswith(e["fail"]["path"]) and e["fail"]["paper"], f"가져오기 실패 → 이동 {e['fail']}"),
                            (e["rmOpen"]["ov"] and e["rmBack"]["y"] == e["rmBefore"] and not e["rmBack"]["ov"], f"움직임 줄임 {e['rmBack']}"),
                            (e["nojs"]["path"] == e["nojs"]["want"] and e["nojs"]["paper"] and e["nojs"]["rowsAllLinks"] and e["nojs"]["sheet"], f"스크립트 끔 {e['nojs']}")) if not ok]
+    f = e.get("flyH") or {}
+    check("P-2 넓은 화면(1280×3200) 올라오는 층의 종이 높이 = 앉은 뒤 높이(짧은 글이 아래까지 늘었다 줄지 않음, R25)",
+          bool(f.get("fly")) and f["fly"]["fly"] and not f["sat"]["fly"] and f["fly"]["h"] == f["sat"]["h"], str(f))
     check("P-2 종이 가장자리(WebKit 390): 느린 망 빈 종이 → 채움, 가져오기 실패 → 그 문서로 이동, 움직임 줄임 scrollY 불변, 스크립트 끔 = 행 링크·시트 popover",
           not bad, "; ".join(bad))
     judge_cite(check, out)

@@ -521,7 +521,7 @@ html.up #list{background:var(--floor)}
 }
 @media (min-width:1024px){
   .ov{--gap:40px;padding:40px 40px 40px}
-  .sh-in{min-height:0;border-radius:var(--r-3);padding-bottom:36px}
+  .sh-in,.ov.fly .sh-in{min-height:0;border-radius:var(--r-3);padding-bottom:36px}   /* 넓은 화면의 종이는 글 길이만큼인 카드: 올라올 때도 앉은 뒤와 같은 높이(짧은 글이 아래까지 늘었다 줄던 것, 12/2) */
   .ov .paper{border-radius:var(--r-3)}
   .ov .next{margin:0 52px}
 }

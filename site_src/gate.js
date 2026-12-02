@@ -630,6 +630,12 @@ async function srcFlash(br, home, topic) {
 
 async function paperEdge(wk, home) {
   const r = {};
+  // 넓은 화면(1280): 올라오는 층(.fly)의 종이 높이 = 앉은 뒤 높이(짧은 글이 아래까지 늘었다 줄지 않게, 12/2 R25). 창을 높게(3200) 해 화면보다 짧은 글을 만든다
+  { const ctx = await wk.newContext({ viewport: { width: 1280, height: 3200 } }), pg = await ctx.newPage();
+    await pg.goto(base + home, { waitUntil: 'networkidle' }); await pg.evaluate(() => scrollTo(0, 300)); await sleep(150);
+    const hgt = () => pg.evaluate(() => { const o = document.querySelector('.ov'), p = document.querySelector('.sh-in'); return o && { fly: o.classList.contains('fly'), h: p.offsetHeight, ih: innerHeight }; });
+    await pg.evaluate(() => document.querySelector('#topics .row').click()); await sleep(60); const a = await hgt(); await sleep(1000); const b = await hgt();
+    r.flyH = { fly: a, sat: b }; await ctx.close(); }
   // 느린 망: 상세 가져오기를 1.5초 늦추면 제목만 얹은 빈 종이가 먼저 뜨고, 오면 채운다
   let ctx = await wk.newContext(DEV[390]), pg = await ctx.newPage();
   await pg.route(/\/topic\/[\w-]+\/$/, async (route) => { await sleep(1500); await route.continue(); });
