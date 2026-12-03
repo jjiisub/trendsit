@@ -1,6 +1,6 @@
 ---
 name: item_card
-model: generate
+model: card
 input: ItemCardInput
 output: ItemCardV1
 tools: []
