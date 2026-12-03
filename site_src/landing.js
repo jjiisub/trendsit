@@ -27,7 +27,10 @@
     const s = Math.max(w / W, h / H), v = { sx: x, sy: y, sw: w, sh: h, sr: w * .14, ix: x + w / 2 - W * s / 2, iy: y, nx: x + w / 2, ny: y + h * .31 };
     // 틀: 위·옆 여백 m, 아래는 안내 한 줄 자리 b. 목록은 폭에 맞춰 줄인다(아래는 잘림)
     const m = +getComputedStyle(R).getPropertyValue('--fm') || 0, b = +getComputedStyle(R).getPropertyValue('--fb') || 0;
-    Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: H - m - b, fr: m ? Math.min(28, m * 1.6) : 0 });
+    // 틀 아래 끝은 끝 안내(.go5)의 실제 윗변에서 테두리(.ph, 틀 밖 8px) + 13px 위까지(12/4 fix-about3, 12px + 소수점 여유 1px): 안내 자리에는 아래 safe-area(홈 화면 앱·막대가 접힌 사파리 34px)가
+    // 들어 있는데 --fb는 고정값이라, 아이폰에서 안내 글이 폰 테두리 아래 끝 위에 걸쳤다
+    const gt = parseFloat(getComputedStyle($('.go5')).top) || H;
+    Object.assign(v, { fx: m, fy: m, fw: W - 2 * m, fh: Math.min(H - m - b, gt - 21 - m), fr: m ? Math.min(28, m * 1.6) : 0 });
     // 좁은 화면: 문구가 길어져 줄이 늘어도 그림이 글 아래로 비켜 서게(장면 2 빛의 띠 --L, 장면 3 다발 가운데 --oy). 조작 줄 위는 넘지 않는다
     if (!wide) { const bot = (id) => { const t = $(id + ' .tx'); return t.offsetTop + t.offsetHeight; }, ct = ctlTop();
       v.L = Math.min(Math.max(H * .5 + 70, bot('#s2') + 116), ct - 152); v.oy = Math.min(Math.max(H * .56, bot('#s3') + 92), ct - 100); }

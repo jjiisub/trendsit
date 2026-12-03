@@ -266,7 +266,9 @@ async function aboutMotion(wk, base, about) {
 // A-4 조작 줄 간격(2026-12-02): 여러 폭·높이에서 장면 0~5마다, 진행 점·다음 화살표(장면 5는 끝 안내 글)와
 // (가) 글(실제 글자 줄) (나) 무대 그림(조각·빛의 띠·더미·다발·끈·밤길(사다리꼴 모양 그대로)·등불·흐르는 조각·폰·알림·액자)의 최소 간격.
 // 움직이는 것(등불·흐르는 조각·조각 흔들림)은 애니메이션을 멈추고 한 주기를 8번 옮겨 가며 모두 잰다. 겹침 = 음수
-const GRID = [[320, 568], [360, 640], [390, 844], [390, 664], [430, 932], [844, 500], [667, 560], [768, 1024], [834, 1194], [1194, 834], [1024, 600], [1280, 560], [1280, 800], [1440, 900], [1920, 1080], [2560, 1400], [3440, 1440], [3840, 2160]];
+// 셋째 값 = 아래 safe-area(px, 12/4 fix-about3): 홈 화면 앱·막대가 접힌 사파리는 env(safe-area-inset-bottom)가 34인데 에뮬레이터는 늘 0이라, 소개 CSS의 env 값을 바꿔 끼워 흉내 낸다
+const GRID = [[320, 568], [360, 640], [390, 844], [390, 664], [430, 932], [844, 500], [667, 560], [768, 1024], [834, 1194], [1194, 834], [1024, 600], [1280, 560], [1280, 800], [1440, 900], [1920, 1080], [2560, 1400], [3440, 1440], [3840, 2160],
+  [320, 568, 34], [375, 667, 34], [390, 745, 34], [393, 852, 34], [402, 874, 34], [430, 932, 34], [852, 393, 21], [667, 375, 21], [1024, 1366, 20]];
 const measureCtl = (p) => p.evaluate(() => {
   const R = document.documentElement, n = +R.dataset.n;
   const op = (e) => { let o = 1; for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };
@@ -276,7 +278,8 @@ const measureCtl = (p) => p.evaluate(() => {
   const ctl = [];
   if (n < 5) {
     for (const i of document.querySelectorAll('.nx .chv i')) if (op(i) > .1 && getComputedStyle(document.querySelector('.nx')).clipPath === 'none') ctl.push({ k: '스크롤 안내', ...box(i.getBoundingClientRect()) });
-  } else { const g = document.querySelector('.go5'), rg = document.createRange(); rg.selectNodeContents(g); for (const q of rg.getClientRects()) ctl.push({ k: '끝 안내', ...box(q) }); }
+  } else { const g = document.querySelector('.go5'), rg = document.createRange(); rg.selectNodeContents(g); for (const q of rg.getClientRects()) ctl.push({ k: '끝 안내', ...box(q) });
+    ctl.push({ k: '끝 안내 단추', ...box(g.getBoundingClientRect()) }); }   // 누르는 상자 전체(꺾쇠 포함)도 그림과 12px 떨어지게(12/4 fix-about3)
   // 글: 지금 장면의 글자 줄(Range의 줄 상자)
   const txt = [];
   const tx = document.querySelector('.sc.on .tx');
@@ -301,9 +304,11 @@ function gapRP(a, P) {   // 사각형과 볼록 다각형: 겹치면 -1, 아니�
 }
 async function ctlGrid(wk, base, about, sizes = GRID) {
   const out = {};
-  for (const [W, H] of sizes) {
+  for (const [W, H, sab] of sizes) {
     const touch = W < 900 && H > W * .9 || W < 600;
-    const ctx = await wk.newContext({ viewport: { width: W, height: H }, isMobile: touch, hasTouch: touch }), p = await ctx.newPage(), r = out[`${W}x${H}`] = { worst: [] };
+    const ctx = await wk.newContext({ viewport: { width: W, height: H }, isMobile: touch, hasTouch: touch }), r = out[`${W}x${H}${sab ? ` 아래${sab}` : ''}`] = { worst: [] };
+    if (sab) await ctx.route(/\/assets\/landing\.[0-9a-f]+\.css$/, async (q) => { const res = await q.fetch(); q.fulfill({ response: res, body: (await res.text()).replaceAll('env(safe-area-inset-bottom)', `${sab}px`) }); });
+    const p = await ctx.newPage();
     await p.goto(base + about); await p.evaluate(() => document.fonts.ready); await sleep(700);
     for (const n of [0, 1, 2, 3, 4, 5]) {
       if (n) await p.evaluate((n) => window.__h.show(n), n);

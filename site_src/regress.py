@@ -66,6 +66,8 @@ ITEMS = [
     ("R37", "넓은 화면 장면 1 조각이 글 열로 들어옴(오른쪽 열 자리 식을 왼쪽으로)", [("landing.css", "--PC:calc(var(--o) + (51 + var(--CX) * .42) * var(--v))", "--PC:calc(var(--o) + (11 + var(--CX) * .42) * var(--v))")], "aboutmotion", ("A-3",), []),
     ("R22", "장면 1~4에 꺾쇠(다음 장면)가 안 보임(12/2 e 이전 규칙: 시작 화면에만)", [("landing.css", '.js[data-n="5"] .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}', '.js:not([data-n="0"]) .nx:not(:focus-visible){opacity:0;clip-path:inset(50%);pointer-events:none;transition:opacity .6s ease,clip-path 0s .6s}')], "about", ("A-1", "A-2"), []),
     ("R38", "장면 1~4 꺾쇠가 밤길·폰 아래 끝에 붙음(무대 아래 한계를 옛 점 줄 기준으로)", [("landing.css", ":root{--sb:calc(var(--ct) - 28px)}", ":root{--sb:calc(var(--ct) - 16px)}"), ("landing.js", "const ctlTop = () => $('.ctl').offsetTop - 16;", "const ctlTop = () => $('.ctl').offsetTop;")], "aboutctl", ("A-4",), []),
+    ("R39", "장면 5 끝 안내 글이 폰 테두리 아래 끝에 걸침(아래 safe-area가 있는 아이폰, 틀 아래 끝을 고정값 --fb로만)", [("landing.js", "fh: Math.min(H - m - b, gt - 21 - m)", "fh: H - m - b")], "aboutctl", ("A-4",), []),
+    ("R40", "폰 가로(아래 safe-area 21px) 시작 화면 더미가 스크롤 안내 꺾쇠에 닿음(더미 자리·크기 맞춤을 뺌)", [("landing.css", "@media (max-width:899px) and (max-height:459px){:root{--pz:1.2;--py0:calc((42svh + var(--LG) / 2 + var(--ct) - 12px) / 2)}}", "")], "aboutctl", ("A-4",), []),
 ]
 
 

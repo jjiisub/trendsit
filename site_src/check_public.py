@@ -300,7 +300,7 @@ def judge_about_ctl(check, ctl):
     """A-4(2026-12-02): 여러 폭·높이(폰 가로·낮은 노트북 창·세로 긴 폰·아이패드 가로/세로 포함 16개)에서 장면 0~5마다
     진행 점·시작 화면 스크롤 안내(장면 5는 끝 안내)와 글·무대 그림(밤길은 사다리꼴 모양, 움직이는 것은 한 주기 전체)의 최소 간격 12px 이상"""
     bad = [f"{k}: {m}" for k, r in (ctl or {}).items() for m in r["worst"]]
-    check("A-4 소개 조작 줄 간격(WebKit 18개 크기 × 장면 0~5): 꺾쇠 단추와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
+    check("A-4 소개 조작 줄 간격(WebKit 27개 크기(아래 safe-area 흉내 9개 포함) × 장면 0~5): 꺾쇠·끝 안내(글자와 단추 상자)와 글·그림(밤길 모양·움직이는 것 경로 포함) 12px 이상",
           bool(ctl) and not bad, "; ".join(bad[:4]) or f"{len(ctl)}개 크기, 가장 가까운 {min(min(v for n, v in r.items() if n != 'worst') for r in ctl.values())}px")
 
 

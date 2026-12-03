@@ -571,6 +571,10 @@ html:not(.js) .stage{top:100vh;top:100lvh}
   .js[data-s="0"] .p.k{translate:calc(50vw - 32px + var(--dx) * 3.4) calc(var(--py0) - 21px + var(--dy) * 1.8)}
 }
 @media (min-width:1600px){:root{--pz:1.4}}
+/* 폰 가로(높이 460 미만, 12/4 fix-about3): 아래 safe-area(21px)가 있으면 로고와 스크롤 안내 사이가 더미보다 좁아 더미가 꺾쇠에 닿았다(568×320 −2px, 640×360 0px).
+   더미를 로고 아래 끝과 꺾쇠 윗변 사이 가운데에 두고 크기를 그 틈에 맞춘다 */
+@media (max-width:899px) and (max-height:459px){:root{--pz:1.2;--py0:calc((42svh + var(--LG) / 2 + var(--ct) - 12px) / 2)}}
+@media (max-width:899px) and (max-height:339px){:root{--pz:.95}}
 
 /* ═════ v6(2026-12-02): 시작 화면 큰 로고의 ":" = 톱니 둘 ═════
    ":" 글자의 두 점 자리(점 지름 .14em, 가운데 높이 .407em·.793em — Pretendard 500 실측)에 톱니를 얹는다. 머리·목록·관리 화면 워드마크는 그대로 두 점.
