@@ -79,8 +79,8 @@ function why() {
       sug = `<div class="sug${on ? ' on' : ''}"><span class="k">조정 제안${dot}키워드 추가</span><p id="kw-c"></p>
         <div class="acts ib w100"><label class="sr" for="kw-n">키워드 이름</label><input class="inp" id="kw-n" value="${esc(name)}" placeholder="키워드 이름"><button class="btn${on ? '' : ' pri'}" type="button" id="kw-add">${on ? '빼기' : '변경에 추가'}</button></div></div>`;
     }
-  } else if (o.f === 'cand') sug = '<div class="sug"><span class="k">조정 제안${dot}토픽 수</span><div class="acts"><a class="btn" href="/admin/rules#t-h">토픽 수 늘리기</a></div></div>';
-  else if (o.f === 'rel') sug = '<div class="sug"><span class="k">조정 제안${dot}키워드 추가</span><div class="acts"><a class="btn" href="/admin/rules">키워드 설정</a></div></div>';
+  } else if (o.f === 'cand') sug = `<div class="sug"><span class="k">조정 제안${dot}토픽 수</span><div class="acts"><a class="btn" href="/admin/rules#t-h">토픽 수 늘리기</a></div></div>`;
+  else if (o.f === 'rel') sug = `<div class="sug"><span class="k">조정 제안${dot}키워드 추가</span><div class="acts"><a class="btn" href="/admin/rules">키워드 설정</a></div></div>`;
   else if (o.f === 'none') sug = '<div class="sug"><span class="k">조정 제안 없음</span></div>';
   else if (o.f === 'late') sug = '<div class="sug"><span class="k">조정 제안 없음</span></div>';
   else sug = `<div class="sug on"><span class="k">포함됨${dot}${o.p}번째 토픽</span></div>`;
