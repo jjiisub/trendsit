@@ -89,9 +89,27 @@ def week_rows(conn: sqlite3.Connection, week: str) -> list[sqlite3.Row]:
     """그 주 글·영상(레포 제외) + 본문 앞 2000자. 키워드 미리보기도 같은 행을 쓴다."""
     return conn.execute(
         "SELECT i.id, i.source_id, i.channel, i.title, i.day, i.summary_feed, i.filter_status AS fs, "
-        "i.filter_reason AS fr, i.created_at, r.decision AS dec, r.score AS rs, substr(t.text, 1, 2000) AS body "
+        "i.filter_reason AS fr, i.created_at, r.decision AS dec, r.score AS rs, r.reason AS rr, "
+        "substr(t.text, 1, 2000) AS body "
         "FROM items i LEFT JOIN item_relevance r ON r.item_id=i.id LEFT JOIN item_texts t ON t.item_id=i.id "
         "WHERE i.week=? AND i.channel!='github' ORDER BY i.day DESC, i.id DESC", (week,)).fetchall()
+
+
+_REL_REASON = {"low_similarity": "유사도 낮음", "below_gate": "유사도 기준 미달", "no_keyword": "키워드 미일치"}
+_JUDGE_DROP = {"비AI개발": "비AI 개발 글", "비AI산업": "비AI 산업 글", "기술외": "기술 외 글", "언급만": "AI 언급만",
+               "본문이상": "본문 이상", "지역소식": "지역 소식", "서비스공지": "서비스 공지",
+               "과학·연구AI": "과학·연구 AI 글", "정책·사회발언": "정책·사회 발언"}
+
+
+def rel_reason(code: str | None) -> str | None:
+    """item_relevance.reason → 화면용 한국어 한 줄. 코드 접두사는 내보내지 않음."""
+    code = (code or "").strip()
+    if code.startswith("judge_drop:"):
+        cat = code.split(":", 1)[1].strip()
+        return _JUDGE_DROP.get(cat, cat) or None
+    if code.startswith("excluded:"):
+        return f"제외어 '{code.split(':', 1)[1]}'"
+    return _REL_REASON.get(code)
 
 
 def _member_items(conn: sqlite3.Connection, crun: str) -> dict[int, int]:
@@ -138,6 +156,8 @@ def items(conn: sqlite3.Connection, ctx: WeekCtx, rows: list[sqlite3.Row] | None
                 o["f"], o["n"] = "tier", ctx.tiers.get(cid, [0, 0])
         elif r["dec"] == "drop":
             o["f"], o["r"] = "rel", round(r["rs"] or 0, 2)
+            if why := rel_reason(r["rr"]):
+                o["rw"] = why
         elif (r["created_at"] or "") > ctx.started_at:
             o["f"] = "late"
         else:

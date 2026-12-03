@@ -51,7 +51,7 @@ function why() {
   const at = STAGE[o.f], words = ['모으고', '내 기준으로 추리고', '한 묶음으로', '도착'];
   const here = { kw: '키워드 미일치', ex: `제외어 '${esc(o.w)}'`, rel: '관련성 낮음', none: '미분류', late: '발행 후 수집', tier: `${o.n?.[0]}~${o.n?.[1]}위`, rank: `${o.n}위`, cand: '미선정', pub: `${o.p}번째 토픽` }[o.f];
   const stops = words.map((wd, i) => `<li class="${o.f === 'pub' ? 'ok' + (i === 3 ? ' pub' : '') : i < at ? 'ok' : i === at ? 'here' : ''}"><i></i><span>${wd}${i === at && o.f !== 'pub' ? `<b>${here}</b>` : ''}</span></li>`).join('');
-  const line = { kw: '키워드 미일치', ex: `제외어 '${esc(o.w)}'`, rel: '관련성 낮음', none: '미분류', late: '발행 후 수집',
+  const line = { kw: '키워드 미일치', ex: `제외어 '${esc(o.w)}'`, rel: o.rw ? `관련성 낮음${dot}사유: ${esc(o.rw)}` : '관련성 낮음', none: '미분류', late: '발행 후 수집',
     tier: `정렬 ${o.n?.[0]}~${o.n?.[1]}위${dot}지난주 상위 ${CUT} 밖`, rank: `정렬 ${o.n}위${dot}지난주 상위 ${CUT} 밖`, cand: `지난주 상위 ${CUT} 중 미선정`,
     pub: `토픽: ${esc(D.topics[o.c] || '')}` }[o.f];
   let sug = '';

@@ -227,7 +227,8 @@ def make_week_db(path: Path) -> None:
             db.conn.execute("INSERT INTO items(id, source_id, channel, external_id, title, day, week, filter_status, filter_reason, "
                             "summary_feed, created_at) VALUES (?,?,'text',?,?,'2026-11-28',?,?,?,?,?)",
                             (iid, src, f"e{iid}", title, WEEK, st, why, summ, created))
-        db.conn.execute("INSERT INTO item_relevance(item_id, model, score, decision) VALUES (6, 'm', 0.2, 'drop')")
+        db.conn.execute("INSERT INTO item_relevance(item_id, model, score, decision, reason) "
+                        "VALUES (6, 'm', 0.2, 'drop', 'judge_drop:비AI개발')")
         db.conn.execute("INSERT INTO item_keywords VALUES (1,'mcp-tools','title'),(2,'agent','title')")
         for cid, member, score in ((10, "it:1", 3119), (11, "it:2", 3119)):
             db.conn.execute("INSERT INTO clusters(id, run_id, week, label, channels_json, n_items, score, body_json) "
@@ -259,6 +260,13 @@ def test_fate_of_each_item(app):
     assert f[2]["f"] == "cand"
     assert f[3]["f"] == "ex" and f[3]["w"] == "인수"
     assert f[4]["f"] == "kw" and f[5]["f"] == "late" and f[6]["f"] == "rel"
+    assert f[6]["rw"] == "비AI 개발 글" and "rw" not in f[1]
+
+
+def test_rel_reason_korean_without_code():
+    assert fate.rel_reason("below_gate") == "유사도 기준 미달"
+    assert fate.rel_reason("judge_drop:투자·주가·실적") == "투자·주가·실적"
+    assert fate.rel_reason(None) is None and fate.rel_reason("") is None and fate.rel_reason("judge_keep") is None
 
 
 def test_week_view_and_sources_week(app):
