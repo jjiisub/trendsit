@@ -3,7 +3,7 @@
 const { api, esc, $, dot, saveFlow, toast, loadWhen, failed, keepFocus, failMsg } = window.ADM;
 const P = '/admin/push';
 let N, subs = [], removed = [], mine = null;   // mine = 이 기기 구독의 id(서버와 같은 sha256 앞 12자)
-try { [N] = await Promise.all([api('notify'), loadWhen()]); } catch (e) { failed(e); return; }
+try { const n = api('notify'); [N] = await Promise.all([n, loadWhen(n)]); } catch (e) { failed(e); return; }
 // 미리보기 = 시험 알림 = 실제 발행 알림(가장 최근 발행 주). 아이폰 모양: 제목 / from 앱 이름 / 본문
 if (N.preview) { $('#nt-t').textContent = N.preview.title; $('#nt-b').textContent = N.preview.body; }
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

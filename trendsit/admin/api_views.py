@@ -80,13 +80,22 @@ class ViewsApi:
         return val
 
     def _site_runs(self) -> list[dict[str, Any]]:
+        """site.json의 runs. 파일(수정 시각·크기)이 바뀌지 않았으면 다시 파싱하지 않는다(site.json은 빌드가 통째로 다시 씀)."""
         p: Path = self.site_json
-        if not p.exists():
-            return []
         try:
-            return json.loads(p.read_text(encoding="utf-8")).get("runs") or []
+            st = p.stat()
+        except OSError:
+            return []
+        key = (str(p), st.st_mtime_ns, st.st_size)
+        cache = getattr(self, "_runs_cache", None)
+        if cache and cache[0] == key:
+            return list(cache[1])
+        try:
+            runs = json.loads(p.read_text(encoding="utf-8")).get("runs") or []
         except (json.JSONDecodeError, OSError):
             return []
+        self._runs_cache = (key, runs)
+        return list(runs)
 
     def _weekly_runs(self) -> list[dict[str, Any]]:
         out, seen = [], set()

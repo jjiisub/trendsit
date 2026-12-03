@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import secrets
@@ -52,12 +53,48 @@ class Settings:
     runs_dir: Path = RUNS_DIR
 
 
+IMMUTABLE = "private, max-age=31536000, immutable"  # 주소에 내용 해시(?v=)가 붙은 정적 응답만
+STATIC_REF = re.compile(r'(/admin/static/[A-Za-z0-9_.-]+\.(?:js|css))"')
+_HASHES: dict[str, tuple[tuple[int, int], str]] = {}
+
+
+def _hash(*paths: Path) -> str:
+    """파일 내용 해시 10자(파일별로 수정 시각·크기가 같으면 다시 읽지 않음). 내용이 바뀌면 주소가 바뀌어 캐시가 무효화된다."""
+    h = hashlib.sha256()
+    for p in paths:
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        key = (st.st_mtime_ns, st.st_size)
+        hit = _HASHES.get(str(p))
+        if hit is None or hit[0] != key:
+            hit = (key, hashlib.sha256(p.read_bytes()).hexdigest())
+            _HASHES[str(p)] = hit
+        h.update(hit[1].encode())
+    return h.hexdigest()[:10]
+
+
+def _static_paths(name: str) -> tuple[Path, ...]:
+    if name == "site.css":
+        return SITE_CSS
+    if name == "fonts.css":  # 글꼴 주소의 해시가 fonts.css 안에 들어가므로 글꼴 파일도 같이 본다
+        return tuple(sorted(FONTS.glob("Pretendard-*.woff2"))) + (Path(__file__),)
+    return (UI / name,)
+
+
+def versioned(html: str) -> str:
+    """HTML의 /admin/static/*.js·css 주소에 ?v=<내용 해시>를 붙인다."""
+    return STATIC_REF.sub(lambda m: f'{m.group(1)}?v={_hash(*_static_paths(m.group(1).rsplit("/", 1)[1]))}"', html)
+
+
 def fonts_css() -> bytes:
     out = []
     for w, name in ((400, "Regular"), (500, "Medium")):
         for part, rng in (("rest", ";unicode-range:U+AC00-D7A3"), ("core", "")):
+            f = f"Pretendard-{name}.{part}.woff2"
             out.append(f'@font-face{{font-family:"Pretendard";font-weight:{w};font-display:swap;'
-                       f'src:url("fonts/Pretendard-{name}.{part}.woff2") format("woff2"){rng}}}')
+                       f'src:url("fonts/{f}?v={_hash(FONTS / f)}") format("woff2"){rng}}}')
     return ("\n".join(out) + "\n").encode()
 
 
@@ -135,11 +172,12 @@ def make_handler(app: AdminApp, settings: Settings) -> type[BaseHTTPRequestHandl
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            extra = dict(extra or {})
+            self.send_header("Cache-Control", extra.pop("Cache-Control", "no-store"))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Frame-Options", "DENY")
-            for k, v in (extra or {}).items():
+            for k, v in extra.items():
                 self.send_header(k, v)
             self.end_headers()
             if self.command != "HEAD":
@@ -217,19 +255,21 @@ def make_handler(app: AdminApp, settings: Settings) -> type[BaseHTTPRequestHandl
                 raise ApiError(404, "없음")
             if path in PAGES and method == "GET":
                 return self._page(*PAGES[path])
+            # 정적: 주소에 ?v=(내용 해시)가 있으면 오래 캐시(내용이 바뀌면 HTML이 새 주소를 준다), 없으면 no-store
+            cache = {"Cache-Control": IMMUTABLE} if "v" in parse_qs(parts.query) else None
             if path == "/admin/static/site.css" and method == "GET":
                 css = b"".join(p.read_bytes() for p in SITE_CSS if p.exists())
-                return self._send(200, css, "text/css; charset=utf-8")
+                return self._send(200, css, "text/css; charset=utf-8", cache)
             if path == "/admin/static/fonts.css" and method == "GET":
-                return self._send(200, fonts_css(), "text/css; charset=utf-8")
+                return self._send(200, fonts_css(), "text/css; charset=utf-8", cache)
             if method == "GET" and path.startswith("/admin/static/"):
                 name = path[len("/admin/static/"):]
                 if name in STATIC and (UI / name).exists():
-                    return self._send(200, (UI / name).read_bytes(), STATIC[name])
+                    return self._send(200, (UI / name).read_bytes(), STATIC[name], cache)
                 fm = FONT_FILE.match(path)
                 if fm and (FONTS / fm.group(1)).exists():
                     return self._send(200, (FONTS / fm.group(1)).read_bytes(), "font/woff2",
-                                      {"Cache-Control": "max-age=86400"})
+                                      cache or {"Cache-Control": "max-age=86400"})
                 raise ApiError(404, "없음")
             if push is not None and (path == PUSH_PREFIX or path.startswith(PUSH_PREFIX + "/")):
                 if method in WRITE:  # 관리 화면에서 보내는 쓰기는 관리 API와 같은 출처·토큰 검사
@@ -290,7 +330,7 @@ def make_handler(app: AdminApp, settings: Settings) -> type[BaseHTTPRequestHandl
             nonce = secrets.token_urlsafe(16)
             head = (UI / "_head.html").read_text(encoding="utf-8").replace("{{TITLE}}", title if name == "home" else f"{title} - 브리핑 관리")
             html = (UI / f"{name}.html").read_text(encoding="utf-8").replace("{{HEAD}}", head)
-            html = html.replace("{{TOKEN}}", token).replace("{{NONCE}}", nonce)
+            html = versioned(html).replace("{{TOKEN}}", token).replace("{{NONCE}}", nonce)
             attrs = "Path=/; HttpOnly; SameSite=Strict" + ("; Secure" if settings.secure_cookie else "")
             self._send(200, html.encode(), "text/html; charset=utf-8", {
                 "Set-Cookie": f"{self._cookie_name()}={token}; {attrs}",

@@ -116,13 +116,26 @@ class OverlayError(Exception):
     pass
 
 
+_PARSED: dict[str, tuple[str, Any]] = {}  # 경로 → (읽은 글, 파싱 결과). 파싱이 비싸서 같은 글이면 다시 파싱하지 않음
+
+
+def load_yaml(path: Path) -> Any:
+    """yaml.safe_load(path 글). 파일은 매번 읽고 글이 지난번과 같을 때만 파싱 결과를 깊은 복사로 돌려준다
+    (무효화 = 내용 비교라 저장 직후에도 낡은 값이 나오지 않음). FileNotFoundError·YAMLError는 그대로."""
+    text = path.read_text(encoding="utf-8")
+    key = str(path)
+    hit = _PARSED.get(key)
+    if hit is None or hit[0] != text:
+        hit = (text, yaml.safe_load(text))
+        _PARSED[key] = hit
+    return copy.deepcopy(hit[1])
+
+
 def _read(path: Path) -> Any:
     try:
-        raw = path.read_text(encoding="utf-8")
+        return load_yaml(path)
     except FileNotFoundError:
         return None
-    try:
-        return yaml.safe_load(raw)
     except yaml.YAMLError as e:
         raise OverlayError(f"{path.name}: YAML 형식 오류") from e
 
@@ -369,7 +382,7 @@ def _warn(msg: str) -> None:
 
 
 def _base_raw(config_dir: Path, name: str) -> dict[str, Any]:
-    return yaml.safe_load((config_dir / name).read_text(encoding="utf-8")) or {}
+    return load_yaml(config_dir / name) or {}
 
 
 def merge(name: str, data: Any, config_dir: Path, d: Path | None = None) -> Any:

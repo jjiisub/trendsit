@@ -49,8 +49,8 @@ function paint(root = document) {
 }
 
 let WHEN = { night: '다음 밤 실행부터', week: '다음 발행부터' }, when = null;
-async function loadWhen() {
-  try { const j = await api('notify'); when = j.when; WHEN = { night: `${when.nightly} 실행부터`, week: `${when.weekly} 발행부터` }; } catch { /* 문구만 일반형 */ }
+async function loadWhen(got) { // got: 이미 부른 api('notify') 약속(같은 요청을 두 번 보내지 않게)
+  try { const j = await (got || api('notify')); when = j.when; WHEN = { night: `${when.nightly} 실행부터`, week: `${when.weekly} 발행부터` }; } catch { /* 문구만 일반형 */ }
   return when;
 }
 

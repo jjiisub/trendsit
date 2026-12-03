@@ -423,3 +423,52 @@ def test_history_keeps_last_n(tmp_path):
     assert [h["action"] for h in s.history()] == ["a4", "a3", "a2"]
     assert len(list((tmp_path / "history").glob("*.yaml"))) == 3
     assert yaml.safe_load((tmp_path / "keywords.yaml").read_text())["keywords"] == {"k4": {"name": "n4"}}
+
+
+# ---------- 속도: 정적 캐시·파싱 캐시 ----------
+def test_static_assets_versioned_and_cached(env):
+    c = env["c"]
+    status, page, h = c.req("GET", "/admin/")
+    assert status == 200 and h["cache-control"] == "no-store"
+    assert "nonce-" in h["content-security-policy"]
+    for ref in ("/admin/static/admin.css?v=", "/admin/static/site.css?v=", "/admin/static/fonts.css?v=",
+                "/admin/static/a.js?v=", "/admin/static/home.js?v="):
+        assert ref in page
+    css = page.split('href="/admin/static/admin.css')[1].split('"')[0]
+    _, _, h = c.req("GET", "/admin/static/admin.css" + css)
+    assert h["cache-control"] == "private, max-age=31536000, immutable" and h["x-content-type-options"] == "nosniff"
+    assert c.req("GET", "/admin/static/admin.css")[2]["cache-control"] == "no-store"  # 버전 없는 주소는 그대로
+    _, fcss, _ = c.req("GET", "/admin/static/fonts.css?v=1")
+    font = fcss.split('url("')[1].split('"')[0]
+    assert "?v=" in font
+    conn = http.client.HTTPConnection("127.0.0.1", env["port"], timeout=10)  # 글꼴은 이진이라 Client.req 대신
+    conn.request("GET", "/admin/static/" + font, headers={auth.JWT_HEADER: c.jwt})
+    r = conn.getresponse()
+    r.read()
+    conn.close()
+    assert r.status == 200 and r.getheader("Cache-Control") == "private, max-age=31536000, immutable"
+    assert c.req("GET", "/admin/api/state")[2]["cache-control"] == "no-store"
+    assert c.req("GET", "/admin/static/nope.js?v=1")[0] == 404
+
+
+def test_yaml_cache_sees_same_size_rewrite(tmp_path):
+    import os
+
+    p = tmp_path / "x.yaml"
+    p.write_text("a: 1\n", encoding="utf-8")
+    first = overlay.load_yaml(p)
+    first["a"] = 99  # 돌려준 값을 고쳐도 캐시는 그대로
+    assert overlay.load_yaml(p) == {"a": 1}
+    st = p.stat()
+    p.write_text("a: 2\n", encoding="utf-8")  # 크기·수정 시각까지 같아도 내용으로 무효화
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert overlay.load_yaml(p) == {"a": 2}
+
+
+def test_reads_after_write_are_fresh(env):
+    c = env["c"]
+    before = c.req("GET", "/admin/api/pending")[1]["pending"]
+    c.req("GET", "/admin/api/state")
+    assert c.req("POST", "/admin/api/keywords", {"name": "Hugging Face"})[0] == 201
+    assert c.req("GET", "/admin/api/pending")[1]["pending"] != before
+    assert "hugging-face" in {k["id"] for k in c.req("GET", "/admin/api/keywords")[1]["keywords"]}
