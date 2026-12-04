@@ -32,7 +32,7 @@ class WeekCtx:
     published_at: str | None
     topics: dict[int, tuple[int, str]]  # cluster_id → (토픽 순서, 제목)
     editor: set[int]  # 편집장 입력 후보
-    pos: dict[int, int]  # cluster_id → 순서 기준 위치(지금 규칙). 특징 파일이 없으면 빈 dict
+    pos: dict[int, int]  # cluster_id → 순서 기준 위치(지금 저장된 정렬 규칙). 특징 파일이 없으면 빈 dict
     tiers: dict[int, list[int]]  # 특징 파일이 없을 때 같은 점수 무리 [첫, 끝]
     labels: dict[int, str]
     n_clusters: int
@@ -45,6 +45,11 @@ def latest_week(conn: sqlite3.Connection) -> str | None:
     r = conn.execute("SELECT week FROM weeks WHERE status='published' AND current_run_id IS NOT NULL "
                      "ORDER BY week DESC LIMIT 1").fetchone()
     return r["week"] if r else None
+
+
+def positions(feats: list[rk.Features], mode: str, weights: dict[str, Any] | None) -> dict[int, int]:
+    """cluster_id → 순서 기준 위치. 운영 선정(brief/select.top_candidates)과 같은 rk.order 식."""
+    return {f.cluster_id: i for i, f in enumerate(rk.order(feats, mode, weights), 1)}
 
 
 def week_ctx(conn: sqlite3.Connection, week: str, limit: int = 20, features_dir: Any = None) -> WeekCtx | None:
@@ -74,7 +79,7 @@ def week_ctx(conn: sqlite3.Connection, week: str, limit: int = 20, features_dir:
     if loaded:
         feats, meta = loaded
         limit = int(meta.get("limit") or limit)
-        pos = {f.cluster_id: i for i, f in enumerate(rk.order(feats, "lexicographic", None), 1)}
+        pos = positions(feats, "lexicographic", None)  # 관리 화면(api_views._week)은 저장된 규칙으로 다시 계산
     else:
         scores = sorted((r["score"] or 0 for r in cl if r["id"] not in repo_only), reverse=True)
         for r in cl:

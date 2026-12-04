@@ -406,3 +406,35 @@ def test_pending_is_net_diff_with_item_revert(app):
     assert "부동산" not in config.load("keywords.yaml").exclude and "kw:ai" in {p["key"] for p in app.pending()}
     with pytest.raises(ApiError):
         app.pending_revert({"file": "keywords.yaml", "key": "kw:없음"})
+
+
+def _js_rank(v):
+    """rank.js rank(): 저장 가중치면 Σw·f/Σw 내림차순(동점은 now), 아니면 now 순."""
+    w = v["weights"] if v["mode"] == "weighted" else None
+    cl = v["clusters"]
+    if w:
+        t = sum(w.values())
+        cl = sorted(cl, key=lambda c: (-round(sum(w[k] * c["f"][k] for k in rank.KEYS) / t, 9), c["now"]))
+    return {c["id"]: i for i, c in enumerate(cl, 1)}
+
+
+def test_now_rank_same_everywhere(app):
+    """글 찾기 "정렬 N위"(week_items n)·조정 제안(rank.js)·정렬 미리보기 now가 같은 "지금 순위" = 지금 저장된 정렬 규칙(12/4)."""
+    feats = [rank.Features(10, "c10", 3119, 0.5, 1, 1 / 3, 0.25, 1, 0.5, ["Simon"], "2026-11-28", {"text": 1}),
+             rank.Features(11, "c11", 3119, 0.4, 1, 1 / 3, 0, 1, 0.5, ["AI타임스"], "2026-11-28", {"text": 1})]
+    rank.save(WEEK, feats, {"limit": 20}, app.store.dir / "rank_features")
+    item_cluster = {1: 10, 2: 11}
+    probe = {"relevance": 0, "sources": 0, "interest": 0, "recency": 0, "priority": 10}
+
+    def check(expect):
+        find = {item_cluster[o["id"]]: o["n"] for o in app.week_items()["items"] if o["id"] in item_cluster}
+        pv_now = {m["id"]: m["now"] for m in app.rank_preview({"weights": probe})["moved"]}
+        assert find == expect and _js_rank(app.rank_view()) == expect
+        assert all(expect[c] == n for c, n in pv_now.items())
+
+    check({10: 1, 11: 2})  # 저장 규칙 없음 = 기본 정렬
+    app.patch_source("aitimes", {"priority": "high"})
+    app.rank_put({"mode": "weighted", "weights": probe})
+    check({11: 1, 10: 2})  # 저장된 가중치(소스 우선순위 반영)
+    app.rank_put({"mode": "lexicographic"})
+    check({10: 1, 11: 2})

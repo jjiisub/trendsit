@@ -42,7 +42,17 @@ class ViewsApi:
         ctx = fate.week_ctx(db, wk, features_dir=self.store.dir / "rank_features") if wk else None
         if ctx is None:
             raise ApiError(404, "발행된 주가 없음")
+        if ctx.feats:  # "지금 순위" = 지금 저장된 정렬 규칙(소스 우선순위 포함)으로 지난주 묶음을 줄 세운 위치. 화면 어디서나 이 값
+            self._reprio(ctx)
+            ctx.pos = fate.positions(ctx.feats, *self._rule())
         return ctx
+
+    def _rule(self) -> tuple[str, dict[str, int] | None]:
+        """운영에 쓰이는 정렬 규칙(mode, weights). 기본 brief.yaml에는 rank가 없어 저장값이 없으면 기본 정렬."""
+        ub = self._brief_user()
+        if ub.rank and ub.rank.mode == "weighted" and ub.rank.weights:
+            return "weighted", ub.rank.weights.model_dump()
+        return "lexicographic", None
 
     def _cut(self) -> int:
         """다음 실행의 편집장 입력 수(설정 select.max_candidates). 앞으로를 미리 보는 곳(정렬 미리보기·글 찾기 추천·키워드 미리보기)의
@@ -68,7 +78,7 @@ class ViewsApi:
         """(그 주 행, 행방). DB 파일이 바뀌지 않았으면 다시 읽지 않는다(화면 한 번에 여러 API가 같은 것을 쓴다)."""
         try:
             st = self.db_path.stat()
-            key = (ctx.week, ctx.run_id, bool(ctx.pos), st.st_mtime_ns, st.st_size)
+            key = (ctx.week, ctx.run_id, tuple(ctx.pos.items()), st.st_mtime_ns, st.st_size)
         except OSError:
             key = None
         cache = getattr(self, "_bundle_cache", None)
@@ -374,7 +384,6 @@ class ViewsApi:
         saved = ub.rank.weights.model_dump() if ub.rank and ub.rank.weights else None
         from ..core.config_brief import RankWeightsCfg
 
-        self._reprio(ctx)
         clusters = []
         for i, f in enumerate(rk.order(ctx.feats, "lexicographic", None), 1):
             pub = ctx.topics.get(f.cluster_id)
@@ -417,8 +426,7 @@ class ViewsApi:
             ctx = self._week(db)
         if not ctx.feats:
             raise ApiError(409, "미리보기 없음")
-        self._reprio(ctx)
-        now = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "lexicographic", None), 1)}
+        now = ctx.pos
         new = {f.cluster_id: i for i, f in enumerate(rk.order(ctx.feats, "weighted", w), 1)}
         cut = self._cut()
         moved = [{"id": c, "now": now[c], "new": new[c]} for c in now if (now[c] <= cut) != (new[c] <= cut)]
