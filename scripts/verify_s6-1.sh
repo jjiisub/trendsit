@@ -26,7 +26,8 @@ a1() {
 [ "${1:-}" = run ] && exit 0
 exit 0
 STUB
-  chmod +x "$T/bin/uv"
+  printf '#!/bin/bash\nexit 1\n' >"$T/bin/launchctl"  # 가짜: run_ops.sh restart_admin이 진짜 관리 서버를 재시작하지 않게
+  chmod +x "$T/bin/uv" "$T/bin/launchctl"
   bash scripts/setup_run_worktree.sh "$T/work" "$T/run" >/dev/null 2>&1 || { echo "setup 실패"; return 1; }
   [ "$(git -C "$T/run" rev-parse --abbrev-ref HEAD)" = main ] || { echo "run이 main이 아님"; return 1; }
   mkdir -p "$T/work/data" && echo x >"$T/work/data/x"

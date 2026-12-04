@@ -46,7 +46,8 @@ fi
 [ "\${1:-}" = run ] && exit "\${UV_FAKE_EXIT:-0}"
 exit 0
 STUB
-  chmod +x "$T/bin/uv"
+  printf '#!/bin/bash\nexit 1\n' >"$T/bin/launchctl"  # 가짜: run_ops.sh restart_admin이 진짜 관리 서버를 재시작하지 않게
+  chmod +x "$T/bin/uv" "$T/bin/launchctl"
   local out
   out=$(bash scripts/setup_run_worktree.sh "$T/work" "$T/run" 2>&1) || { echo "setup 1회차 실패: $out"; return 1; }
   out=$(bash scripts/setup_run_worktree.sh "$T/work" "$T/run" 2>&1) || { echo "setup 2회차 실패: $out"; return 1; }
