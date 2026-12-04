@@ -40,7 +40,7 @@ uv run python -m trendsit video purge --older-than 7                            
 ```
 시스템 의존성(영상): ffmpeg·ffprobe(`brew install ffmpeg`), yt-dlp용 JS 런타임 deno·node·bun 중 하나(없으면 유튜브 영상 포맷이 403). 전사는 로컬 mlx-whisper(`large-v3-turbo`, 첫 실행 때 약 1.6GB 받음). 외부 전사 API와 유튜브 자동 자막은 쓰지 않는다. `uv run`은 선택 묶음을 지우므로 영상 명령은 `--extra video`를 붙인다.
 ### 자동 실행 (S6b)
-매일 02:00 `ops nightly`(수집 → 필터 → 글 요약 → 날마다 편집장 계획·글·영상·레포 분석)와 월 07:00 `ops weekly`(막 끝난 주의 브리핑 → 성공하면 사이트 발행)가 launchd로 돈다. 개발 중인 브랜치 코드가 섞이지 않게 main만 체크아웃한 별도 폴더 `~/Claude/projects/trendsit-run`(git worktree)에서 돌고, `data/`와 `site/`는 이 작업 폴더 것을 링크로 함께 쓴다. 자동 실행 비용은 주당 $1.50 상한(`RUN-<ISO 주차>` 꼬리표, `config/budget.yaml`). 맥이 꺼졌던 날은 다음 실행이 따라잡는다(`config/ops.yaml`). 실행 전 `scripts/run_ops.sh`가 그 폴더에서 `git fetch origin main && git reset --hard origin/main`으로 origin/main에 맞춘다(배포 전용 폴더, `data/`·`site/` 링크는 보존). 동기화에 실패해도 기존 코드로 ops는 계속 돌고 `TRENDSIT_PULL_FAILED=1`을 남긴다.
+매일 02:00 `ops nightly`(수집 → 필터 → 글 요약 → 날마다 편집장 계획·글·영상·레포 분석)와 월 07:00 `ops weekly`(막 끝난 주의 브리핑 → 성공하면 사이트 발행)가 launchd로 돈다. 개발 중인 브랜치 코드가 섞이지 않게 main만 체크아웃한 별도 폴더 `~/Claude/projects/trendsit-run`(git worktree)에서 돌고, `data/`와 `site/`는 이 작업 폴더 것을 링크로 함께 쓴다. 자동 실행 비용은 주당 $2.00 상한(`RUN-<ISO 주차>` 꼬리표, `config/budget.yaml`). 맥이 꺼졌던 날은 다음 실행이 따라잡는다(`config/ops.yaml`). 실행 전 `scripts/run_ops.sh`가 그 폴더에서 `git fetch origin main && git reset --hard origin/main`으로 origin/main에 맞춘다(배포 전용 폴더, `data/`·`site/` 링크는 보존). 동기화에 실패해도 기존 코드로 ops는 계속 돌고 `TRENDSIT_PULL_FAILED=1`을 남긴다.
 ```bash
 bash scripts/setup_run_worktree.sh        # 실행 폴더 만들기(두 번 돌려도 같음). 이 작업 폴더는 main이 아닌 브랜치여야 함
 launchctl bootout gui/$(id -u)/com.trendsit.collect-temp    # 임시 수집 예약 해제(이 예약은 이 스펙에서 대체됨)
@@ -56,7 +56,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.trendsit.weekly.plis
 - 종료 코드: 0 성공, 1 단계 실패(나머지 단계는 계속 돔), 2 거부(발행된 주의 `weekly`·`cluster`, 발행 대상이 아닌 주, 어제 이후 날의 `ops nightly --day`), 3 잠금을 못 얻음·실행 폴더가 main 아님(다음 예약이 다시 시도)
 - 손 실행: `uv run python -m trendsit ops nightly [--day 2026-10-12]`, `ops weekly [--week 2026-W42]`, `publish --week 2026-W42`. 실패한 날은 자동 재시도하지 않으니 `ops nightly --day D`로 다시. 발행된 주를 다시 쓰려면 `weekly --week W --force` 뒤 `publish --week W`
 ### 사이트 (S6a)
-발행된(`published`) 주만 사이트에 나온다. `publish --week W`가 `export`(DB → `data/site.json`) → `site_src/build.py`(→ `site/`) 순서로 부르고, 둘 중 하나가 실패하면 상태를 바꾸지 않는다. 빌드는 임시 폴더에 다 만든 뒤 `site/`를 한 번에 바꿔 실패해도 이전 사이트가 그대로 나간다. 글꼴은 Pretendard 400·500을 직접 호스팅하고 CSS는 내용 해시가 붙은 파일 하나다(사이트에 JS 없음, 외부 요청 없음). 디자인 규칙은 `docs/reference/s6_design/DESIGN.md`.
+발행된(`published`) 주만 사이트에 나온다. `publish --week W`가 `export`(DB → `data/site.json`) → `site_src/build.py`(→ `site/`) 순서로 부르고, 둘 중 하나가 실패하면 상태를 바꾸지 않는다. 빌드는 임시 폴더에 다 만든 뒤 `site/`를 한 번에 바꿔 실패해도 이전 사이트가 그대로 나간다. 글꼴은 Pretendard 400·500을 직접 호스팅하고 CSS는 내용 해시가 붙은 파일 하나다(스크립트는 `paper.js`를 주차 목록·상세에, `landing.js`를 소개 쪽에 인라인으로 넣는다. 외부 요청 없음). 디자인 규칙은 `docs/reference/s6_design/DESIGN.md`.
 ```bash
 uv run python -m trendsit export [--out data/site.json]     # 발행된 주만. published 주가 없거나 출처 번호가 어긋나면 종료 1(기존 파일 유지)
 uv run python site_src/build.py [--data data/site.json] [--out site]   # 표준 라이브러리만
@@ -88,7 +88,7 @@ uv run python -m trendsit backup [--tag 글자]                # data/trendsit.d
 | `uv run python -m trendsit eval <역할> --agreement` | 라벨과 judge 판정의 질문별·전체 일치율(labeler 표시). 라벨 빈칸 행은 제외. 80% 미만이면 사람 비평을 채점 예시로 넣고 다시 잰다(COMMON 2장) |
 | `uv run python -m trendsit cost [--spec S0]` | 스펙별, 모델별 사용액(실행 기록) + 키 기준 단계 사용액, 남은 예산, `limit_remaining` |
 | `uv run python -m trendsit trace <run_id>` | 실행 1건의 걸음(시각, 역할, kind, text, 비용) |
-| `uv run python -m trendsit collect [--source ID] [--since DATE] [--until DATE] [--no-body] [--no-http-cache] [--max-items N]` | 기간 수집(글 6곳, 유튜브, GitHub 트렌딩, 추적 레포 릴리스). 기본 기간은 최근 1일. RSS가 기간을 못 덮으면 백필 |
+| `uv run python -m trendsit collect [--source ID] [--since DATE] [--until DATE] [--no-body] [--no-http-cache] [--max-items N]` | 기간 수집(글 24곳, 유튜브, GitHub 트렌딩, 추적 레포 릴리스). 기본 기간은 최근 1일. RSS가 기간을 못 덮으면 백필 |
 | `uv run python -m trendsit items [--week 2026-W40] [--source ID] [--status pass\|filtered] [--limit N]` | 수집 항목 목록(날짜, 소스, 필터 상태, 본문 상태, 키워드, 제목) |
 | `uv run python -m trendsit report collection [--since DATE] [--until DATE]` | `reports/S1_collection.md`: 소스별 표, 하루 신규 건수, 백필 확인, GitHub, 유튜브, 사람 확인용 샘플, 링크 분포, 문턱값 |
 | `uv run python -m trendsit rematch [--since D] [--until D]` | 바뀐 `keywords.yaml`을 저장된 제목·요약·본문에 다시 적용(items 판정, item_keywords, 트렌딩 판정). 네트워크 없음, 다시 돌려도 같음 |
